@@ -14,3 +14,89 @@
     display: none !important;
   }
 }
+
+/* ---- 第五十八批：移动端适配收口（实测五项问题修复） ---- */
+@media (max-width: 768px) {
+  /* ① 筛选工具行允许折行：搜索框/下拉不再被压缩成单字块 */
+  .toolbar,
+  .filters {
+    flex-wrap: wrap;
+  }
+  .toolbar > *,
+  .filters > * {
+    flex-shrink: 0;
+  }
+
+  /* ② el-tabs 页签折行全可见：替代「只显示 3 个 + 滚动箭头」的难触达形态 */
+  .el-tabs__nav-wrap,
+  .el-tabs__nav-scroll {
+    overflow: visible !important;
+  }
+  .el-tabs__nav {
+    white-space: normal !important;
+    display: flex;
+    flex-wrap: wrap;
+    position: static !important;
+    transform: none !important;
+    width: 100%;
+  }
+  .el-tabs__item {
+    height: auto;
+    line-height: 34px;
+    padding: 0 12px !important;
+  }
+  .el-tabs__nav-next,
+  .el-tabs__nav-prev {
+    display: none !important;
+  }
+  /* nav 换行后 active-bar（JS 定位的绝对下划线）会错位，隐藏并用页签文字高亮替代 */
+  .el-tabs__active-bar {
+    display: none !important;
+  }
+
+  /* ③ 表格最小宽度产生横向滚动：fixed 操作列正确钉在可视右侧，
+     不再覆盖「账户/资产编号」等数据列（无法完整展示统一左右滚动） */
+  .el-table {
+    min-width: 720px;
+  }
+
+  /* ④ 会议管理 部门频次/高峰时段 数值行：定宽 138px 在窄面板溢出被裁，改为内容自适应 */
+  .right-col-panel .peak-num {
+    width: auto !important;
+    max-width: 58vw;
+  }
+  .right-col-panel .peak-hour {
+    width: auto !important;
+    max-width: 88px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* ⑤ 统计卡窄屏两列排布 + 单行文字（修复「资产总数」label 竖排单字列） */
+  .el-row > .el-col[class*="el-col-6"] {
+    flex: 0 0 50%;
+    max-width: 50%;
+  }
+  .stat-card {
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .stat-card .stat-label,
+  .stat-card .stat-value {
+    white-space: nowrap;
+  }
+
+  /* ⑥ 渠道卡片（消息推送页）三列改两列，渠道名不竖排、状态 tag 不被裁 */
+  .el-row > .el-col[class*="el-col-8"] {
+    flex: 0 0 50%;
+    max-width: 50%;
+  }
+  .channel-card {
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .channel-head {
+    flex-wrap: wrap;
+  }
+}
