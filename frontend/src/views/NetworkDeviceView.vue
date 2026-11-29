@@ -118,13 +118,11 @@
 
         <el-table-column prop="notes" label="备注" min-width="140" show-overflow-tooltip />
 
-        <el-table-column label="操作" width="220" fixed="right">
+        <el-table-column label="操作" width="160" fixed="right">
 
           <template #default="{ row }">
 
             <template v-if="auth.can('devices.write')">
-
-              <el-button size="small" type="success" plain :loading="probingId === row.id" @click="probe(row)">检测</el-button>
 
               <el-button size="small" @click="openEditor(row)">编辑</el-button>
 
@@ -260,7 +258,6 @@ const loading = ref(false)
 
 const probingAll = ref(false)
 
-const probingId = ref<number | null>(null)
 
 const items = ref<any[]>([])
 
@@ -329,32 +326,6 @@ async function load() {
   } finally {
 
     loading.value = false
-
-  }
-
-}
-
-async function probe(row: any) {
-
-  probingId.value = row.id
-
-  try {
-
-    const r = await post(`/api/network-devices/${row.id}/probe`)
-
-    if (r.ok) ElMessage.success(`${row.name}（${row.ip}）在线`)
-
-    else ElMessage.error(`${row.name}（${row.ip}）失联`)
-
-    await load()
-
-  } catch (e: any) {
-
-    ElMessage.error(e.message)
-
-  } finally {
-
-    probingId.value = null
 
   }
 

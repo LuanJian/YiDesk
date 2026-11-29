@@ -78,7 +78,7 @@ def scan_license_alerts(db: Session) -> list[str]:
 
         if title:
 
-            notify_service.enqueue_for_users(db, staff, ticket_id=None, title=title, content=content, url="")
+            notify_service.enqueue_for_users(db, staff, ticket_id=None, kind="sla", title=title, content=content, url="")
 
             logs.append(f"license:{lic.name}:{days}d")
 
@@ -86,7 +86,7 @@ def scan_license_alerts(db: Session) -> list[str]:
 
             notify_service.enqueue_for_users(
 
-                db, staff, ticket_id=None,
+                db, staff, ticket_id=None, kind="sla",
 
                 title=f"许可席位已满 {lic.name}",
 
@@ -187,6 +187,66 @@ def probe_all_devices(db: Session) -> dict:
     db.commit()
 
     return {"checked": len(devices), "online": online, "offline": offline}
+
+# 资产探活端口（打印机 JetDirect 9100 / IPP 631 / Web 80·443 / SSH 22），任一通即在线
+
+ASSET_PROBE_PORTS = [9100, 631, 80, 443, 22]
+
+def probe_asset(a: Asset, timeout: float) -> bool:
+
+    """TCP 探活单个资产 IP；未登记 IP 视为离线（调用方应先过滤）。"""
+
+    ip = (a.ip_address or "").strip()
+
+    if not ip:
+
+        return False
+
+    for port in ASSET_PROBE_PORTS:
+
+        try:
+
+            with socket.create_connection((ip, port), timeout=timeout):
+
+                return True
+
+        except OSError:
+
+            continue
+
+    return False
+
+def probe_all_assets(db: Session) -> dict:
+
+    """探活所有登记了 IP 的非报废资产，online/last_checked_at 持久化（设备管理页在线列展示）。"""
+
+    timeout = float(get_config().network.probe_timeout_seconds)
+
+    assets = list(db.scalars(select(Asset).where(Asset.ip_address != "", Asset.status != "报废")))
+
+    now = utcnow()
+
+    online = offline = 0
+
+    for a in assets:
+
+        ok = probe_asset(a, timeout)
+
+        a.online = ok
+
+        a.last_checked_at = now
+
+        if ok:
+
+            online += 1
+
+        else:
+
+            offline += 1
+
+    db.commit()
+
+    return {"checked": len(assets), "online": online, "offline": offline}
 
 def device_summary(db: Session) -> dict:
 

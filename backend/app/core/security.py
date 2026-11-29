@@ -61,3 +61,47 @@ def decode_token(token: str) -> dict | None:
     except jwt.PyJWTError:
 
         return None
+
+# ---- 账号规则：用户名仅字母数字且 >4 字符；密码 >8 字符 ----
+
+import re
+
+USERNAME_RE = re.compile(r"^[A-Za-z0-9]{5,64}$")
+
+def validate_username(username: str) -> str:
+
+    """校验并规整用户名；不合法抛 ValueError（调用方转 400）。"""
+
+    u = (username or "").strip()
+
+    if not USERNAME_RE.match(u):
+
+        raise ValueError("用户名仅允许字母和数字，且长度需大于 4 字符（5 位及以上）")
+
+    return u
+
+def validate_password(password: str) -> str:
+
+    """校验密码强度；不合法抛 ValueError（调用方转 400）。"""
+
+    if len(password or "") <= 8:
+
+        raise ValueError("密码长度需大于 8 字符（9 位及以上）")
+
+    return password
+
+def validate_name(name: str) -> str:
+
+    """校验姓名长度（≤6 字符，即最多 6 个汉字）；不合法抛 ValueError（调用方转 400）。"""
+
+    n = (name or "").strip()
+
+    if not n:
+
+        raise ValueError("姓名不能为空")
+
+    if len(n) > 6:
+
+        raise ValueError("姓名过长：最多 6 个汉字（6 字符）")
+
+    return n

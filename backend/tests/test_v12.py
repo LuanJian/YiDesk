@@ -33,7 +33,7 @@ def _mk_duty(client, admin_headers, weekday: int, ids: list[int]):
 def test_auto_assign_by_category_rule(client, admin_headers, engineer_headers):
     # 取工程师 ID
     engs = client.get("/api/users?role=engineer", headers=admin_headers).json()["items"]
-    eng_ids = [e["id"] for e in engs if e["username"] in ("eng1", "cardeng")]
+    eng_ids = [e["id"] for e in engs if e["username"] in ("eng01", "cardeng")]
     assert len(eng_ids) >= 1
     _mk_rule(client, admin_headers, "硬件设备", eng_ids)
 

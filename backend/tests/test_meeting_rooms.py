@@ -42,7 +42,7 @@ def _mt_users(client, admin_headers):
     try:
         r = client.post(
             "/api/users",
-            json={"username": "mtemp", "name": "会议员工", "role": "employee", "password": "mt123456", "department": "业务部"},
+            json={"username": "mtemp", "name": "会议员工", "role": "employee", "password": "mt12345678", "department": "业务部"},
             headers=admin_headers,
         )
         assert r.status_code == 201, r.text
@@ -56,7 +56,7 @@ def _mt_users(client, admin_headers):
 
 
 def _emp_login(client) -> dict:
-    r = client.post("/api/auth/login", json={"username": "mtemp", "password": "mt123456"})
+    r = client.post("/api/auth/login", json={"username": "mtemp", "password": "mt12345678"})
     assert r.status_code == 200, r.text
     return {"Authorization": f"Bearer {r.json()['token']}"}
 

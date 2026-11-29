@@ -948,6 +948,8 @@ def send_daily_report(db: Session) -> None:
 
     for u in staff:
 
+        # 日报为运营类消息：不加 kind——个人偏好不过滤，PushPlus 推送范围也天然排除（只推「必须知道」的事）
+
         notify_service.enqueue_for_user(
 
             db, u, ticket_id=None, title="每日工单日报", content=text,

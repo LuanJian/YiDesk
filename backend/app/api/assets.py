@@ -282,15 +282,25 @@ def recover_asset(
 
     return a.to_dict()
 
+@router.post("/detect-all")
+
+def detect_all_assets(db: Session = Depends(get_db), _: User = Depends(require_perm("assets.write"))):
+
+    """批量探活：所有登记了 IP 的非报废资产，online/last_checked_at 持久化（顶部「全部探活」按钮与定时任务共用）。"""
+
+    from app.services.ledger_service import probe_all_assets
+
+    return probe_all_assets(db)
+
 @router.post("/{asset_id}/detect")
 
 def detect_asset(asset_id: int, db: Session = Depends(get_db), _: User = Depends(require_perm("assets.read"))):
 
-    """v2.11 设备管理：TCP 探活资产（打印机 JetDirect 9100 / IPP 631 / Web 80·443 / SSH 22），1 秒超时。"""
+    """单资产 TCP 探活（打印机 JetDirect 9100 / IPP 631 / Web 80·443 / SSH 22），1 秒超时，在线状态持久化。"""
 
-    import socket
+    from app.services.ledger_service import probe_asset
 
-    from datetime import datetime as _dt, timezone as _tz
+    from app.models.user import utcnow
 
     a = db.get(Asset, asset_id)
 
@@ -302,35 +312,17 @@ def detect_asset(asset_id: int, db: Session = Depends(get_db), _: User = Depends
 
         raise HTTPException(status_code=400, detail="该资产未登记 IP 地址，无法检测")
 
-    ip = a.ip_address.strip()
+    online = probe_asset(a, 1.0)
 
-    online = False
+    # 在线状态与最近检测时间持久化（在线列直接展示，无需前端临态）
 
-    tried_port = None
+    a.online = online
 
-    for port in (9100, 631, 80, 443, 22):
-
-        tried_port = port
-
-        try:
-
-            with socket.create_connection((ip, port), timeout=1.0):
-
-                online = True
-
-                break
-
-        except OSError:
-
-            continue
-
-    # 记录最近检测时间（供「最近检测」列统一展示）
-
-    a.last_checked_at = _dt.now(_tz.utc)
+    a.last_checked_at = utcnow()
 
     db.commit()
 
-    return {"id": a.id, "ip": ip, "online": online, "port": tried_port if online else None}
+    return {"id": a.id, "ip": a.ip_address.strip(), "online": online}
 
 class ActionIn(BaseModel):
 
@@ -464,7 +456,7 @@ def asset_action(
 
         _ns.enqueue_for_users(
 
-            db, targets, ticket_id=None,
+            db, targets, ticket_id=None, kind="status_change",
 
             title=f"设备状态变更：{a.asset_tag} {a.name}",
 

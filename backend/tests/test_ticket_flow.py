@@ -74,11 +74,11 @@ def test_visibility_and_scope(client, admin_headers, engineer_headers, employee_
     # 其他员工看不到
     r = client.post(
         "/api/users",
-        json={"username": "emp2", "name": "员工二号", "role": "employee", "password": "emp22222"},
+        json={"username": "emp02", "name": "员工二号", "role": "employee", "password": "emp022222"},
         headers=admin_headers,
     )
     assert r.status_code == 201
-    other = client.post("/api/auth/login", json={"username": "emp2", "password": "emp22222"}).json()
+    other = client.post("/api/auth/login", json={"username": "emp02", "password": "emp022222"}).json()
     r = client.get(f"/api/tickets/{tid}", headers={"Authorization": f"Bearer {other['token']}"})
     assert r.status_code == 404
 

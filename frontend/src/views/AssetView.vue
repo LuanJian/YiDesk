@@ -44,6 +44,12 @@
 
         <div style="flex: 1"></div>
 
+        <el-button v-if="auth.can('assets.write')" plain :loading="probingAll" @click="detectAll">
+
+          <el-icon style="margin-right: 4px"><Connection /></el-icon>全部探活
+
+        </el-button>
+
         <el-button v-if="auth.can('assets.write')" type="primary" plain @click="openEditor(null)">
 
           <el-icon style="margin-right: 4px"><Plus /></el-icon>登记资产
@@ -116,27 +122,17 @@
 
         <el-table-column prop="note" label="备注" min-width="140" show-overflow-tooltip />
 
-        <!-- 特有列置后：在线检测 / 使用人 -->
+        <!-- 特有列置后：在线检测 / 使用人。在线状态由后端持久化（探活定时任务/顶部全部探活更新） -->
 
         <el-table-column label="在线" width="100">
 
           <template #default="{ row }">
 
-            <template v-if="row._online === undefined">
+            <el-tag v-if="row.online === true" type="success" size="small">在线</el-tag>
 
-              <el-button v-if="row.ip_address" size="small" text type="primary" :loading="detectingId === row.id" @click="detect(row)">检测</el-button>
+            <el-tag v-else-if="row.online === false" type="danger" size="small">离线</el-tag>
 
-              <span v-else class="muted">-</span>
-
-            </template>
-
-            <template v-else>
-
-              <el-tag :type="row._online ? 'success' : 'danger'" size="small">{{ row._online ? '在线' : '离线' }}</el-tag>
-
-              <el-button size="small" text type="primary" style="margin-left: 4px" :loading="detectingId === row.id" @click="detect(row)">重测</el-button>
-
-            </template>
+            <span v-else class="muted">未检测</span>
 
           </template>
 
@@ -148,15 +144,13 @@
 
         </el-table-column>
 
-        <el-table-column v-if="auth.can('assets.write')" label="操作" width="290" fixed="right">
+        <el-table-column v-if="auth.can('assets.write')" label="操作" width="220" fixed="right">
 
           <template #default="{ row }">
 
             <el-button size="small" @click="openEditor(row)">编辑</el-button>
 
             <el-button size="small" type="info" plain @click="showHistory(row)">历史</el-button>
-
-            <el-button size="small" type="warning" plain @click="recover(row)">回收</el-button>
 
             <el-button size="small" type="danger" plain @click="remove(row)">删除</el-button>
 
@@ -478,21 +472,23 @@ const histAsset = ref<any>(null)
 
 const histEvents = ref<any[]>([])
 
-const detectingId = ref<number | null>(null)
+const probingAll = ref(false)
 
-/** v2.11 在线检测：TCP 探活资产 IP（打印机/网络设备常用端口） */
+/** 顶部「全部探活」：批量探活登记了 IP 的非报废资产，在线状态持久化（与探活定时任务同源） */
 
-async function detect(row: any) {
+async function detectAll() {
 
-  detectingId.value = row.id
+  probingAll.value = true
 
   try {
 
-    const d = await post(`/api/assets/${row.id}/detect`)
+    const r = await post('/api/assets/detect-all')
 
-    row._online = d.online
+    if (!r.checked) ElMessage.info('当前没有登记了 IP 的可探活资产，请先在编辑中补全 IP')
 
-    if (!d.online) ElMessage.info(`${row.asset_tag}（${row.ip_address}）常见端口均未连通，判定离线`)
+    else ElMessage.success(`探活完成：共 ${r.checked} 台，在线 ${r.online}，离线 ${r.offline}`)
+
+    await load()
 
   } catch (e: any) {
 
@@ -500,7 +496,7 @@ async function detect(row: any) {
 
   } finally {
 
-    detectingId.value = null
+    probingAll.value = false
 
   }
 
@@ -540,7 +536,13 @@ async function load() {
 
     const res = await get(`/api/assets?${params}`)
 
-    items.value = res.items
+    // 报废资产沉底展示：正常设备保持接口序（编号倒序），报废统一排最后
+
+    const arr: any[] = res.items || []
+
+    const scrap = arr.filter((x: any) => x.status === '报废')
+
+    items.value = scrap.length ? [...arr.filter((x: any) => x.status !== '报废'), ...scrap] : arr
 
     // 类型筛选选项：固定类型集合（与登记表单一致，避免自定义类型从页签过滤消失）
 
@@ -636,37 +638,6 @@ async function remove(row: any) {
 
 }
 
-async function recover(row: any) {
-
-  try {
-
-    const r = await ElMessageBox.prompt(
-
-      `回收资产「${row.asset_tag} ${row.name}」：将清空使用人、状态改为闲置，并留痕。`,
-
-      '资产回收', {
-
-        inputPlaceholder: '回收说明（如：员工离职收回 / 设备调拨）', inputValue: '',
-
-        confirmButtonText: '确认回收', cancelButtonText: '取消',
-
-      },
-
-    )
-
-    await post(`/api/assets/${row.id}/recover`, { note: r.value || '' })
-
-    ElMessage.success('已回收（使用人清空，状态改为闲置）')
-
-    await load()
-
-  } catch (e: any) {
-
-    if (e !== 'cancel' && e?.message) ElMessage.error(e.message)
-
-  }
-
-}
 
 async function showHistory(row: any) {
 

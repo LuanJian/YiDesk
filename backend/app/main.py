@@ -214,6 +214,14 @@ def _build_adapters() -> None:
 
         logger.info("邮件通知渠道已启用（SMTP %s）", cfg.mail.smtp_host)
 
+    if cfg.pushplus.enabled:
+
+        from app.channels.pushplus import PushPlusAdapter
+
+        registry.register(PushPlusAdapter(cfg.pushplus))
+
+        logger.info("PushPlus 通知渠道已启用（%s）", cfg.pushplus.api_url)
+
 @asynccontextmanager
 
 async def lifespan(app: FastAPI):

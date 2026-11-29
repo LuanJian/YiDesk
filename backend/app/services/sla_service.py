@@ -108,7 +108,7 @@ def scan(db: Session) -> list[str]:
 
             notify_service.enqueue_for_users(
 
-                db, targets, ticket_id=t.id,
+                db, targets, ticket_id=t.id, kind="sla",
 
                 title=f"响应预警 {t.no}",
 
@@ -128,7 +128,7 @@ def scan(db: Session) -> list[str]:
 
             notify_service.enqueue_for_users(
 
-                db, admins, ticket_id=t.id,
+                db, admins, ticket_id=t.id, kind="sla",
 
                 title=f"响应超时升级 {t.no}",
 
@@ -162,7 +162,7 @@ def scan(db: Session) -> list[str]:
 
             notify_service.enqueue_for_users(
 
-                db, unique, ticket_id=t.id,
+                db, unique, ticket_id=t.id, kind="sla",
 
                 title=f"解决超时 {t.no}",
 

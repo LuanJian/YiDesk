@@ -36,22 +36,40 @@
 
 ## 界面预览
 
+> 按实际使用流程排列：登录 → 工单受理 → 大屏与看板 → 台账与现场 → 会议与审计 → 系统配置 → 游客自助。16:9 视口实拍。
+
 <table>
   <tr>
-    <th align="center">工单列表</th>
-    <th align="center">数据看板</th>
+    <td align="center"><b>登录页</b><br><img src="docs/screenshots/login.png" alt="登录页" width="100%" /></td>
+    <td align="center"><b>工单列表</b><br><img src="docs/screenshots/tickets.png" alt="工单列表" width="100%" /></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/tickets.png" alt="工单列表" /></td>
-    <td align="center"><img src="docs/screenshots/analytics.png" alt="数据看板" /></td>
+    <td align="center"><b>工单详情</b><br><img src="docs/screenshots/ticket-detail.png" alt="工单详情" width="100%" /></td>
+    <td align="center"><b>实时大屏</b><br><img src="docs/screenshots/screen.png" alt="实时大屏" width="100%" /></td>
   </tr>
   <tr>
-    <th align="center">工单详情</th>
-    <th align="center">会议管理</th>
+    <td align="center"><b>数据看板</b><br><img src="docs/screenshots/analytics.png" alt="数据看板" width="100%" /></td>
+    <td align="center"><b>设备管理</b><br><img src="docs/screenshots/devices.png" alt="设备管理" width="100%" /></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/ticket-detail.png" alt="工单详情" /></td>
-    <td align="center"><img src="docs/screenshots/meetings.png" alt="会议管理" /></td>
+    <td align="center"><b>软件管理（软件列表）</b><br><img src="docs/screenshots/softwares.png" alt="软件管理" width="100%" /></td>
+    <td align="center"><b>常见问题</b><br><img src="docs/screenshots/knowledge.png" alt="常见问题" width="100%" /></td>
+  </tr>
+  <tr>
+    <td align="center"><b>标签制作</b><br><img src="docs/screenshots/qr-tags.png" alt="标签制作" width="100%" /></td>
+    <td align="center"><b>合规检查</b><br><img src="docs/screenshots/compliance.png" alt="合规检查" width="100%" /></td>
+  </tr>
+  <tr>
+    <td align="center"><b>会议管理（综合统计）</b><br><img src="docs/screenshots/meetings.png" alt="会议管理" width="100%" /></td>
+    <td align="center"><b>会议管理（会议室台账）</b><br><img src="docs/screenshots/meetings-rooms.png" alt="会议室台账" width="100%" /></td>
+  </tr>
+  <tr>
+    <td align="center"><b>操作审计</b><br><img src="docs/screenshots/audit.png" alt="操作审计" width="100%" /></td>
+    <td align="center"><b>系统设置（消息推送）</b><br><img src="docs/screenshots/settings-push.png" alt="消息推送" width="100%" /></td>
+  </tr>
+  <tr>
+    <td align="center"><b>游客 · 软件列表</b><br><img src="docs/screenshots/public-softwares.png" alt="游客软件列表" width="100%" /></td>
+    <td align="center"><b>游客 · 常见问题</b><br><img src="docs/screenshots/public-knowledge.png" alt="游客常见问题" width="100%" /></td>
   </tr>
 </table>
 
@@ -96,6 +114,7 @@
 | **卡片内交互** | 飞书通知卡片直接「接单/确认解决/关闭/重开」（卡内回调）；钉钉支持卡片平台互动卡片回调 |
 | **通知** | 状态变更推送到发起人/处理人/关注者/提出者；Outbox 落库 + 失败自动重试（最多 5 次） |
 | **邮件通知** | SMTP 渠道，覆盖未绑定 IM 但有邮箱的用户 |
+| **PushPlus 全平台推送** | 自建渠道之外的**可选新增渠道**：一次接入扇出 微信/App/QQ/企业微信/邮箱/Webhook（钉钉·飞书·bark 等），可并存也可单独使用；token 全局一枚、邮箱字段匹配接收人、**推送渠道与范围均可勾选**（默认仅加急+SLA 超时）、900 限流当日自动熔断 |
 | **每日日报** | 定时汇总昨日新建/解决、未结/超期、满意度，推送全部 IT 人员，可选钉钉群机器人播报 |
 
 ### 二维码与现场服务
@@ -155,7 +174,7 @@
 - **派单引擎贴合作息与责任**：关键词规则 → 分类规则/部门路由 → 值班表 → 加权算法（绩效+负载+SLA 紧迫度）四级链路，粘性同类工单、长耗时隔离、请假剔除、公海接单广场——工程师少盯着屏幕抢单
 - **员工触达零门槛**：IM 发消息即建单、扫码免登录匿名报修、设备码全员可见避免重复提交、会议室扫码即预约/即检查——员工不需要培训就会用
 - **管理与运维场景全覆盖**：软件许可预警、资产全生命周期、设备在线探活、终端合规巡检自动生成整改单、会议室预约+设备检查留痕、实时大屏值守——桌面运维的日常都在一个系统里
-- **质量有底**：148 项 pytest 覆盖状态机越权、SLA 边界、渠道加解密回环、SSRF 防护、权限矩阵、备份恢复回环等关键路径；关键接口全部服务端鉴权，密钥/许可值脱敏
+- **质量有底**：166 项 pytest 覆盖状态机越权、SLA 边界、渠道加解密回环、SSRF 防护、权限矩阵、备份恢复回环等关键路径；关键接口全部服务端鉴权，密钥/许可值脱敏
 
 ## 系统架构
 
@@ -215,6 +234,7 @@ uvicorn app.main:app --host 0.0.0.0 --port 8300 --app-dir backend
 
 - **生产部署**：环境要求、`config.yaml` 必改项、systemd 常驻、部署验证清单
 - **Docker 部署**：镜像构建、数据持久化、升级与备份流程（与 systemd 二选一）
+- **飞牛 NAS（fnOS）部署**：电脑构建前端 → 上传 NAS → SSH compose 构建，含镜像加速与开机自启说明
 - **三平台接入指引**：钉钉（Stream 模式）/ 飞书（WebSocket 长连接）免公网回调，企业微信通知与回调配置
 
 ## 各功能配置与使用
@@ -246,6 +266,28 @@ mail:
 - 配置后点击「发送测试」验证连通性
 
 「用户管理」里填了邮箱的用户，通知会同时发邮件（IM 绑定与邮件并存）。
+
+### PushPlus 全平台推送
+
+第三方消息中转渠道：**自建渠道之外的可选新增渠道**——与钉钉/飞书/企微/邮件自建渠道并存（都启用则同时接收），也可只用其一，不启用时对原有渠道无任何影响。无需逐一对接各平台，一次接入即可把通知送达微信/App/QQ/企业微信/邮箱等。适合个人运维或员工分散在多个 IM 的团队。
+
+```yaml
+pushplus:
+  enabled: true
+  token: "你的PushPlus令牌"   # pushplus.plus 官网「一对一推送」页获取
+  template: "html"            # html/txt/markdown/json
+  api_url: "https://www.pushplus.plus/send"
+  channels: ["wechat"]        # 推送渠道多选（见下）
+  option: ""                  # 渠道配置编码（webhook/cp/mail/qq 用）
+  kinds: ["urgent", "sla"]    # 推送范围勾选（见下）
+```
+
+- **开通**：[pushplus.plus](https://www.pushplus.plus/) 微信扫码登录 → **完成实名认证**（未实名调用返回 905 不能发送）→ 「一对一推送」页复制 token → `config.yaml` 填入并重启，或直接用管理台「系统设置 → 消息推送 → PushPlus 推送」可视化配置（可「发送测试」验证）
+- **接收人匹配**：token 全局一枚；在「用户管理」把用户的**邮箱字段**填成该用户在 PushPlus 官网一对一推送绑定的用户标识（多人逗号分隔）——启用后该用户的通知在自建渠道之外同时走 PushPlus 勾选的平台
+- **全平台渠道多选（channels）**：一次对接覆盖 微信公众号 / 手机App / 浏览器插件 / QQ 机器人 / 企业微信应用 / 邮箱 / 微信ClawBot / 移动ClawBot，以及 **Webhook 扇出**（钉钉、飞书、bark、Gotify、server酱 等）——无需为每个平台单独对接；多渠道经官方 `/batchSend` 接口扇出（按渠道数计请求次数）；**webhook/企微/邮箱/QQ 渠道需在 PushPlus 个人中心「渠道设置」预先创建配置编码**填入 `option`（多渠道逗号分隔、与勾选顺序一一对应、不用留空占位）；`to` 仅对 公众号/QQ/企微 渠道生效（好友令牌/企微用户 id）；短信/语音为收费渠道（10/30 积分每条），谨慎勾选
+- **推送范围（kinds）**：仅勾选的通知类型走 PushPlus（自建渠道 IM/邮件不受影响）——可选 状态变更/催办/加急/SLA预警超时（SLA 类含资产到期·许可席位·账户冻结等运营预警），管理台勾选或 config.yaml `kinds` 配置，默认只推**加急 + SLA 超时**；未标注类型的运营类消息（每日日报、巡检提醒等）不推送。消息额度详见平台官网，建议保持最小勾选
+- **限流与熔断**：各渠道额度以 pushplus.plus 官网为准（多渠道按渠道数累计请求次数）；超限返回 900 后系统**当日自动熔断**（次日凌晨自动恢复，防止账号被加重受限）；token 无效（903）等配置类失败直接落失败终态不空耗重试
+- **安全**：接口地址固定 http/https 且拒绝内网解析（SSRF 防护，与 Webhook 同口径）；token 仅存服务端，管理台不回显
 
 ### IM 免登
 
@@ -436,7 +478,7 @@ http://服务器IP:8300/gate/{该账号的密钥}
 
 1. 本机仍在准入期（Cookie 30 天内）→ 右上角「安全密钥」自助重置；
 2. 系统内还有其他管理员 → 请其在「用户管理 → 密钥」为你重置并分发新链接；
-3. 唯一管理员且所有设备均被锁 → 在服务器上取回（密钥明文存储）：`sqlite3 backend/data/helpdesk.db "SELECT gate_key FROM users WHERE username='admin'"`，访问 `/gate/{取回的密钥}` 完成准入；或直接清空绕过：`UPDATE users SET gate_key=NULL WHERE username='admin'`（清空后该账号不受门禁限制，可重新启用）。
+3. 唯一管理员且所有设备均被锁 → 在服务器上取回（密钥明文存储）：`sqlite3 backend/data/helpdesk.db "SELECT gate_key FROM users WHERE username='admin'"`，访问 `/gate/{取回的密钥}` 完成准入；或直接清空绕过：`UPDATE users SET gate_key=NULL WHERE username='admin'`（清空后该账号不受门禁限制，可重新启用）。**MySQL / Docker / 飞牛 NAS 部署的对应命令见 [docs/DEPLOY.md](docs/DEPLOY.md)「应急恢复」章节**。
 
 **旧版升级迁移**：旧版本为全局单密钥（config.yaml `gate_key`）；升级后首次访问 `/gate/{旧密钥}` 自动迁移为 admin 账号的密钥并清除全局配置——旧准入链接不断。密钥仅管理员可见；错误密钥 404 不暴露门禁；与登录失败限流构成双层防护。
 
@@ -607,7 +649,7 @@ YiDesk/
 │   │   │   └── ad_service.py        # AD 联动任务管理（域内代理拉取-执行-回传）
 │   │   ├── channels/        # 渠道适配：dingtalk(Stream)/feishu(WS)/wecom(回调+推送)/mail(SMTP)
 │   │   └── jobs/            # APScheduler：SLA扫描(60s)/Outbox重试(60s)/Webhook投递(60s)/备份扫描(5min)/日报/探活/许可预警
-│   ├── tests/               # pytest 148 例（全功能覆盖，含权限矩阵/回环/跨期/审计/安全密钥门禁/越权运行时复核）
+│   ├── tests/               # pytest 166 例（全功能覆盖，含权限矩阵/回环/跨期/审计/安全密钥门禁/越权运行时复核）
 │   ├── data/                # helpdesk.db + attachments/ + backups/
 │   └── requirements.txt
 ├── frontend/                # Vue3 + TS + Element Plus + ECharts + Pinia
@@ -682,7 +724,7 @@ YiDesk/
 ## 测试
 
 ```bash
-cd backend && python -m pytest     # 148 passed
+cd backend && python -m pytest     # 166 passed
 ```
 
 覆盖（按主题）：
@@ -705,6 +747,7 @@ cd backend && python -m pytest     # 148 passed
 
 ## 安全设计要点
 
+- **账号规则**：登录用户名仅允许字母和数字、长度需大于 4 字符（5 位及以上，管理台创建时强制）；密码长度需大于 8 字符（创建 / 管理员重置 / 自助改密 / 首次部署引导统一强制）；**姓名最长 6 个汉字**（创建/编辑强制，IM/AD 自动注册的昵称自动截断）；IM/AD 自动注册的账号标识不受此限（平台侧受控标识）
 - 密码 bcrypt 哈希；JWT 签名；角色权限在服务层双重校验（API 依赖 + 状态机）；岗位权限矩阵单一事实源（`core/permissions.py`）
 - 钉钉 sessionWebhook 仅放行 `https://*.dingtalk.com`；Webhook 目标默认 https + 拒内网（SSRF 防护，含 DNS rebinding 校验）
 - 企微回调验签 + AES 解密按官方协议实现；不可信 XML 用 defusedxml 解析（防实体攻击）
@@ -721,6 +764,7 @@ cd backend && python -m pytest     # 148 passed
 |---|---|
 | 钉钉/飞书显示未连接 | 核对凭据；钉钉确认开启 Stream 模式，飞书确认选择长连接订阅并发布版本 |
 | 通知发不出去 | 管理台「渠道与系统」看通知队列失败数；钉钉查 AgentId 与工作通知权限，飞书查 im:message 发送权限 |
+| PushPlus 提示 token 无效 / 未实名 / 受限 | 903=token 抄错（官网一对一推送页重新复制）；905=未实名认证；900=当日超限熔断（次日凌晨自动恢复），详见「PushPlus 全平台推送」小节 |
 | 企微卡片点开 404 | `public_base_url` 未改成员工可访问的地址 |
 | 扫码页打不开/建单 404 | 手机与服务器是否同内网；`public_base_url` 是否正确；标签是否被停用或删除 |
 | 扫码没带位置/设备信息 | 位置码需填位置；设备码需关联资产且资产里型号/IP 已填 |
@@ -729,7 +773,7 @@ cd backend && python -m pytest     # 148 passed
 | IM 建单用户名不对 | 自动注册取平台昵称，管理台「用户管理」可改；企微回调暂不含姓名 |
 | 时间显示差 8 小时 | 接口返回 UTC（带 Z 后缀），前端按本地时区渲染；直查数据库请按 UTC 理解 |
 | 忘记管理员密码 | 删除 `backend/data/helpdesk.db` 重启（测试环境），或用 ITOPS_ADMIN_PASSWORD 环境变量重置首启密码 |
-| 忘记安全密钥被锁在门外 | 见「后台访问安全密钥」章节的应急恢复三条路径（自助重置 / 其他管理员重置 / 服务器查库取回） |
+| 忘记安全密钥被锁在门外 | 先确认服务正常（错误密钥 404 属设计行为），再按「后台访问安全密钥」章节的应急三条路径自救（自助重置 / 其他管理员重置 / 服务器查库取回）；**MySQL / Docker / 飞牛部署的查库命令见 [docs/DEPLOY.md](docs/DEPLOY.md)「应急恢复」章节** |
 
 ## 开发路线图
 

@@ -162,19 +162,23 @@
 
             </div>
 
-            <div class="solve-label">解决方法</div>
+            <div class="solve-block">
 
-            <!-- 正文支持配图——独立成行的图片链接渲染为内嵌图片 -->
+              <div class="solve-label">解决方法</div>
 
-            <div class="content pre-wrap">
+              <!-- 正文支持配图——独立成行的图片链接渲染为内嵌图片 -->
 
-              <template v-for="(line, i) in contentLines" :key="i">
+              <div class="content pre-wrap">
 
-                <img v-if="isImageLine(line)" :src="isImageLine(line)!" class="kb-img" alt="配图" />
+                <template v-for="(line, i) in contentLines" :key="i">
 
-                <template v-else>{{ line }}</template>
+                  <img v-if="isImageLine(line)" :src="isImageLine(line)!" class="kb-img" alt="配图" />
 
-              </template>
+                  <template v-else>{{ line }}</template>
+
+                </template>
+
+              </div>
 
             </div>
 
@@ -562,6 +566,16 @@ function fmtTime(s: string | null) {
 
 }
 
+/* 解决方法块与问题描述块同构：标签与内容同框，上下视觉统一 */
+
+.solve-block {
+
+  padding: 12px 16px; background: #fafbfc;
+
+  border: 1px solid #f0f2f5; border-radius: 8px;
+
+}
+
 .problem-label, .solve-label { font-size: 12px; color: #909399; margin-bottom: 6px; font-weight: 600; }
 
 /* 正文配图样式 */
@@ -580,9 +594,7 @@ function fmtTime(s: string | null) {
 
 .content {
 
-  padding: 16px 18px; line-height: 1.9; color: #303133;
-
-  background: #fafbfc; border-radius: 8px; border: 1px solid #f0f2f5;
+  line-height: 1.9; color: #303133;
 
   font-size: 14px;
 

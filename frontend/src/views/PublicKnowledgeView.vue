@@ -64,7 +64,7 @@
 
         <el-col :xs="24" :md="15">
 
-          <el-card shadow="never" class="viewer">
+          <el-card ref="viewerRef" shadow="never" class="viewer">
 
             <template v-if="current">
 
@@ -102,9 +102,13 @@
 
               </div>
 
-              <div class="solve-label">解决方法</div>
+              <div class="solve-block">
 
-              <div class="content pre-wrap">{{ current.content }}</div>
+                <div class="solve-label">解决方法</div>
+
+                <div class="content pre-wrap">{{ current.content }}</div>
+
+              </div>
 
             </template>
 
@@ -124,7 +128,7 @@
 
 <script setup lang="ts">
 
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 
 import { useRouter } from 'vue-router'
 
@@ -137,6 +141,8 @@ const q = ref('')
 const items = ref<any[]>([])
 
 const current = ref<any>(null)
+
+const viewerRef = ref<any>(null)
 
 const loading = ref(false)
 
@@ -169,6 +175,14 @@ const filtered = computed(() => {
 function openDetail(a: any) {
 
   current.value = a
+
+  // 点击左侧底部条目时页面滚动位置停在下方，右侧新内容在视口外——滚回查看区顶部直接可读
+
+  nextTick(() => {
+
+    viewerRef.value?.$el?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+
+  })
 
   get(`/api/public/knowledge/${a.id}`).then((res) => { current.value = res }).catch(() => {})
 
@@ -214,7 +228,7 @@ function openDetail(a: any) {
 
 .kb-tag { font-size: 12px; color: #5a6478; background: #f4f4f5; border-radius: 4px; padding: 1px 8px; }
 
-.viewer { min-height: 420px; }
+.viewer { min-height: 420px; scroll-margin-top: 16px; }
 
 .viewer-head {
 
@@ -238,13 +252,21 @@ function openDetail(a: any) {
 
 }
 
+/* 解决方法块与问题描述块同构：标签与内容同框，上下视觉统一 */
+
+.solve-block {
+
+  padding: 12px 16px; background: #fafbfc;
+
+  border: 1px solid #f0f2f5; border-radius: 8px;
+
+}
+
 .problem-label, .solve-label { font-size: 12px; color: #909399; margin-bottom: 6px; font-weight: 600; }
 
 .content {
 
-  padding: 16px 18px; line-height: 1.9; color: #303133;
-
-  background: #fafbfc; border-radius: 8px; border: 1px solid #f0f2f5;
+  line-height: 1.9; color: #303133;
 
   font-size: 14px;
 

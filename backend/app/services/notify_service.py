@@ -30,6 +30,10 @@ from app.models.user import User, utcnow
 
 MAX_ATTEMPTS = 5
 
+# PushPlus 可推送范围（与管理台勾选、个人通知偏好同一套键）。
+# 未标注 kind 的通知（日报/账户冻结/许可预警等运营类消息）不进微信渠道。
+PUSHPLUS_KINDS = ("status_change", "urge", "urgent", "sla")
+
 def ticket_url(ticket_id: int) -> str:
 
     return f"{get_config().public_base_url.rstrip('/')}/tickets/{ticket_id}"
@@ -58,7 +62,21 @@ def _channels_for_user(user: User) -> list[tuple[str, str]]:
 
         out.append(("mail", user.email))
 
+    # PushPlus：接收标识复用 User.email 字段（填 PushPlus 官网「一对一推送」绑定的用户标识）
+
+    if cfg.pushplus.enabled and cfg.pushplus.token and user.email:
+
+        out.append(("pushplus", user.email))
+
     return out
+
+def _pushplus_kind_enabled(kind: str) -> bool:
+
+    """PushPlus 推送范围过滤：通知必须带 kind 且在勾选范围内才进微信渠道。"""
+
+    cfg = get_config()
+
+    return bool(kind) and kind in (cfg.pushplus.kinds or [])
 
 def enqueue_for_user(
 
@@ -68,13 +86,17 @@ def enqueue_for_user(
 
 ) -> None:
 
-    # 个人通知偏好——kind 标注通知类型（status_change/urge/urgent），用户显式关闭该类则跳过
+    # 个人通知偏好——kind 标注通知类型（status_change/urge/urgent/sla），用户显式关闭该类则跳过
 
     if kind and not user.notify_enabled(kind):
 
         return
 
-    for channel, receiver in _channels_for_user(user):
+    # PushPlus 范围过滤：未标注 kind 或不在勾选范围 → 不进微信渠道（IM/邮件不受影响）
+
+    pp_channels = [c for c in _channels_for_user(user) if c[0] != "pushplus" or _pushplus_kind_enabled(kind)]
+
+    for channel, receiver in pp_channels:
 
         db.add(
 
@@ -258,7 +280,11 @@ def flush(db: Session, limit: int = 50) -> int:
 
             m.last_error = f"{type(exc).__name__}: {exc}"[:500]
 
-            if m.attempts >= MAX_ATTEMPTS:
+            # 配置类失败（token 无效/未实名/账号受限等）重试无意义，直接终态
+
+            from app.channels.pushplus import PushPlusConfigError
+
+            if isinstance(exc, PushPlusConfigError) or m.attempts >= MAX_ATTEMPTS:
 
                 m.status = OutboxMessage.STATUS_FAILED
 

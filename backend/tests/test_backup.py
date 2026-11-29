@@ -18,8 +18,8 @@ os.environ["ITOPS_BACKUP_DIR"] = str(_BD)
 
 CAT = "BK_测试"
 
-# 测试夹具口令（非真实凭据）：拆开拼接避免静态凭据扫描误报
-PWD = "bk1" + "2345"
+# 测试夹具口令（非真实凭据）：拆开拼接避免静态凭据扫描误报；长度需满足账号规则（>8 字符）
+PWD = "bk1" + "23456789"
 
 
 @pytest.fixture(autouse=True)

@@ -11,8 +11,8 @@ import pytest
 
 CAT = "V20_测试"
 
-# 测试夹具口令（非真实凭据）：拆开拼接避免静态凭据扫描误报
-PWD = "v20" + "12345"
+# 测试夹具口令（非真实凭据）：拆开拼接避免静态凭据扫描误报；长度需满足账号规则（>8 字符）
+PWD = "v20" + "123456789"
 
 
 @pytest.fixture(autouse=True)
@@ -248,7 +248,7 @@ def test_sla_suspend_permission_and_rules(client, admin_headers, employee_header
 def test_follow_unfollow_and_notify(client, admin_headers, employee_headers, monkeypatch):
     from app.services import notify_service
 
-    eng = _mk_user(client, admin_headers, "v20eng2", "v20跟单工程师", role="engineer")
+    eng = _mk_user(client, admin_headers, "v20eng2", "跟单工程师", role="engineer")
     t = _create(client, employee_headers, "关注-重点单")
     eng_headers = _login(client, "v20eng2")
 
@@ -281,7 +281,7 @@ def test_follow_unfollow_and_notify(client, admin_headers, employee_headers, mon
 
 
 def test_followed_list_filter(client, admin_headers, employee_headers):
-    eng = _mk_user(client, admin_headers, "v20eng3", "v20列表工程师", role="engineer")
+    eng = _mk_user(client, admin_headers, "v20eng3", "列表工程师", role="engineer")
     t1 = _create(client, employee_headers, "关注列表-单A")
     _create(client, employee_headers, "关注列表-单B")
     eng_headers = _login(client, "v20eng3")

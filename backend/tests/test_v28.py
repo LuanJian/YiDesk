@@ -10,8 +10,8 @@ import pytest
 
 CAT = "V28_测试"
 
-# 测试夹具口令（非真实凭据）：拆开拼接避免静态凭据扫描误报
-PWD = "v28" + "12345"
+# 测试夹具口令（非真实凭据）：拆开拼接避免静态凭据扫描误报；长度需满足账号规则（>8 字符）
+PWD = "v28" + "123456789"
 
 
 @pytest.fixture(autouse=True)
@@ -134,9 +134,9 @@ def test_weighted_sla_urgency_weight_applies(client, admin_h, employee_headers, 
     from sqlalchemy import select
 
     cfg = get_config().dispatch
-    e1 = client.post("/api/users", json={"username": "v28sla1", "name": "v28临期工程师", "role": "engineer",
+    e1 = client.post("/api/users", json={"username": "v28sla1", "name": "临期工程师", "role": "engineer",
                                          "password": PWD}, headers=admin_h).json()["id"]
-    e2 = client.post("/api/users", json={"username": "v28sla2", "name": "v28宽裕工程师", "role": "engineer",
+    e2 = client.post("/api/users", json={"username": "v28sla2", "name": "宽裕工程师", "role": "engineer",
                                          "password": PWD}, headers=admin_h).json()["id"]
     client.put(
         "/api/admin/dispatch-rules",

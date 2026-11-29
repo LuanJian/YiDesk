@@ -66,6 +66,43 @@ class MailConfig(BaseModel):
 
     from_addr: str = ""  # 发件人，留空取 username
 
+class PushPlusConfig(BaseModel):
+
+    """PushPlus 全平台消息推送：第三方消息中转，一次对接覆盖微信/App/QQ/企业微信/邮箱/webhook 等。
+
+    接收人匹配 User.email 字段——在用户管理里把邮箱填成 PushPlus 官网「一对一推送」
+    绑定的用户标识；token 全局一枚（config.yaml 或管理台可视化配置）。
+
+    推送渠道（channels）：可多选，多渠道走官方 /batchSend 扇出（按渠道数计请求次数）；
+    webhook/cp/mail/qq 渠道需在 PushPlus 个人中心「渠道设置」预先创建配置编码（option）。
+
+    推送范围（kinds）：勾选哪些通知类型才走 PushPlus，未勾选的仍走 IM/邮件——
+    微信渠道免费额度仅 200 条/日，用范围勾选避免非重要工单把额度刷爆。
+    未标注 kind 的通知（如日报、账户冻结等运营类消息）一律不推送。
+    """
+
+    enabled: bool = False
+
+    token: str = ""  # PushPlus 官网（pushplus.plus）获取，泄露即被冒发，仅存服务端
+
+    template: str = "html"  # html/txt/markdown/json，默认 html（支持 <br> 换行与链接）
+
+    api_url: str = "https://www.pushplus.plus/send"  # 官方接口地址，一般无需改动
+
+    # 推送渠道多选：wechat 微信公众号 / app 手机App / extension 浏览器插件与桌面端 /
+    # webhook 钉钉·飞书·bark 等 / clawbot 微信ClawBot / cmcc 移动ClawBot / qq QQ机器人 /
+    # cp 企业微信应用 / mail 邮箱 / sms 短信(收费) / voice 语音(收费)
+    channels: list[str] = Field(default_factory=lambda: ["wechat"])
+
+    # 渠道配置编码：cp/webhook/mail/qq 渠道需在 PushPlus 个人中心「渠道设置」预先创建；
+    # 多渠道时逗号分隔与 channels 一一对应，不需要的渠道留空占位（如 ",config1,"）
+    option: str = ""
+
+    # 推送范围：与个人通知偏好同一套 kind 键（status_change/urge/urgent/sla），
+    # 默认仅推送 加急 + SLA 超时——工单进展走 IM 即可，微信留给「必须知道」的事
+    kinds: list[str] = Field(default_factory=lambda: ["urgent", "sla"])
+
+
 class WeComConfig(BaseModel):
 
     """企业微信自建应用。发送通知不需要公网；接收消息回调需公网 HTTPS。"""
@@ -232,9 +269,9 @@ class LicensesConfig(BaseModel):
 
 class NetworkConfig(BaseModel):
 
-    """网络设备台账：定时连通性探活。"""
+    """网络设备与资产在线探活：定时 TCP 探测，在线状态持久化供设备管理页展示。"""
 
-    probe_enabled: bool = False  # 默认关闭，内网按需开启
+    probe_enabled: bool = True  # 默认开启：覆盖网络设备与登记了 IP 的资产（报废除外）
 
     probe_interval_seconds: int = 300
 
@@ -345,6 +382,8 @@ class AppConfig(BaseModel):
     wecom: WeComConfig = Field(default_factory=WeComConfig)
 
     mail: MailConfig = Field(default_factory=MailConfig)
+
+    pushplus: PushPlusConfig = Field(default_factory=PushPlusConfig)
 
     sla: SlaConfig = Field(default_factory=SlaConfig)
 

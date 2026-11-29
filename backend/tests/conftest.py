@@ -43,21 +43,22 @@ def admin_headers(client) -> dict:
 
 @pytest.fixture(scope="session")
 def engineer_headers(client, admin_headers) -> dict:
+    # 账号规则：用户名仅字母数字且 >4 字符；密码 >8 字符
     r = client.post(
         "/api/users",
-        json={"username": "eng1", "name": "工程师一号", "role": "engineer", "password": "eng12345", "department": "IT部"},
+        json={"username": "eng01", "name": "工程师一号", "role": "engineer", "password": "eng123456", "department": "IT部"},
         headers=admin_headers,
     )
     assert r.status_code == 201, r.text
-    return _login(client, "eng1", "eng12345")
+    return _login(client, "eng01", "eng123456")
 
 
 @pytest.fixture(scope="session")
 def employee_headers(client, admin_headers) -> dict:
     r = client.post(
         "/api/users",
-        json={"username": "emp1", "name": "员工一号", "role": "employee", "password": "emp12345", "department": "业务部"},
+        json={"username": "emp01", "name": "员工一号", "role": "employee", "password": "emp123456", "department": "业务部"},
         headers=admin_headers,
     )
     assert r.status_code == 201, r.text
-    return _login(client, "emp1", "emp12345")
+    return _login(client, "emp01", "emp123456")

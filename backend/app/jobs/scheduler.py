@@ -152,13 +152,17 @@ def _device_probe_job() -> None:
 
     try:
 
-        from app.services.ledger_service import probe_all_devices
+        from app.services.ledger_service import probe_all_assets, probe_all_devices
 
         result = probe_all_devices(db)
 
-        if result.get("offline"):
+        # 同时探活登记了 IP 的资产（在线状态持久化，设备管理页在线列展示）
 
-            logger.info("设备探活: %s", result)
+        asset_result = probe_all_assets(db)
+
+        if result.get("offline") or asset_result.get("offline"):
+
+            logger.info("设备探活: 网络设备 %s / 资产 %s", result, asset_result)
 
     except Exception:  # noqa: BLE001
 
@@ -218,7 +222,7 @@ def _meeting_reminder_job() -> None:
 
                     notify_service.enqueue_for_user(
 
-                        db, booker, ticket_id=None,
+                        db, booker, ticket_id=None, kind="status_change",
 
                         title=f"会议即将开始 {b.start_time}",
 
@@ -338,7 +342,7 @@ def _asset_expire_job() -> None:
 
                 notify_service.enqueue_for_user(
 
-                    db, admin, ticket_id=None,
+                    db, admin, ticket_id=None, kind="sla",
 
                     title=f"资产到期提醒：{a.asset_tag} {a.name}",
 
@@ -584,7 +588,7 @@ def _inspection_due_job() -> None:
 
                 notify_service.enqueue_for_user(
 
-                    db, admin, ticket_id=ticket.id,
+                    db, admin, ticket_id=ticket.id, kind="status_change",
 
                     title=f"会议室巡检工单已生成：{room.name}",
 

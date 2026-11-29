@@ -1370,7 +1370,7 @@ def claim_urgent(ticket_id: int, db: Session = Depends(get_db), user: User = Dep
 
             notify_service.enqueue_for_user(
 
-                db, creator, ticket_id=ticket.id,
+                db, creator, ticket_id=ticket.id, kind="status_change",
 
                 title=f"工单已接手 {ticket.no}",
 
@@ -1496,7 +1496,7 @@ async def comment(
 
             notify_service.enqueue_for_user(
 
-                db, other, ticket_id=ticket.id,
+                db, other, ticket_id=ticket.id, kind="status_change",
 
                 title=f"工单 {ticket.no} 有新评论",
 

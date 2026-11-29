@@ -13,8 +13,8 @@ from app.services import notify_service
 
 EXP_TAG = "EXP-T38-01"
 
-# 测试夹具口令（非真实凭据）：拆开拼接避免静态凭据扫描误报
-PWD = "t38" + "abcde"
+# 测试夹具口令（非真实凭据）：拆开拼接避免静态凭据扫描误报；长度需满足账号规则（>8 字符）
+PWD = "t38" + "abcdefg"
 
 
 @pytest.fixture(autouse=True)
@@ -136,10 +136,10 @@ def test_assignee_qr_beats_deferred(client, admin_headers):
     from app.models.user import User
 
     # 自建现场工程师（测试库独立，不依赖其他模块造的用户）
-    PWD_C2 = "c2" + "eng678"
+    PWD_C2 = "c2" + "eng67890"
     r = client.post(
         "/api/users",
-        json={"username": "c2eng", "name": "C2现场工程师", "role": "engineer", "ops_type": "field", "password": PWD_C2},
+        json={"username": "c2eng", "name": "现场工程师", "role": "engineer", "ops_type": "field", "password": PWD_C2},
         headers=admin_headers,
     )
     assert r.status_code in (200, 201), r.text

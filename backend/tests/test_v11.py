@@ -46,7 +46,7 @@ def test_attachment_roundtrip(client, admin_headers, employee_headers):
     assert r.status_code == 200 and r.content == PNG_1PX
 
     # 其他员工不可见
-    r = client.post("/api/auth/login", json={"username": "emp2", "password": "emp22222"})
+    r = client.post("/api/auth/login", json={"username": "emp02", "password": "emp022222"})
     other = {"Authorization": f"Bearer {r.json()['token']}"}
     assert client.get(att["url"], headers=other).status_code == 404
 
@@ -131,7 +131,7 @@ def test_urge_flow(client, admin_headers, employee_headers):
     tid = t["id"]
 
     # 工程师不能替别人催单
-    r = client.post(f"/api/tickets/{tid}/urge", headers={"Authorization": "Bearer " + client.post("/api/auth/login", json={"username": "eng1", "password": "eng12345"}).json()["token"]})
+    r = client.post(f"/api/tickets/{tid}/urge", headers={"Authorization": "Bearer " + client.post("/api/auth/login", json={"username": "eng01", "password": "eng123456"}).json()["token"]})
     assert r.status_code == 400
 
     # 发起人催单成功，30 分钟内重复被拒

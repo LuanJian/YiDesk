@@ -22,7 +22,9 @@ class PasswordChangeIn(BaseModel):
 
     old_password: str = ""
 
-    new_password: str = Field(min_length=6, max_length=64)
+    # 强度校验在端点层统一处理（security.validate_password，长度需大于 8 字符）
+
+    new_password: str = Field(max_length=64)
 
 # ---- Users ----
 

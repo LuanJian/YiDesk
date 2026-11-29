@@ -12,8 +12,8 @@ import pytest
 CAT = "V21_测试"
 OTHER_CAT = "V21_其他"
 
-# 测试夹具口令（非真实凭据）：拆开拼接避免静态凭据扫描误报
-PWD = "v21" + "12345"
+# 测试夹具口令（非真实凭据）：拆开拼接避免静态凭据扫描误报；长度需满足账号规则（>8 字符）
+PWD = "v21" + "123456789"
 
 
 @pytest.fixture(autouse=True)
@@ -252,8 +252,8 @@ def test_category_scope_triple_filter(client, admin_headers, employee_headers):
     from sqlalchemy import select
 
     cfg = get_config().dispatch
-    e_out = _mk_user(client, admin_headers, "v21scoped", "v21受限工程师", role="engineer")
-    e_free = _mk_user(client, admin_headers, "v21free", "v21全量工程师", role="engineer")
+    e_out = _mk_user(client, admin_headers, "v21scoped", "受限工程师", role="engineer")
+    e_free = _mk_user(client, admin_headers, "v21free", "全量工程师", role="engineer")
 
     # 配置类目权限：e_out 只可见 OTHER_CAT
     r = client.patch(

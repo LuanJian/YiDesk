@@ -118,9 +118,13 @@ class Asset(Base):
 
     expire_warned: Mapped[bool] = mapped_column(Boolean, default=False)
 
-    # 最近一次在线检测时间（TCP 探活成功后记录，供「最近检测」列统一展示）
+    # 最近一次在线检测时间（TCP 探活后记录，供「最近检测」列统一展示）
 
     last_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    # 在线状态持久化（None=从未检测；探活定时任务/批量探活统一更新）
+
+    online: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
@@ -167,6 +171,8 @@ class Asset(Base):
             "expire_date": self.expire_date,
 
             "last_checked_at": iso_z(self.last_checked_at),
+
+            "online": self.online,
 
             "created_at": iso_z(self.created_at),
 

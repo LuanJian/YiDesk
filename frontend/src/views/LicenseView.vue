@@ -298,7 +298,7 @@
 
             <el-table-column prop="name" label="软件名称" min-width="150" show-overflow-tooltip />
 
-            <el-table-column prop="vendor" label="厂商名称" min-width="110" />
+            <el-table-column prop="vendor" label="厂商名称" min-width="110" show-overflow-tooltip />
 
             <el-table-column prop="license_type" label="许可类型" min-width="95" />
 

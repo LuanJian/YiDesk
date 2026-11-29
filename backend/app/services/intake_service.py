@@ -64,7 +64,7 @@ def auto_register(db: Session, draft: InboundDraft) -> User:
 
         username=username,
 
-        name=(draft.sender_name or f"{draft.channel}用户")[:64],
+        name=(draft.sender_name or f"{draft.channel}用户")[:6],  # 姓名统一 ≤6 字（平台昵称可能超长）
 
         role="employee",
 

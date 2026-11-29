@@ -10,8 +10,8 @@ import pytest
 
 CAT = "DV_测试"
 
-# 测试夹具口令（非真实凭据）：拆开拼接避免静态凭据扫描误报
-PWD = "dv1" + "2345"
+# 测试夹具口令（非真实凭据）：拆开拼接避免静态凭据扫描误报；长度需满足账号规则（>8 字符）
+PWD = "dv1" + "23456789"
 
 
 @pytest.fixture(scope="module", autouse=True)

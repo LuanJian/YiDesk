@@ -60,7 +60,7 @@ def system_info(db: Session = Depends(get_db), _: User = Depends(require_admin))
 
         "categories": cfg.categories,
 
-        "channels": registry.meta() if registry.all() else _channel_meta_unconfigured(),
+        "channels": _channel_cards(),
 
         "outbox": {"pending": pending_count, "failed": failed_count},
 
@@ -74,15 +74,33 @@ def system_info(db: Session = Depends(get_db), _: User = Depends(require_admin))
 
     }
 
-def _channel_meta_unconfigured() -> list[dict]:
+# 渠道卡片固定骨架：五个渠道无论启用与否都各显示一张卡（未启用标「未启用」），
+
+# 启用的渠道展示实际连接状态（ready/mode 来自 registry 中的适配器）
+
+_CHANNEL_CARDS = [
+
+    ("dingtalk", "钉钉"),
+
+    ("feishu", "飞书"),
+
+    ("wecom", "企业微信"),
+
+    ("mail", "邮件"),
+
+    ("pushplus", "PushPlus"),
+
+]
+
+def _channel_cards() -> list[dict]:
+
+    metas = {a.name: a.meta() for a in registry.all()}
 
     return [
 
-        {"name": "dingtalk", "display_name": "钉钉", "ready": False, "mode": "未启用"},
+        metas.get(name) or {"name": name, "display_name": dn, "ready": False, "mode": "未启用"}
 
-        {"name": "feishu", "display_name": "飞书", "ready": False, "mode": "未启用"},
-
-        {"name": "wecom", "display_name": "企业微信", "ready": False, "mode": "未启用"},
+        for name, dn in _CHANNEL_CARDS
 
     ]
 
@@ -459,6 +477,164 @@ def send_mail_test(_: User = Depends(require_admin)):
     except Exception as exc:  # noqa: BLE001
 
         raise HTTPException(status_code=400, detail=f"发送失败：{exc}") from exc
+
+# ---- PushPlus 推送配置（管理台可视化，与 mail-config 同模式） ----
+
+@router.get("/pushplus-config")
+
+def get_pushplus_config(_: User = Depends(require_admin)):
+
+    cfg = get_config().pushplus
+
+    # token 掩码展示：完整值不出服务端（与管理台不回显原则一致）
+
+    t = cfg.token
+
+    masked = f"{t[:4]}****{t[-4:]}" if len(t) >= 8 else ("****" if t else "")
+
+    return {
+
+        "enabled": cfg.enabled,
+
+        "has_token": bool(cfg.token),
+
+        "token_masked": masked,
+
+        "template": cfg.template,
+
+        "api_url": cfg.api_url,
+
+        "kinds": list(cfg.kinds or []),
+
+        "channels": list(cfg.channels or ["wechat"]),
+
+        "option": cfg.option,
+
+    }
+
+class PushPlusConfigIn(BaseModel):
+
+    """PushPlus 推送配置请求体。"""
+
+    enabled: bool = False
+
+    token: str = ""  # 留空 = 保留原 token
+
+    template: str = "html"
+
+    api_url: str = "https://www.pushplus.plus/send"
+
+    kinds: list[str] = []  # 推送范围勾选；空列表 = 不推送任何通知类型
+
+    channels: list[str] = ["wechat"]  # 推送渠道多选（官方枚举）
+
+    option: str = ""  # 渠道配置编码（cp/webhook/mail/qq 用，多渠道逗号分隔占位）
+
+@router.put("/pushplus-config")
+
+def update_pushplus_config(body: PushPlusConfigIn, _: User = Depends(require_admin)):
+
+    """更新 PushPlus 配置：热更新内存（注册表里的适配器同步换新配置）。"""
+
+    from app.channels.pushplus import PUSHPLUS_CHANNELS, _assert_safe_endpoint
+
+    from app.services.notify_service import PUSHPLUS_KINDS
+
+    if body.template not in ("html", "txt", "markdown", "json"):
+
+        raise HTTPException(status_code=400, detail="template 仅支持 html/txt/markdown/json")
+
+    bad = [k for k in body.kinds if k not in PUSHPLUS_KINDS]
+
+    if bad:
+
+        raise HTTPException(status_code=400, detail=f"推送范围含未知类型：{bad}（可选：{'/'.join(PUSHPLUS_KINDS)}）")
+
+    channels = list(dict.fromkeys(c for c in body.channels if c))  # 去重保序
+
+    unknown = [c for c in channels if c not in PUSHPLUS_CHANNELS]
+
+    if unknown:
+
+        raise HTTPException(status_code=400, detail=f"推送渠道含未知值：{unknown}（可选：{'/'.join(PUSHPLUS_CHANNELS)}）")
+
+    if not channels:
+
+        channels = ["wechat"]  # 空 = 回退默认微信渠道
+
+    try:
+
+        _assert_safe_endpoint(body.api_url)
+
+    except ValueError as exc:
+
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    cfg = get_config()
+
+    pp = cfg.pushplus
+
+    pp.enabled = body.enabled
+
+    if body.token:
+
+        pp.token = body.token
+
+    pp.template = body.template
+
+    pp.api_url = body.api_url
+
+    pp.kinds = list(dict.fromkeys(body.kinds))  # 去重保序
+
+    pp.channels = channels
+
+    pp.option = body.option.strip()
+
+    # 热更新：启用则替换注册表中的适配器实例（start 标记 ready，卡片立即显示已连接）；
+
+    # 停用则摘除（卡片显示「未启用」，flush 不再尝试投递）
+
+    from app.channels.registry import registry
+
+    from app.channels.pushplus import PushPlusAdapter
+
+    if body.enabled:
+
+        adapter = PushPlusAdapter(pp)
+
+        adapter.start()  # 标记 ready——否则顶部卡片保存后仍显示「未连接」
+
+        registry.register(adapter)
+
+    else:
+
+        registry.unregister("pushplus")
+
+    return {"ok": True, "enabled": body.enabled, "kinds": pp.kinds, "channels": pp.channels}
+
+@router.post("/pushplus-config/test")
+
+def send_pushplus_test(_: User = Depends(require_admin)):
+
+    """发送一条 PushPlus 测试消息，验证 token 与渠道配置。"""
+
+    cfg = get_config().pushplus
+
+    if not cfg.enabled or not cfg.token:
+
+        raise HTTPException(status_code=400, detail="PushPlus 未启用或未配置 token")
+
+    from app.channels.pushplus import PushPlusAdapter
+
+    try:
+
+        PushPlusAdapter(cfg).send_card("", "YiDesk — 测试推送", "这是一条来自 YiDesk 的 PushPlus 测试消息，收到即配置成功。")
+
+    except Exception as exc:  # noqa: BLE001
+
+        raise HTTPException(status_code=400, detail=f"发送失败：{exc}") from exc
+
+    return {"ok": True}
 
 # 后台访问安全密钥已改为每账号一枚（见 /api/users/{id}/gate-key*），全局配置版接口移除；
 

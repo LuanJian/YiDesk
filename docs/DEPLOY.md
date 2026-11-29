@@ -1,11 +1,12 @@
 # YiDesk 部署手册
 
-> 本文覆盖本机开发、生产部署（systemd / Docker）与钉钉/飞书/企业微信三平台接入。功能与配置说明见主 [README.md](../README.md)。
+> 本文覆盖本机开发、生产部署（systemd / Docker / 飞牛 NAS）与钉钉/飞书/企业微信三平台接入。功能与配置说明见主 [README.md](../README.md)。
 
 ## 目录
 
 - [快速开始（本机开发）](#快速开始本机开发)
-- [部署手册（生产）](#部署手册生产)
+- [部署手册（生产）](#部署手册生产)（含 [5. Docker 部署](#5-docker-部署方案可选与-systemd-方案二选一) 与 [6. 飞牛 NAS 部署](#6-飞牛-nasfnos部署)）
+- [应急恢复：忘记安全密钥 / 管理员密码](#应急恢复忘记安全密钥--管理员密码)
 - [三平台接入指引](#三平台接入指引)
 
 ## 快速开始（本机开发）
@@ -175,6 +176,132 @@ docker compose build && docker compose up -d
 - 端口占用：compose 中改映射端口（如 `"8301:8300"`），`public_base_url` 同步修改
 - data 目录权限：Linux 宿主机以非 root 运行容器时需对齐 `./data` 目录属主（默认 root）
 - 首次启动：自动创建 admin 账号（密码取 config），登录后立即改密并为管理员/工程师生成安全密钥
+
+### 6. 飞牛 NAS（fnOS）部署
+
+> 飞牛私有云 fnOS 基于 Debian 12，Docker 出厂预装，可跑标准 `docker` / `docker compose` 命令。本文步骤均按 2026 年社区公开教程核实；涉及界面名称以 fnOS 实际版本为准。
+>
+> **为什么必须有一台电脑配合**：YiDesk 镜像内只含后端，前端 `dist/` 需先构建（且 dist 不随源码仓库分发）——NAS 上没有 Node 环境，构建在电脑上完成。以下步骤假设你有一台能跑 npm 和浏览器的电脑。
+
+**① 电脑端：准备项目目录**
+
+```bash
+# 在电脑上取得源码（克隆或下载解压均可）
+cd frontend && npm install --registry=https://registry.npmmirror.com && npm run build
+cd ..
+cp config.example.yaml config.yaml && vi config.yaml
+# 必改：public_base_url（填 http://NAS局域网IP:8300，二维码/准入链接用）、
+#       jwt_secret（随机长字符串）、admin_password
+```
+
+完成后项目目录里应有：`backend/`、`frontend/dist/`、`Dockerfile`、`docker-compose.yml`、`config.yaml`、`config.example.yaml`。
+
+**② NAS 端：开启 SSH 与镜像加速**
+
+- 开启 SSH：fnOS 网页管理界面 → **设置 → 安全 → SSH**（部分版本在 **设置 → SSH**）勾选启用，默认端口 22；电脑上 `ssh 用户名@NAS的IP` 登录，`sudo -i` 切换 root
+- 配置镜像加速（拉取 `python:3.12-slim` 基础镜像需要）：Docker 应用 → **镜像仓库 → 仓库设置**，添加可用加速地址（如 `https://docker.1ms.run`）；**修改后在 Docker 概览右上角停止再启动 Docker 服务**生效
+
+**③ NAS 端：上传项目并启动**
+
+1. fnOS 文件管理在存储空间新建目录（如 `/vol1/1000/yidesk`——`/vol1/1000/` 是飞牛用户数据的习惯路径），把电脑上整个项目目录上传进去；`config.yaml`、`docker-compose.yml`、`backend/`、`frontend/` 需保持同级关系
+2. SSH 登录后进入项目目录启动（YiDesk 的 compose 使用 `build: .` 本地构建，标准 compose 直接支持）：
+
+```bash
+cd /vol1/1000/yidesk
+docker compose up -d --build
+docker compose logs -f helpdesk    # 观察启动日志（渠道连接/定时任务注册）
+```
+
+> **关于网页界面部署**：fnOS Docker 应用的 **Compose 页签**支持新建项目并粘贴 yml（适合直接拉现成镜像的应用）。但 YiDesk 需要本地构建镜像，Compose 对 `build:` 的界面支持未经官方文档证实——若在界面创建项目构建失败，请以上述 SSH 方式为准。
+
+**④ 访问与验证**
+
+- 同内网浏览器打开 `http://NAS的IP:8300`，用 `admin` / 配置的初始密码登录（首启自动建号，立即改密）；fnOS 默认不拦截容器端口，打不开时检查 fnOS 防火墙与 compose 端口映射（左端口为宿主机端口，改了需同步改 `public_base_url`）
+- Docker 应用的 **容器** 页签可查看 helpdesk 容器状态与日志（绿色=运行中；compose 自带 healthcheck）
+- NAS 重启后自动恢复：compose 已设 `restart: unless-stopped`，在 Docker **概览** 页确认 Docker 服务「开机自启」已开启即可
+- 部署后按上文「部署验证清单」逐项确认（渠道连接/建单/二维码/备份）
+
+**⑤ 数据与备份**
+
+- 全部数据（SQLite + 附件 + 备份）在项目目录的 `./data/` 卷内；升级时 `docker compose pull`（如有新镜像）或更新代码后重新 `docker compose up -d --build`，数据不受影响
+- 可用 fnOS 的快照/计划任务功能对 `./data` 目录做定期快照，或配合管理台内置定时备份（「系统设置 → 数据备份」）异地保存
+
+**⑥ 与 systemd/Docker 通用方案的关系**
+
+fnOS 方式只是「Docker 部署方案」在飞牛上的落地变体：镜像与 compose 完全一致，差异仅在——构建前端在电脑上做、目录放在 NAS 存储空间、用 SSH 执行 compose 命令。fnOS 系统重装只影响系统盘，`/vol*` 上的项目目录与 `data/` 保留即可重新拉起。
+
+**参考来源**（2026-11 查证）：
+
+- [飞牛NAS部署各种Docker应用通用教程（含镜像源设置/路径获取）](https://cloud.tencent.com/developer/article/2643815)
+- [云瞰文档 · 飞牛fnOS 部署（Debian 12 底层/SSH compose 用法）](https://yun-kan.com/zh-CN/docs/install-fnos)
+- [全网最详细介绍飞牛NAS之Docker篇（界面页签结构）](https://blog.csdn.net/qq_25467441/article/details/144373846)
+- [飞牛 fnOS 开启 SSH 教程](https://blog.csdn.net/fab8611220/article/details/147817258)
+
+## 应急恢复：忘记安全密钥 / 管理员密码
+
+> **现象**：访问 `/gate/{密钥}` 返回 `{"detail":"Not Found"}`（404），或已启用密钥的账号登录提示需持密钥。
+>
+> **先别误判**：错误密钥一律返回 404（不暴露门禁存在性），属**设计行为**，不代表服务故障——先确认首页 `http://服务器IP:8300/` 能打开，再按下面三条路径自救。日常预防：把准入链接存进密码管理器，并给至少两名管理员各生成一枚密钥互为备份。
+
+**路径 1：本机仍在准入期（准入 Cookie 30 天内）**
+
+已准入设备的浏览器右上角菜单 →「安全密钥」→ 自助重置，旧密钥与旧 Cookie 立即失效并生成新链接。
+
+**路径 2：系统内还有其他管理员**
+
+请其在 系统设置 → 用户管理 → 目标账号「操作」列「密钥」按钮 → 重置密钥，把新准入链接发给你。重置只影响该账号。
+
+**路径 3：唯一管理员且所有设备均被锁 → 服务器上自救**
+
+密钥为明文存储，可直接查库取回（推荐，旧链接失效就取现值）或清空绕过。按部署形态选命令：
+
+**SQLite（默认部署）**——在项目根目录执行：
+
+```bash
+# 取回现值，访问 http://服务器IP:8300/gate/{查到的值} 完成准入
+sqlite3 backend/data/helpdesk.db "SELECT gate_key FROM users WHERE username='admin'"
+
+# 或清空绕过：该账号此后不受门禁限制，直接访问 /login 登录，
+# 再到 用户管理→密钥 重新生成并保存新链接
+sqlite3 backend/data/helpdesk.db "UPDATE users SET gate_key=NULL WHERE username='admin'"
+```
+
+**MySQL 部署**——用任意 SQL 客户端连接后执行：
+
+```sql
+SELECT gate_key FROM users WHERE username = 'admin';
+-- 或清空绕过：
+UPDATE users SET gate_key = NULL WHERE username = 'admin';
+```
+
+**Docker / 飞牛 NAS（fnOS）部署**——在 compose 项目目录下用容器内 Python 查库（镜像不含 sqlite3 CLI，Python 内置模块即够）：
+
+```bash
+# 取回现值
+docker compose exec helpdesk python - <<'EOF'
+import sqlite3
+conn = sqlite3.connect('/opt/itops-helpdesk/backend/data/helpdesk.db')
+print(conn.execute("SELECT gate_key FROM users WHERE username='admin'").fetchone()[0])
+EOF
+```
+
+```bash
+# 或清空绕过（成功输出 cleared）
+docker compose exec helpdesk python - <<'EOF'
+import sqlite3
+conn = sqlite3.connect('/opt/itops-helpdesk/backend/data/helpdesk.db')
+conn.execute("UPDATE users SET gate_key=NULL WHERE username='admin'")
+conn.commit()
+print("cleared")
+EOF
+```
+
+**注意事项**：
+
+- 查库取回后访问 `http://服务器IP:8300/gate/{现值}`，302 跳登录页并种 30 天准入 Cookie；清空绕过只影响该账号，其他账号密钥不受影响
+- 重新启用门禁：登录后 系统设置 → 用户管理 → 「密钥」→ 生成密钥，把新准入链接存进密码管理器
+- 密钥明文存储是有意的设计取舍（应急恢复路径依赖）；能登录服务器的人本就掌握全部数据，此路径不构成额外越权，但**不要把查到的密钥发到聊天工具/群里**
+- 忘记的是**管理员密码**（而非密钥）：见下方「常见问题」——测试环境可删库重启；生产用 `ITOPS_ADMIN_PASSWORD` 环境变量重置首启密码
 
 ## 三平台接入指引
 

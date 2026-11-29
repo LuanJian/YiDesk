@@ -228,7 +228,7 @@
 
         <el-form-item label="新密码">
 
-          <el-input v-model="setupForm.pwd" type="password" show-password placeholder="至少 6 位" />
+          <el-input v-model="setupForm.pwd" type="password" show-password placeholder="长度需大于 8 字符" />
 
         </el-form-item>
 
@@ -262,7 +262,7 @@
 
         <el-form-item label="新密码">
 
-          <el-input v-model="pwdForm.new" type="password" show-password placeholder="至少 6 位" />
+          <el-input v-model="pwdForm.new" type="password" show-password placeholder="长度需大于 8 字符" />
 
         </el-form-item>
 
@@ -380,7 +380,7 @@ watch(() => auth.user?.default_password, (v) => {
 
 async function finishSetup() {
 
-  if (setupForm.pwd.length < 6) return ElMessage.warning('新密码至少 6 位')
+  if (setupForm.pwd.length <= 8) return ElMessage.warning('新密码长度需大于 8 字符')
 
   if (setupForm.pwd !== setupForm.pwd2) return ElMessage.warning('两次输入的密码不一致')
 
@@ -570,7 +570,7 @@ async function copyGate(text: string) {
 
 async function changePwd() {
 
-  if (pwdForm.new.length < 6) return ElMessage.warning('新密码至少 6 位')
+  if (pwdForm.new.length <= 8) return ElMessage.warning('新密码长度需大于 8 字符')
 
   try {
 

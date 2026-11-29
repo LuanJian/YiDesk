@@ -18,6 +18,14 @@ class Registry:
 
             self._adapters[adapter.name] = adapter
 
+    def unregister(self, name: str) -> None:
+
+        """渠道停用时摘除（卡片显示「未启用」，flush 不再尝试投递）。"""
+
+        with self._lock:
+
+            self._adapters.pop(name, None)
+
     def get(self, name: str):
 
         return self._adapters.get(name)

@@ -28,7 +28,9 @@ def list_users(role: str | None = None, q: str | None = None, db: Session = Depe
 
     # v2.12 排序：管理员/工程师置顶，员工靠后（同级别按 id）
 
-    stmt = select(User).order_by(
+    # 系统内部账号（__anonymous__ 匿名扫码用户）不进用户管理列表
+
+    stmt = select(User).where(User.username != "__anonymous__").order_by(
 
         (User.role == "employee"),  # employee=False(0) 在前
 
@@ -56,7 +58,7 @@ def user_directory(q: str | None = None, db: Session = Depends(get_db), _: User 
 
     """全员通讯录（v2.0 代报修用）：仅返回 id/姓名/部门，全员可查。"""
 
-    stmt = select(User).where(User.is_active.is_(True)).order_by(User.name)
+    stmt = select(User).where(User.is_active.is_(True), User.username != "__anonymous__").order_by(User.name)
 
     if q:
 
@@ -72,7 +74,25 @@ def user_directory(q: str | None = None, db: Session = Depends(get_db), _: User 
 
 def create_user(body: UserCreate, db: Session = Depends(get_db), _: User = Depends(require_admin)):
 
-    if db.scalar(select(func.count()).select_from(User).where(User.username == body.username.strip())):
+    # 账号规则：用户名仅字母数字且 >4 字符；设置密码则需 >8 字符（空=暂不可登录）
+
+    from app.core.security import validate_name, validate_password, validate_username
+
+    try:
+
+        username = validate_username(body.username)
+
+        validate_name(body.name)
+
+        if body.password:
+
+            validate_password(body.password)
+
+    except ValueError as exc:
+
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    if db.scalar(select(func.count()).select_from(User).where(User.username == username)):
 
         raise HTTPException(status_code=400, detail="用户名已存在")
 
@@ -86,7 +106,7 @@ def create_user(body: UserCreate, db: Session = Depends(get_db), _: User = Depen
 
     user = User(
 
-        username=body.username.strip(),
+        username=username,
 
         name=body.name.strip(),
 
@@ -128,6 +148,18 @@ def update_user(user_id: int, body: UserUpdate, db: Session = Depends(get_db), _
 
         raise HTTPException(status_code=400, detail="无效的角色")
 
+    if body.name is not None:
+
+        from app.core.security import validate_name
+
+        try:
+
+            validate_name(body.name)
+
+        except ValueError as exc:
+
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
     # 管理员账号不可停用（避免误操作导致系统失去管理入口且其他账号无权恢复）
 
     if user.role == "admin" and body.is_active is False:
@@ -153,6 +185,16 @@ def update_user(user_id: int, body: UserUpdate, db: Session = Depends(get_db), _
         user.ops_type = body.ops_type if user.role == "engineer" else "other"
 
     if body.password:
+
+        from app.core.security import validate_password
+
+        try:
+
+            validate_password(body.password)
+
+        except ValueError as exc:
+
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
 
         user.password_hash = hash_password(body.password)
 
@@ -195,6 +237,14 @@ def delete_user(user_id: int, db: Session = Depends(get_db), admin: User = Depen
     if user.id == admin.id:
 
         raise HTTPException(status_code=400, detail="不能删除自己")
+
+    if user.username == "__anonymous__":
+
+        raise HTTPException(status_code=400, detail="系统匿名账号不可删除（匿名扫码工单归属）")
+
+    if user.role == "admin":
+
+        raise HTTPException(status_code=400, detail="管理员账号不可删除（可停用）")
 
     user.is_active = False  # 软删除，保留工单历史关联
 

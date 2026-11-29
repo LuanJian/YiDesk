@@ -214,4 +214,4 @@ def test_agent_report_flow(client, admin_headers, engineer_headers):
         headers=engineer_headers,
     )
     assert r.status_code == 201
-    assert r.json()["checked_by"] == "eng1"
+    assert r.json()["checked_by"] == "eng01"

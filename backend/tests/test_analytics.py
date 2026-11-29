@@ -11,8 +11,8 @@ import pytest
 CAT = "AN_测试"
 CLEANUP_CATS = [CAT, "AN_网络", "AN_软件", "AN_范围外"]
 
-# 测试夹具口令（非真实凭据）：拆开拼接避免静态凭据扫描误报
-PWD = "an1" + "2345"
+# 测试夹具口令（非真实凭据）：拆开拼接避免静态凭据扫描误报；长度需满足账号规则（>8 字符）
+PWD = "an1" + "23456789"
 
 
 @pytest.fixture(autouse=True)
@@ -188,8 +188,8 @@ def test_engineer_rows_and_category_scope(client, admin_headers, employee_header
     from app.models.user import utcnow
 
     now = utcnow()
-    e1 = _mk_user(client, admin_headers, "ane1", "看板工程师一", role="engineer", department="IT部")
-    e2 = _mk_user(client, admin_headers, "ane2", "看板工程师二", role="engineer", department="IT部")
+    e1 = _mk_user(client, admin_headers, "ane01", "看板工程师一", role="engineer", department="IT部")
+    e2 = _mk_user(client, admin_headers, "ane02", "看板工程师二", role="engineer", department="IT部")
     _seed_ticket(title="工程师一-网络故障", category="AN_网络", created_at=now - timedelta(days=1), resolved_at=now - timedelta(hours=20), assignee_id=e1, stars=5)
     _seed_ticket(title="工程师一-软件问题", category="AN_软件", created_at=now - timedelta(days=1), resolved_at=now - timedelta(hours=10), assignee_id=e1)
     _seed_ticket(title="工程师二-硬件问题", category=CAT, created_at=now - timedelta(days=1), resolved_at=now - timedelta(hours=5), assignee_id=e2)
@@ -216,7 +216,7 @@ def test_engineer_rows_and_category_scope(client, admin_headers, employee_header
         db.close()
     client.patch(f"/api/users/{e1}", json={"category_scope": [CAT]}, headers=admin_headers)
     try:
-        scoped = _login(client, "ane1")
+        scoped = _login(client, "ane01")
         r = client.get(
             f"/api/analytics/dashboard?start={(now - timedelta(days=2)).strftime('%Y-%m-%d')}&end={now.strftime('%Y-%m-%d')}&granularity=day",
             headers=scoped,
@@ -276,7 +276,7 @@ def test_export_csv(client, admin_headers):
         body = r.content.decode("utf-8-sig")
         assert "," in body and len(body) > 20
     # 员工不可访问
-    emp_login = client.post("/api/auth/login", json={"username": "emp1", "password": "emp12345"})
+    emp_login = client.post("/api/auth/login", json={"username": "emp01", "password": "emp123456"})
     if emp_login.status_code == 200:
         emp_h = {"Authorization": f"Bearer {emp_login.json()['token']}"}
         assert client.get(f"/api/analytics/dashboard?{qs}", headers=emp_h).status_code == 403

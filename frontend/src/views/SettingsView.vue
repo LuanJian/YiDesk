@@ -60,7 +60,7 @@
 
         <el-table-column prop="username" label="账户" min-width="120" fixed="left" />
 
-        <el-table-column prop="name" label="姓名" min-width="100" />
+        <el-table-column prop="name" label="姓名" min-width="100" show-overflow-tooltip />
 
         <el-table-column label="角色" min-width="90">
 
@@ -76,7 +76,7 @@
 
         </el-table-column>
 
-        <el-table-column prop="department" label="部门" min-width="110" />
+        <el-table-column prop="department" label="部门" min-width="110" show-overflow-tooltip />
 
         <el-table-column label="岗位" min-width="90" class-name="col-sm-hide">
 
@@ -106,21 +106,15 @@
 
         </el-table-column>
 
-        <el-table-column label="操作" width="340" fixed="right">
+        <el-table-column label="操作" width="300" fixed="right">
 
           <template #default="{ row }">
 
             <el-button size="small" @click="openUser(row)">编辑</el-button>
 
-            <!-- 管理员账号不可停用（不显示停用/启用按钮） -->
+            <!-- 启用状态在「编辑」弹窗内设置（管理员账号不可停用） -->
 
-            <el-button v-if="row.role !== 'admin'" size="small" :type="row.is_active ? 'danger' : 'success'" plain @click="toggleActive(row)">
-
-              {{ row.is_active ? '停用' : '启用' }}
-
-            </el-button>
-
-            <!-- 密钥按钮移至标记请假前方 -->
+            <!-- 密钥按钮移至请假前方 -->
 
             <el-button v-if="row.role === 'admin' || row.role === 'engineer'" size="small" type="primary" plain @click="openGate(row)">密钥</el-button>
 
@@ -136,7 +130,11 @@
 
               @click="toggleLeave(row)"
 
-            >{{ row.status === 'leave' ? '恢复在岗' : '标记请假' }}</el-button>
+            >{{ row.status === 'leave' ? '复工' : '请假' }}</el-button>
+
+            <!-- 删除（软删除：保留工单历史关联；管理员账号不提供删除） -->
+
+            <el-button v-if="row.role !== 'admin'" size="small" type="danger" plain @click="removeUser(row)">删除</el-button>
 
           </template>
 
@@ -568,6 +566,101 @@
 
       </el-form>
 
+      <!-- PushPlus 全平台推送配置（自建渠道之外的可选新增渠道，可并存使用） -->
+
+      <el-divider style="margin: 16px 0" />
+
+      <h4 style="margin: 0 0 12px">PushPlus 全平台推送</h4>
+
+      <el-alert type="warning" :closable="false" show-icon style="margin-bottom: 12px"
+
+        title="一次对接全平台收通知：token 从 pushplus.plus「一对一推送」获取，需实名认证；接收人邮箱字段填 PushPlus 用户标识，消息额度详见平台官网，请勾选消息推送范围。" />
+
+      <div class="muted" style="font-size: 12px; margin: -6px 0 12px 2px">
+
+        PushPlus 是在钉钉 / 飞书 / 企业微信 / 邮件自建渠道之外新增的可选渠道：可与之并存（都启用则同时接收），也可只用其一；不启用 PushPlus 时对原有渠道无任何影响。
+
+      </div>
+
+      <el-form label-width="110px" size="small">
+
+        <el-form-item label="Token">
+
+          <div class="smtp-host-row">
+
+            <el-input v-model="pushplusForm.token" type="password" show-password
+
+              :placeholder="pushplusForm.token_masked ? `已配置：${pushplusForm.token_masked}，留空保留` : 'PushPlus 官网获取'" style="width: 340px" />
+
+            <span class="muted">启用推送</span>
+
+            <el-switch v-model="pushplusForm.enabled" />
+
+            <el-button type="primary" :loading="pushplusSaving" @click="savePushplus">保存配置</el-button>
+
+            <el-button :loading="pushplusTesting" @click="testPushplus">发送测试</el-button>
+
+          </div>
+
+        </el-form-item>
+
+        <el-form-item label="推送范围">
+
+          <el-checkbox-group v-model="pushplusForm.kinds">
+
+            <el-checkbox v-for="k in PUSHPLUS_KINDS" :key="k.key" :value="k.key">{{ k.label }}</el-checkbox>
+
+          </el-checkbox-group>
+
+          <div class="muted" style="width: 100%; font-size: 12px; margin-top: 4px">
+
+            仅勾选的类型会推送（IM/邮件不受影响）；日报、许可预警等运营类消息不推送。默认只推加急与 SLA 超时。
+
+          </div>
+
+        </el-form-item>
+
+        <el-form-item label="推送渠道">
+
+          <el-checkbox-group v-model="pushplusForm.channels">
+
+            <el-checkbox v-for="c in PUSHPLUS_CHANNELS" :key="c.key" :value="c.key">{{ c.label }}</el-checkbox>
+
+          </el-checkbox-group>
+
+          <div class="muted" style="width: 100%; font-size: 12px; margin-top: 4px">
+
+            可多选，多渠道经 PushPlus 扇出（按渠道数计请求次数）；企业微信/Webhook/邮箱/QQ 需在 PushPlus
+            个人中心「渠道设置」预先创建配置编码并填到下方。短信/语音按条计费，谨慎勾选。
+
+          </div>
+
+        </el-form-item>
+
+        <el-form-item label="渠道编码">
+
+          <el-input v-model="pushplusForm.option" placeholder="cp/webhook/mail/qq 的配置编码；多渠道逗号分隔，不用的留空占位（如 ,config1,）" style="width: 560px" />
+
+        </el-form-item>
+
+        <el-form-item label="内容模板">
+
+          <el-radio-group v-model="pushplusForm.template">
+
+            <el-radio value="html">HTML</el-radio>
+
+            <el-radio value="txt">纯文本</el-radio>
+
+            <el-radio value="markdown">Markdown</el-radio>
+
+            <el-radio value="json">JSON</el-radio>
+
+          </el-radio-group>
+
+        </el-form-item>
+
+      </el-form>
+
     </el-tab-pane>
 
     <!-- 部门管理 -->
@@ -584,17 +677,17 @@
 
   <el-dialog v-model="userVisible" :title="userForm.id ? '编辑用户' : '新增用户'" width="500px">
 
-    <el-form label-width="80px">
+    <el-form label-width="96px">
 
       <el-form-item label="账号" required>
 
-        <el-input v-model="userForm.username" :disabled="!!userForm.id" placeholder="登录账号" />
+        <el-input v-model="userForm.username" :disabled="!!userForm.id" placeholder="仅字母数字，长度大于 4 字符" />
 
       </el-form-item>
 
       <el-form-item label="姓名" required>
 
-        <el-input v-model="userForm.name" />
+        <el-input v-model="userForm.name" maxlength="6" show-word-limit placeholder="最多 6 个汉字" />
 
       </el-form-item>
 
@@ -631,6 +724,16 @@
         <el-switch v-model="userForm.dept_admin" />
 
         <span class="hint">开启后可查看本部门全部工单（仅查看权限）</span>
+
+      </el-form-item>
+
+      <!-- 启用状态：自原行内「停用/启用」按钮移入编辑弹窗（管理员账号后端不可停用，故不展示） -->
+
+      <el-form-item v-if="userForm.role !== 'admin'" label="启用状态">
+
+        <el-switch v-model="userForm.is_active" active-text="正常" inactive-text="停用" style="--el-switch-on-color: #67c23a" />
+
+        <span class="hint">停用后该账号无法登录，历史工单保留</span>
 
       </el-form-item>
 
@@ -678,7 +781,7 @@
 
       <el-form-item :label="userForm.id ? '重置密码' : '初始密码'">
 
-        <el-input v-model="userForm.password" type="password" show-password :placeholder="userForm.id ? '留空则不修改' : '至少 6 位，留空则暂不可网页登录'" />
+        <el-input v-model="userForm.password" type="password" show-password :placeholder="userForm.id ? '留空则不修改' : '长度需大于 8 字符，留空则暂不可网页登录'" />
 
       </el-form-item>
 
@@ -702,7 +805,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 
 import { ElMessage, ElMessageBox } from 'element-plus'
 
-import { get, patch, post, put } from '@/api/http'
+import { del, get, patch, post, put } from '@/api/http'
 
 import DispatchSettings from '@/components/DispatchSettings.vue'
 
@@ -785,6 +888,8 @@ onMounted(() => {
   get('/api/admin/info').then((info) => (categories.value = info.categories || [])).catch(() => {})
 
   loadMail()
+
+  loadPushplus()
 
   loadLogs()
 
@@ -1050,6 +1155,136 @@ async function testMail() {
 
 }
 
+// ---- PushPlus 微信推送配置 ----
+
+const PUSHPLUS_KINDS = [
+
+  { key: 'urgent', label: '加急提醒' },
+
+  { key: 'sla', label: 'SLA 预警/超时（含资产到期·许可预警·账户冻结）' },
+
+  { key: 'status_change', label: '状态变更' },
+
+  { key: 'urge', label: '催办提醒' },
+
+] as const
+
+// 官方渠道枚举（2026-11 文档口径）；webhook 一项覆盖钉钉/飞书/bark/Gotify 等
+
+const PUSHPLUS_CHANNELS = [
+
+  { key: 'wechat', label: '微信公众号' },
+
+  { key: 'app', label: '手机App' },
+
+  { key: 'extension', label: '浏览器插件/桌面端' },
+
+  { key: 'webhook', label: 'Webhook（钉钉/飞书/bark 等）' },
+
+  { key: 'cp', label: '企业微信应用' },
+
+  { key: 'qq', label: 'QQ 机器人' },
+
+  { key: 'mail', label: '邮箱' },
+
+  { key: 'clawbot', label: '微信 ClawBot' },
+
+  { key: 'cmcc', label: '移动 ClawBot' },
+
+  { key: 'sms', label: '短信（收费）' },
+
+  { key: 'voice', label: '语音（收费）' },
+
+] as const
+
+const pushplusForm = reactive<any>({ enabled: false, token: '', has_token: false, template: 'html', kinds: ['urgent', 'sla'], channels: ['wechat'], option: '' })
+
+const pushplusSaving = ref(false)
+
+const pushplusTesting = ref(false)
+
+async function loadPushplus() {
+
+  try {
+
+    const res = await get('/api/admin/pushplus-config')
+
+    Object.assign(pushplusForm, { ...res, token: '', kinds: res.kinds?.length ? res.kinds : [], channels: res.channels?.length ? res.channels : ['wechat'], option: res.option || '' })
+
+  } catch { /* ignore */ }
+
+}
+
+function pushplusPayload() {
+
+  return {
+
+    enabled: pushplusForm.enabled, token: pushplusForm.token || '',
+
+    template: pushplusForm.template, kinds: pushplusForm.kinds,
+
+    channels: pushplusForm.channels, option: pushplusForm.option || '',
+
+  }
+
+}
+
+async function savePushplus() {
+
+  if (pushplusForm.enabled && !pushplusForm.token && !pushplusForm.has_token) return ElMessage.warning('请填写 PushPlus Token')
+
+  pushplusSaving.value = true
+
+  try {
+
+    await put('/api/admin/pushplus-config', pushplusPayload())
+
+    ElMessage.success('PushPlus 配置已保存（token 留空则保留原值）')
+
+    pushplusForm.token = ''
+
+    await loadPushplus()
+
+    await loadSystem()  // 刷新顶部渠道卡片（启用后立即显示「已连接」与推送渠道）
+
+  } catch (e: any) {
+
+    ElMessage.error(e.message)
+
+  } finally {
+
+    pushplusSaving.value = false
+
+  }
+
+}
+
+async function testPushplus() {
+
+  pushplusTesting.value = true
+
+  try {
+
+    // 先保存再测试（确保最新配置被使用；测试消息强制启用，避免未开开关时误报）
+
+    await put('/api/admin/pushplus-config', { ...pushplusPayload(), enabled: true })
+
+    await post('/api/admin/pushplus-config/test')
+
+    ElMessage.success('测试消息已发送，请在微信里查收')
+
+  } catch (e: any) {
+
+    ElMessage.error(e.message || '发送失败')
+
+  } finally {
+
+    pushplusTesting.value = false
+
+  }
+
+}
+
 async function loadUsers() {
 
   userLoading.value = true
@@ -1094,9 +1329,9 @@ function openUser(row: any) {
 
   Object.assign(userForm, row
 
-    ? { id: row.id, username: row.username, name: row.name, role: row.role, department: row.department, email: row.email, phone: row.phone, password: '', category_scope: row.category_scope || [], ops_type: row.ops_type || 'other', dept_admin: !!row.dept_admin }
+    ? { id: row.id, username: row.username, name: row.name, role: row.role, department: row.department, email: row.email, phone: row.phone, password: '', category_scope: row.category_scope || [], ops_type: row.ops_type || 'other', dept_admin: !!row.dept_admin, is_active: row.is_active !== false }
 
-    : { id: null, username: '', name: '', role: 'employee', department: '', email: '', phone: '', password: '', category_scope: [], ops_type: 'remote', dept_admin: false })
+    : { id: null, username: '', name: '', role: 'employee', department: '', email: '', phone: '', password: '', category_scope: [], ops_type: 'remote', dept_admin: false, is_active: true })
 
   userVisible.value = true
 
@@ -1180,11 +1415,33 @@ async function toggleLeave(row: any) {
 
 }
 
-async function toggleActive(row: any) {
+/** 删除账户（软删除）：账号置停用，保留工单历史关联；管理员账号后端拒绝 */
+
+async function removeUser(row: any) {
 
   try {
 
-    await patch(`/api/users/${row.id}`, { is_active: !row.is_active })
+    await ElMessageBox.confirm(
+
+      `删除账户「${row.username}（${row.name || ''}）」？账号将停用，其名下工单与历史记录保留。`,
+
+      '删除账户',
+
+      { confirmButtonText: '确认删除', cancelButtonText: '取消', type: 'warning' },
+
+    )
+
+  } catch {
+
+    return
+
+  }
+
+  try {
+
+    await del(`/api/users/${row.id}`)
+
+    ElMessage.success('账户已删除（软删除，历史保留）')
 
     await loadUsers()
 

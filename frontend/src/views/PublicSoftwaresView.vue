@@ -56,7 +56,7 @@
 
         <el-table :data="pagedSw" v-loading="loading" stripe>
 
-          <el-table-column prop="name" label="软件名称" min-width="150">
+          <el-table-column prop="name" label="软件名称" min-width="150" show-overflow-tooltip>
 
             <template #default="{ row }"><b>{{ row.name }}</b></template>
 
@@ -74,7 +74,7 @@
 
           </el-table-column>
 
-          <el-table-column label="适用部门" width="120">
+          <el-table-column label="适用部门" width="120" show-overflow-tooltip>
 
             <template #default="{ row }">
 
@@ -442,7 +442,7 @@ async function goQuickTicket() {
 
 .pub-actions { display: flex; gap: 8px; }
 
-.pub-body { max-width: 1100px; margin: 0 auto; padding: 18px 16px; }
+.pub-body { max-width: 1440px; margin: 0 auto; padding: 18px 16px; }
 
 .filter-card { margin-bottom: 14px; }
 

@@ -46,7 +46,7 @@ def _qr_cleanup():
 def _mk_engineer(client, admin_headers, username: str, name: str) -> int:
     r = client.post(
         "/api/users",
-        json={"username": username, "name": name, "role": "engineer", "password": "eng12345"},
+        json={"username": username, "name": name, "role": "engineer", "password": "eng123456"},
         headers=admin_headers,
     )
     assert r.status_code == 201, r.text
@@ -164,7 +164,7 @@ def test_create_with_device_tag(client, admin_headers, employee_headers):
 
 
 def test_create_with_assignee_tag(client, admin_headers, employee_headers):
-    eng = _mk_engineer(client, admin_headers, "qrassign", "指定派单工程师")
+    eng = _mk_engineer(client, admin_headers, "qrassign", "派单工程师")
     tag = _mk_tag(client, admin_headers, name="网段专线", kind="assignee", engineer_id=eng, category=CAT_GEN)
 
     r = client.post("/api/tickets", json={"title": "网线接口松动", "qr_code": tag["code"]}, headers=employee_headers)
@@ -188,7 +188,7 @@ def test_create_with_assignee_tag(client, admin_headers, employee_headers):
 # ---- 扫码页与位次 ----
 
 def test_qr_code_page_and_queue(client, admin_headers, employee_headers):
-    eng = _mk_engineer(client, admin_headers, "qrqueue", "排队专用工程师")
+    eng = _mk_engineer(client, admin_headers, "qrqueue", "排队工程师")
     tag = _mk_tag(client, admin_headers, name="排队工程师码", kind="assignee", engineer_id=eng, category=CAT_GEN)
 
     for title in ("排队第 1 单", "排队第 2 单"):

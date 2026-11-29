@@ -122,7 +122,7 @@ def _freeze_engineer_if_needed(db: Session, user: User, ip: str) -> None:
 
         _ns.enqueue_for_users(
 
-            db, admins, ticket_id=None, title=f"工程师账户已冻结：{user.name or user.username}",
+            db, admins, ticket_id=None, kind="sla", title=f"工程师账户已冻结：{user.name or user.username}",
 
             content=f"工程师 {user.name or user.username}（@{user.username}）连续 {FREEZE_AFTER_FAILS} 次密码错误，账户已自动冻结。"
 
@@ -332,7 +332,7 @@ def _try_ad_login(db: Session, username: str, password: str) -> User | None:
 
         if not user:
 
-            user = User(username=username, name=display or username, role="employee")
+            user = User(username=username, name=(display or username)[:6], role="employee")  # 姓名统一 ≤6 字
 
             db.add(user)
 
@@ -462,6 +462,16 @@ def finish_setup(body: FinishSetupIn, user: User = Depends(get_current_user), db
 
         raise HTTPException(status_code=400, detail="当前密码已非初始密码，请使用「修改密码」功能")
 
+    from app.core.security import validate_password
+
+    try:
+
+        validate_password(body.new_password)
+
+    except ValueError as exc:
+
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
     user.password_hash = hash_password(body.new_password)
 
     db.commit()
@@ -499,6 +509,16 @@ def change_password(body: PasswordChangeIn, user: User = Depends(get_current_use
     if user.password_hash and not verify_password(body.old_password, user.password_hash):
 
         raise HTTPException(status_code=400, detail="原密码错误")
+
+    from app.core.security import validate_password
+
+    try:
+
+        validate_password(body.new_password)
+
+    except ValueError as exc:
+
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     user.password_hash = hash_password(body.new_password)
 

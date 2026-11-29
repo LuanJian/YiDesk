@@ -282,6 +282,10 @@ def ensure_columns() -> None:
 
             cursor.execute("ALTER TABLE assets ADD COLUMN expire_warned BOOLEAN NOT NULL DEFAULT 0")
 
+        if asset_cols2 and "online" not in asset_cols2:
+
+            cursor.execute("ALTER TABLE assets ADD COLUMN online BOOLEAN")  # NULL=从未检测
+
         cursor.close()
 
     # ---- meeting_rooms / meeting_bookings：v2.12 巡检周期与提醒标记 ----

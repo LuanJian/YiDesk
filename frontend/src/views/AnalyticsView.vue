@@ -282,9 +282,9 @@
 
             <el-table-column type="index" label="#" width="46" />
 
-            <el-table-column prop="name" label="提单员工" min-width="120" />
+            <el-table-column prop="name" label="提单员工" min-width="120" show-overflow-tooltip />
 
-            <el-table-column prop="department" label="部门" min-width="120">
+            <el-table-column prop="department" label="部门" min-width="120" show-overflow-tooltip>
 
               <template #default="{ row }">{{ row.department || '-' }}</template>
 
@@ -306,7 +306,7 @@
 
           <el-table :data="(d.submitters?.departments || []).slice(0, 10)" size="small" stripe>
 
-            <el-table-column prop="department" label="部门" min-width="140" />
+            <el-table-column prop="department" label="部门" min-width="140" show-overflow-tooltip />
 
             <el-table-column prop="count" label="工单量" min-width="90" sortable />
 
