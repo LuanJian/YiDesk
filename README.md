@@ -772,7 +772,7 @@ cd backend && python -m pytest     # 166 passed
 | AD 任务一直 pending | 域内代理未部署或令牌不对；检查 AdJobRunner.ps1 计划任务与 `ad_integration` 配置 |
 | IM 建单用户名不对 | 自动注册取平台昵称，管理台「用户管理」可改；企微回调暂不含姓名 |
 | 时间显示差 8 小时 | 接口返回 UTC（带 Z 后缀），前端按本地时区渲染；直查数据库请按 UTC 理解 |
-| 忘记管理员密码 | 删除 `backend/data/helpdesk.db` 重启（测试环境），或用 ITOPS_ADMIN_PASSWORD 环境变量重置首启密码 |
+| 忘记管理员密码 | 不要删库。在项目根执行 `PYTHONPATH=backend backend/.venv/bin/python -m app.cli.reset_password`，按提示输入用户名和新口令。`ITOPS_ADMIN_PASSWORD` 只在首次建库时生效。详见 [docs/DEPLOY.md](docs/DEPLOY.md)「应急恢复」 |
 | 忘记安全密钥被锁在门外 | 先确认服务正常（错误密钥 404 属设计行为），再按「后台访问安全密钥」章节的应急三条路径自救（自助重置 / 其他管理员重置 / 服务器查库取回）；**MySQL / Docker / 飞牛部署的查库命令见 [docs/DEPLOY.md](docs/DEPLOY.md)「应急恢复」章节** |
 
 ## 开发路线图
@@ -783,7 +783,7 @@ cd backend && python -m pytest     # 166 passed
 - **v1.1-v1.3 运维效率**：智能分派 / 工单模板与合并 / SLA 工作日历 / 台账与合规巡检
 - **v2.x 深化**：算法派单与公海 / 开放 API 与 Webhook / 审批与 AD 联动 / 会议室预约 / 实时大屏 / 数据看板与月报 / 安全密钥门禁 / 二维码四类码 / 智能分类助手
 
-**待办**（按优先级）：WebSocket 实时推送、向量知识库问答、工单收藏、低分单闭环、多节点审批流；详见 CHANGELOG.md 中的待办清单。
+**待办**（按优先级）：WebSocket 实时推送、向量知识库问答、工单收藏、多节点审批流；详见 CHANGELOG.md 中的待办清单。
 
 ## 许可证
 

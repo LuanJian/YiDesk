@@ -574,7 +574,7 @@
 
 <script setup lang="ts">
 
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 
 import { ElMessage } from 'element-plus'
 
@@ -956,6 +956,10 @@ async function exportCsv() {
 
 }
 
+let listTimer: number | undefined
+
+let silentBusy = false
+
 onMounted(async () => {
 
   try {
@@ -977,6 +981,14 @@ onMounted(async () => {
   searchDirectory('')
 
   await load()
+
+  listTimer = window.setInterval(() => load({ silent: true }), 45000)
+
+})
+
+onUnmounted(() => {
+
+  if (listTimer != null) window.clearInterval(listTimer)
 
 })
 
@@ -1080,9 +1092,25 @@ function rowClass({ row }: { row: any }) {
 
 }
 
-async function load() {
+async function load(opts?: { silent?: boolean }) {
 
-  loading.value = true
+  const silent = !!opts?.silent
+
+  if (silent) {
+
+    if (silentBusy || loading.value) return
+
+    if (document.hidden || createVisible.value || exportVisible.value || submitting.value) return
+
+    if (selectedTickets.value.length) return
+
+    silentBusy = true
+
+  } else {
+
+    loading.value = true
+
+  }
 
   try {
 
@@ -1126,11 +1154,13 @@ async function load() {
 
   } catch (e: any) {
 
-    ElMessage.error(e.message)
+    if (!silent) ElMessage.error(e.message)
 
   } finally {
 
-    loading.value = false
+    if (silent) silentBusy = false
+
+    else loading.value = false
 
   }
 

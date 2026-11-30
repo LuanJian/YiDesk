@@ -160,6 +160,10 @@ def ensure_columns() -> None:
 
             cursor.execute("ALTER TABLE users ADD COLUMN notify_prefs VARCHAR(256)")
 
+        if "pwd_epoch" not in user_cols:
+
+            cursor.execute("ALTER TABLE users ADD COLUMN pwd_epoch INTEGER NOT NULL DEFAULT 0")
+
         cursor.close()
 
     # ---- ticket_templates：v2.2 审批节点 + AD 联动 ----

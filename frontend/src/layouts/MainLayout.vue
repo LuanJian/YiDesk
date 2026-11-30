@@ -318,7 +318,7 @@ import { computed, reactive, ref, watch } from 'vue'
 
 import { ElMessage, ElMessageBox } from 'element-plus'
 
-import { get, patch, post } from '@/api/http'
+import { get, patch, post, setToken } from '@/api/http'
 
 import { useAuthStore } from '@/stores/auth'
 
@@ -388,7 +388,9 @@ async function finishSetup() {
 
   try {
 
-    await post('/api/auth/finish-setup', { new_password: setupForm.pwd })
+    const setupRes = await post('/api/auth/finish-setup', { new_password: setupForm.pwd })
+
+    if (setupRes?.token) setToken(setupRes.token)
 
     ElMessage.success('初始密码已设置。如需启用安全密钥，请点击右上角菜单中的「安全密钥」')
 
@@ -574,7 +576,9 @@ async function changePwd() {
 
   try {
 
-    await post('/api/auth/change-password', { old_password: pwdForm.old, new_password: pwdForm.new })
+    const pwdRes = await post('/api/auth/change-password', { old_password: pwdForm.old, new_password: pwdForm.new })
+
+    if (pwdRes?.token) setToken(pwdRes.token)
 
     ElMessage.success('密码已修改')
 

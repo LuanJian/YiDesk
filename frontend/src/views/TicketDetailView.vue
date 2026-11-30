@@ -994,9 +994,9 @@ function fieldLabel(key: string) {
 
 // meeting_room_id（内部关联 ID）、follow_code（查询码在扫码页跟进卡展示）过滤；meeting_room 映射中文
 
-const QR_INTERNAL_KEYS = new Set(['qr_code', 'location', 'device', 'software', 'software_list', 'meeting_room_id', 'follow_code'])
+const QR_INTERNAL_KEYS = new Set(['qr_code', 'location', 'device', 'software', 'software_list', 'meeting_room_id', 'follow_code', 'followup_of'])
 
-const CF_LABELS: Record<string, string> = { meeting_room: '会议室' }
+const CF_LABELS: Record<string, string> = { meeting_room: '会议室', followup_of_no: '跟进原单' }
 
 const displayCustomFields = computed(() => {
 

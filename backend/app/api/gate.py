@@ -116,7 +116,7 @@ def gate_entry(key: str):  # noqa: ANN202
 
     user = s.scalar(select(User).where(User.gate_key == key, User.is_active.is_(True)))
 
-    logger.info("gate 准入: key=%s... 命中=%s", key[:10], user.username if user else "无（密钥不匹配或已重置）")
+    logger.info("gate 准入: 命中=%s", user.username if user else "无（密钥不匹配或已重置）")
 
     if not user or user.role not in ("admin", "engineer"):
 

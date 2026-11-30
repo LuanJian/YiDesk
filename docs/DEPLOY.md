@@ -37,7 +37,42 @@ uvicorn app.main:app --host 0.0.0.0 --port 8300 --app-dir backend
 # 浏览器打开 http://127.0.0.1:8300，默认 admin / admin123（首启自动创建，请立即改密）
 ```
 
-> ⚠️ 务必**单 worker** 启动（不加 `--workers N`）：渠道长连接与定时任务都挂在进程内。
+> ⚠️ 务必**单 worker** 启动（不加 `--workers N`）：渠道长连接与定时任务都挂在进程内。数据库默认是项目内的 SQLite 单文件，不要起多个进程同时写它。
+
+### macOS 开机自启
+
+前台或 `nohup` 启动的进程会在关机或重启后消失。用用户级 launchd 拉起。项目路径如果含中文，**不要**把工作目录或日志路径直接写进 plist，launchd 会以退出码 78（EX_CONFIG）拒绝启动。改成 ASCII 路径的启动脚本，由脚本自己 `cd` 到项目根目录（必须是项目根，才会读到 `config.yaml` 和 `backend/data/helpdesk.db`）：
+
+```bash
+cat > ~/Library/LaunchAgents/yidesk-start.sh <<'EOF'
+#!/bin/bash
+cd "项目根目录" || exit 1
+exec "项目根目录/backend/.venv/bin/python" -m uvicorn app.main:app --host 0.0.0.0 --port 8300 --app-dir backend
+EOF
+chmod +x ~/Library/LaunchAgents/yidesk-start.sh
+cat > ~/Library/LaunchAgents/com.yidesk.helpdesk.plist <<'EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.yidesk.helpdesk</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>$HOME/Library/LaunchAgents/yidesk-start.sh</string>
+  </array>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>StandardOutPath</key><string>$HOME/Library/Logs/yidesk.log</string>
+  <key>StandardErrorPath</key><string>$HOME/Library/Logs/yidesk.log</string>
+</dict>
+</plist>
+EOF
+launchctl bootout gui/$(id -u)/com.yidesk.helpdesk 2>/dev/null || true
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.yidesk.helpdesk.plist
+```
+
+上面的 `$HOME` 写在单引号 heredoc 里不会展开，复制后改成自己的绝对家目录。日志路径必须是纯 ASCII。
 
 ## 部署手册（生产）
 
@@ -301,7 +336,17 @@ EOF
 - 查库取回后访问 `http://服务器IP:8300/gate/{现值}`，302 跳登录页并种 30 天准入 Cookie；清空绕过只影响该账号，其他账号密钥不受影响
 - 重新启用门禁：登录后 系统设置 → 用户管理 → 「密钥」→ 生成密钥，把新准入链接存进密码管理器
 - 密钥明文存储是有意的设计取舍（应急恢复路径依赖）；能登录服务器的人本就掌握全部数据，此路径不构成额外越权，但**不要把查到的密钥发到聊天工具/群里**
-- 忘记的是**管理员密码**（而非密钥）：见下方「常见问题」——测试环境可删库重启；生产用 `ITOPS_ADMIN_PASSWORD` 环境变量重置首启密码
+- 忘记的是**管理员密码**（而非密钥）：不要删库。在项目根执行下面的命令，按提示输入用户名和新口令（口令不回显，不会出现在命令参数里）。成功后该账号已发出的登录令牌失效，用新口令重新登录即可。`ITOPS_ADMIN_PASSWORD` 只在首次建库时生效，改不了已经在用的账号。
+
+```bash
+PYTHONPATH=backend backend/.venv/bin/python -m app.cli.reset_password
+```
+
+Docker / 飞牛 NAS 在 compose 项目目录执行（需要能交互输入）：
+
+```bash
+docker compose exec -it -w /opt/itops-helpdesk/backend helpdesk python -m app.cli.reset_password
+```
 
 ## 三平台接入指引
 

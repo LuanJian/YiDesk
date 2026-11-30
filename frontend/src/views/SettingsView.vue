@@ -496,9 +496,51 @@
 
         <el-descriptions-item label="数据库">{{ systemInfo.database_url }}</el-descriptions-item>
 
-        <el-descriptions-item label="通知队列">{{ systemInfo.outbox?.pending || 0 }} 条待投递 / {{ systemInfo.outbox?.failed || 0 }} 条失败</el-descriptions-item>
+        <el-descriptions-item label="通知队列">
+
+          <span>{{ systemInfo.outbox?.pending || 0 }} 条待投递 / {{ systemInfo.outbox?.failed || 0 }} 条失败</span>
+
+          <el-button link type="primary" style="margin-left: 8px" @click="openFailedOutbox">查看失败</el-button>
+
+        </el-descriptions-item>
 
       </el-descriptions>
+
+      <el-dialog v-model="outboxVisible" title="失败通知" width="880px">
+
+        <el-table :data="outboxFailed" v-loading="outboxLoading" size="small" max-height="420">
+
+          <el-table-column label="时间" width="168">
+
+            <template #default="{ row }">{{ (row.created_at || '').replace('T', ' ').slice(0, 19) }}</template>
+
+          </el-table-column>
+
+          <el-table-column prop="channel_label" label="渠道" width="100" />
+
+          <el-table-column prop="receiver_id" label="接收人" min-width="140" show-overflow-tooltip />
+
+          <el-table-column prop="ticket_no" label="工单" width="150" show-overflow-tooltip />
+
+          <el-table-column prop="title" label="标题" min-width="160" show-overflow-tooltip />
+
+          <el-table-column prop="attempts" label="次数" width="64" />
+
+          <el-table-column prop="last_error" label="原因" min-width="200" show-overflow-tooltip />
+
+          <el-table-column label="操作" width="80" fixed="right">
+
+            <template #default="{ row }">
+
+              <el-button link type="primary" :loading="outboxRetrying === row.id" @click="retryOutbox(row)">重发</el-button>
+
+            </template>
+
+          </el-table-column>
+
+        </el-table>
+
+      </el-dialog>
 
       <el-divider style="margin: 16px 0" />
 
@@ -1490,6 +1532,80 @@ async function saveSla() {
   } finally {
 
     slaSaving.value = false
+
+  }
+
+}
+
+// ---- 失败通知 ----
+
+const outboxVisible = ref(false)
+
+const outboxFailed = ref<any[]>([])
+
+const outboxLoading = ref(false)
+
+const outboxRetrying = ref<number | null>(null)
+
+const OUTBOX_CHANNEL: Record<string, string> = {
+
+  dingtalk: '钉钉', feishu: '飞书', wecom: '企业微信', mail: '邮件', pushplus: 'PushPlus',
+
+}
+
+async function openFailedOutbox() {
+
+  outboxVisible.value = true
+
+  outboxLoading.value = true
+
+  try {
+
+    const res = await get('/api/admin/outbox?status=failed')
+
+    outboxFailed.value = (res.items || []).map((row: any) => ({
+
+      ...row,
+
+      channel_label: OUTBOX_CHANNEL[row.channel] || row.channel,
+
+    }))
+
+  } catch (e: any) {
+
+    ElMessage.error(e.message || '加载失败通知失败')
+
+  } finally {
+
+    outboxLoading.value = false
+
+  }
+
+}
+
+async function retryOutbox(row: any) {
+
+  outboxRetrying.value = row.id
+
+  try {
+
+    const res = await post(`/api/admin/outbox/${row.id}/retry`, {})
+
+    if (res.status === 'failed') ElMessage.error(res.last_error || '重发仍失败')
+
+    else ElMessage.success(res.status === 'sent' ? '已重新送达' : '已放回队列，稍后自动投递')
+
+    await openFailedOutbox()
+
+    await loadSystem()
+
+  } catch (e: any) {
+
+    ElMessage.error(e.message || '重发失败')
+
+  } finally {
+
+    outboxRetrying.value = null
 
   }
 

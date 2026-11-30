@@ -314,9 +314,7 @@ def templates_by_category(category: str, db: Session = Depends(get_db), _: User 
 
     return {"items": [t.to_dict() for t in ts]}
 
-_track_attempts: dict = {}
-
-_TRACK_LIMIT = 30  # 每来源每分钟最多 30 次查询（防查询码爆破）
+_TRACK_LIMIT = 30  # 每来源每分钟最多 30 次查询（防查询码爆破，记在数据库里）
 
 @router.get("/track")
 
@@ -334,25 +332,15 @@ def track_anonymous_ticket(
 
     """v2.12 匿名工单跟进：凭 工单号+查询码 查询进度（公开接口，仅返回提交人可见信息）。"""
 
+    import hmac
+
     import json as _json
 
-    # v2.12 简单内存限流（防查询码爆破）；进程重启清零可接受
-
-    import time as _time
+    from app.core.rate_limit import enforce
 
     client_ip = request.client.host if request.client else "unknown"
 
-    now_ts = _time.time()
-
-    attempts = [t for t in _track_attempts.get(client_ip, []) if now_ts - t < 60.0]
-
-    if len(attempts) >= _TRACK_LIMIT:
-
-        raise HTTPException(status_code=429, detail="查询过于频繁，请稍后再试")
-
-    attempts.append(now_ts)
-
-    _track_attempts[client_ip] = attempts
+    enforce(f"track:{client_ip}", _TRACK_LIMIT, 60, "查询过于频繁，请稍后再试")
 
     t = db.scalar(select(Ticket).where(Ticket.no == no.strip().upper()))
 
@@ -362,7 +350,11 @@ def track_anonymous_ticket(
 
     cf = _json.loads(t.custom_fields or "{}")
 
-    if not cf.get("follow_code") or cf["follow_code"] != code.strip().upper():
+    got = str(cf.get("follow_code") or "")
+
+    given = code.strip().upper()
+
+    if not got or len(got) != len(given) or not hmac.compare_digest(got, given):
 
         raise HTTPException(status_code=403, detail="查询码不正确")
 
@@ -408,6 +400,8 @@ async def create_ticket(
 
     body: TicketCreate,
 
+    request: Request,
+
     db: Session = Depends(get_db),
 
     user: User | None = Depends(get_optional_user),
@@ -445,6 +439,12 @@ async def create_ticket(
             raise HTTPException(status_code=401, detail="该二维码需员工登录后提交，请先登录")
 
         if user is None:
+
+            from app.core.rate_limit import enforce
+
+            ip = request.client.host if request.client else "unknown"
+
+            enforce(f"anon-ticket:{ip}", 30, 10 * 60, "提交过于频繁，请稍后再试")
 
             user = qr_service.get_or_create_anonymous_user(db)
 

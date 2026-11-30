@@ -6,6 +6,8 @@
 
 from __future__ import annotations
 
+import logging
+
 from datetime import timedelta
 
 from sqlalchemy import func, select
@@ -176,6 +178,8 @@ def create_ticket(
 
     urgency: str | None = None,
 
+    skip_approval: bool = False,
+
 ) -> Ticket:
 
     import json
@@ -264,7 +268,7 @@ def create_ticket(
 
     )
 
-    needs_approval = bool(tpl and tpl.require_approval)
+    needs_approval = bool(tpl and tpl.require_approval) and not skip_approval
 
     if not needs_approval:
 
@@ -1248,7 +1252,173 @@ def rate_ticket(db: Session, *, ticket: Ticket, user: User, stars: int, comment:
 
     db.refresh(r)
 
+    if stars <= 2:
+
+        try:
+
+            _open_low_score_followup(db, ticket, user, stars, comment)
+
+        except Exception:
+
+            logging.getLogger("ticket.followup").exception("低分跟进单创建失败 ticket=%s", ticket.id)
+
     return r
+
+def _open_low_score_followup(db: Session, ticket: Ticket, rater: User, stars: int, comment: str) -> Ticket | None:
+
+    """1–2 星评价生成跟进单，派回原处理人；处理人不可用时派给管理员。跟进单本身不再往下套。"""
+
+    import json
+
+    try:
+
+        origin = json.loads(ticket.custom_fields or "{}")
+
+    except json.JSONDecodeError:
+
+        origin = {}
+
+    if origin.get("followup_of"):
+
+        return None
+
+    marker = f'"followup_of": {int(ticket.id)},'
+
+    if db.scalar(select(Ticket.id).where(Ticket.custom_fields.contains(marker))):
+
+        return None
+
+    creator = db.get(User, ticket.creator_id)
+
+    if creator is None or not creator.is_active:
+
+        creator = db.scalar(select(User).where(User.role == "admin", User.is_active.is_(True)).order_by(User.id))
+
+    if creator is None:
+
+        return None
+
+    assignee = db.get(User, ticket.assignee_id) if ticket.assignee_id else None
+
+    usable = (
+
+        assignee is not None
+
+        and assignee.is_active
+
+        and assignee.role in ("admin", "engineer")
+
+        and (assignee.status or "on_duty") != "leave"
+
+    )
+
+    if not usable:
+
+        assignee = db.scalar(select(User).where(User.role == "admin", User.is_active.is_(True)).order_by(User.id))
+
+    note = (comment or "").strip()
+
+    description = f"原工单 {ticket.no} 评价 {stars} 星，需要跟进。\n原标题：{ticket.title}"
+
+    if note:
+
+        description += f"\n评价备注：{note}"
+
+    follow = create_ticket(
+
+        db,
+
+        creator=creator,
+
+        title=f"低分跟进：{ticket.no} {ticket.title}"[:200],
+
+        description=description[:4000],
+
+        category=ticket.category or "其他",
+
+        priority="high",
+
+        asset_id=ticket.asset_id,
+
+        channel="web",
+
+        custom_fields={"followup_of": int(ticket.id), "followup_of_no": ticket.no},
+
+        validate_fields=False,
+
+        skip_approval=True,
+
+    )
+
+    if assignee is not None:
+
+        follow.assignee_id = assignee.id
+
+        who = assignee.name or assignee.username
+
+        db.add(
+
+            TicketEvent(
+
+                ticket_id=follow.id,
+
+                actor_id=assignee.id,
+
+                type=TicketEvent.TYPE_SYSTEM,
+
+                to_status=follow.status,
+
+                content=f"低分评价自动指派给 {who}",
+
+            )
+
+        )
+
+    db.add(
+
+        TicketEvent(
+
+            ticket_id=ticket.id,
+
+            actor_id=rater.id,
+
+            type=TicketEvent.TYPE_SYSTEM,
+
+            content=f"低分评价已生成跟进单 {follow.no}",
+
+        )
+
+    )
+
+    db.commit()
+
+    if assignee is not None:
+
+        try:
+
+            from app.services.notify_service import enqueue_for_user
+
+            enqueue_for_user(
+
+                db,
+
+                assignee,
+
+                ticket_id=follow.id,
+
+                title=f"低分跟进 {follow.no}",
+
+                content=f"{ticket.no} 得到 {stars} 星评价，已生成跟进单 {follow.no}",
+
+                kind="status_change",
+
+            )
+
+        except Exception:
+
+            logging.getLogger("ticket.followup").exception("低分跟进通知入队失败 ticket=%s", ticket.id)
+
+    return follow
 
 def my_accessible_ticket(db: Session, ticket_id: int, user: User) -> Ticket | None:
 

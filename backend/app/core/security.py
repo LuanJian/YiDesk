@@ -30,7 +30,7 @@ def verify_password(plain: str, hashed: str | None) -> bool:
 
         return False
 
-def create_access_token(user_id: int, role: str) -> str:
+def create_access_token(user_id: int, role: str, pwd_epoch: int = 0) -> str:
 
     cfg = get_config()
 
@@ -42,6 +42,8 @@ def create_access_token(user_id: int, role: str) -> str:
 
         "role": role,
 
+        "pwd_epoch": int(pwd_epoch or 0),
+
         "iat": now,
 
         "exp": now + timedelta(minutes=cfg.jwt_expire_minutes),
@@ -51,6 +53,13 @@ def create_access_token(user_id: int, role: str) -> str:
     }
 
     return jwt.encode(payload, cfg.jwt_secret, algorithm="HS256")
+
+
+def bump_pwd_epoch(user) -> None:
+
+    """密码变更后递增，使已发出的登录令牌全部失效。"""
+
+    user.pwd_epoch = int(getattr(user, "pwd_epoch", 0) or 0) + 1
 
 def decode_token(token: str) -> dict | None:
 

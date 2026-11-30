@@ -636,6 +636,96 @@ def send_pushplus_test(_: User = Depends(require_admin)):
 
     return {"ok": True}
 
+@router.get("/outbox")
+
+def list_outbox(
+
+    status: str = "failed",
+
+    db: Session = Depends(get_db),
+
+    _: User = Depends(require_admin),
+
+):
+
+    """失败或待投递通知，最多 100 条，新的在前。"""
+
+    if status not in (OutboxMessage.STATUS_FAILED, OutboxMessage.STATUS_PENDING):
+
+        raise HTTPException(status_code=400, detail="只支持查看失败或待投递")
+
+    rows = list(
+
+        db.scalars(
+
+            select(OutboxMessage)
+
+            .where(OutboxMessage.status == status)
+
+            .order_by(OutboxMessage.id.desc())
+
+            .limit(100)
+
+        )
+
+    )
+
+    items = []
+
+    for msg in rows:
+
+        item = msg.to_dict()
+
+        item["content"] = (msg.content or "")[:300]
+
+        ticket = db.get(Ticket, msg.ticket_id) if msg.ticket_id else None
+
+        item["ticket_no"] = ticket.no if ticket else ""
+
+        items.append(item)
+
+    return {"items": items}
+
+@router.post("/outbox/{msg_id}/retry")
+
+def retry_outbox(
+
+    msg_id: int,
+
+    db: Session = Depends(get_db),
+
+    _: User = Depends(require_admin),
+
+):
+
+    """把失败通知放回队列并立即再投递一次。"""
+
+    msg = db.get(OutboxMessage, msg_id)
+
+    if msg is None:
+
+        raise HTTPException(status_code=404, detail="通知不存在")
+
+    if msg.status != OutboxMessage.STATUS_FAILED:
+
+        raise HTTPException(status_code=400, detail="只有失败的通知可以重发")
+
+    msg.status = OutboxMessage.STATUS_PENDING
+
+    msg.attempts = 0
+
+    msg.last_error = ""
+
+    db.commit()
+
+    from app.services.notify_service import flush
+
+    flush(db)
+
+    db.refresh(msg)
+
+    return {"ok": True, "status": msg.status, "last_error": msg.last_error}
+
 # 后台访问安全密钥已改为每账号一枚（见 /api/users/{id}/gate-key*），全局配置版接口移除；
 
 # 旧版 config.yaml 全局密钥由 /gate/{key} 首次访问时自动迁移给 admin 账号。

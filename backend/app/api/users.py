@@ -196,7 +196,11 @@ def update_user(user_id: int, body: UserUpdate, db: Session = Depends(get_db), _
 
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
+        from app.core.security import bump_pwd_epoch
+
         user.password_hash = hash_password(body.password)
+
+        bump_pwd_epoch(user)
 
     if body.category_scope is not None:
 

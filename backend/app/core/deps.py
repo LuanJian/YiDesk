@@ -16,6 +16,21 @@ from app.models.database import get_db
 
 from app.models.user import User
 
+def _pwd_epoch_ok(user: User, payload: dict) -> bool:
+
+    """令牌里的密码代次必须与账号当前代次一致。没有该字段的旧令牌一律作废。"""
+
+    try:
+
+        claimed = int(payload.get("pwd_epoch", -1))
+
+    except (TypeError, ValueError):
+
+        return False
+
+    return claimed == int(getattr(user, "pwd_epoch", 0) or 0)
+
+
 def get_current_user(request: Request, db: Session = Depends(get_db)) -> User:
 
     auth = request.headers.get("Authorization", "")
@@ -32,9 +47,9 @@ def get_current_user(request: Request, db: Session = Depends(get_db)) -> User:
 
     user = db.get(User, int(payload["sub"]))
 
-    if not user or not user.is_active:
+    if not user or not user.is_active or not _pwd_epoch_ok(user, payload):
 
-        raise HTTPException(status_code=401, detail="账号不可用")
+        raise HTTPException(status_code=401, detail="登录已过期" if user and user.is_active else "账号不可用")
 
     return user
 
@@ -56,7 +71,7 @@ def get_optional_user(request: Request, db: Session = Depends(get_db)) -> User |
 
     user = db.get(User, int(payload["sub"]))
 
-    if not user or not user.is_active:
+    if not user or not user.is_active or not _pwd_epoch_ok(user, payload):
 
         return None
 

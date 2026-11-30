@@ -26,8 +26,9 @@ jwt_expire_minutes: 720
 # 本项仅为旧配置迁移兼容保留，保持留空即可。详见 README「后台访问安全密钥」章节。
 gate_key: ""
 
-# 首次启动自动创建的管理员账号（登录后请立即修改密码；
-# 也可用环境变量 ITOPS_ADMIN_PASSWORD 覆盖）
+# 首次启动自动创建的管理员账号（登录后请立即修改密码）。
+# 首次改密成功后，系统会把本字段清空，避免新口令以明文留在文件里。
+# 也可用环境变量 ITOPS_ADMIN_PASSWORD 覆盖（仅首次建库时使用）。
 admin_username: "admin"
 admin_password: "admin123"
 admin_name: "系统管理员"

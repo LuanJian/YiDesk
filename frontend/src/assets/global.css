@@ -99,4 +99,16 @@
   .channel-head {
     flex-wrap: wrap;
   }
+
+  /* ⑦ 描述列表标签不再被压成竖排单字（消息推送页的应用名/数据库等） */
+  .el-descriptions__body .el-descriptions__table {
+    table-layout: auto !important;
+  }
+  .el-descriptions__label {
+    white-space: nowrap !important;
+    width: 1% !important;
+  }
+  .el-descriptions__content {
+    word-break: break-all;
+  }
 }

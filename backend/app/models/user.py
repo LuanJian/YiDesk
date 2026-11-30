@@ -70,6 +70,10 @@ class User(Base):
 
     gate_key: Mapped[str | None] = mapped_column(String(64), nullable=True, unique=True, index=True)
 
+    # 密码代次：改密后 +1，JWT 里的 pwd_epoch 必须一致，否则旧令牌立即失效
+
+    pwd_epoch: Mapped[int] = mapped_column(Integer, default=0)
+
     # 个人通知偏好 JSON（{"status_change":true,"urge":true,"urgent":true}）；空 = 全部开启
 
     notify_prefs: Mapped[str | None] = mapped_column(String(256), nullable=True)

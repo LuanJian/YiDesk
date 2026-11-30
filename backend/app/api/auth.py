@@ -40,53 +40,73 @@ router = APIRouter()
 
 # ---- 登录限流（v2.7）：按用户名+来源 IP 计失败次数，连错 5 次锁 15 分钟 ----
 
-import time as _time
-
 _LOGIN_MAX_FAILS = 5
 
 _LOGIN_LOCK_SECONDS = 15 * 60
 
-_login_fails: dict[str, tuple[int, float]] = {}  # key -> (失败次数, 首次失败时间戳)
+def _login_blocked(db: Session, username: str, ip: str) -> int:
 
-def _login_key(username: str, ip: str) -> str:
+    """返回剩余锁定秒数；0 = 未锁定。计数来自登录日志，进程重启后仍然有效。"""
 
-    return f"{username}|{ip}"
+    from app.models.user import utcnow
 
-def _login_blocked(key: str) -> int:
+    fails, oldest = _password_fail_streak(db, username, ip)
 
-    """返回剩余锁定秒数；0 = 未锁定。"""
-
-    rec = _login_fails.get(key)
-
-    if not rec:
+    if fails < _LOGIN_MAX_FAILS or oldest is None:
 
         return 0
 
-    fails, first_ts = rec
+    remain = _LOGIN_LOCK_SECONDS - (utcnow() - oldest).total_seconds()
 
-    if _time.time() - first_ts > _LOGIN_LOCK_SECONDS:
+    return int(remain) + 1 if remain > 0 else 0
 
-        _login_fails.pop(key, None)
+def _password_fail_streak(db: Session, username: str, ip: str) -> tuple[int, object]:
 
-        return 0
+    """最近 15 分钟内、最近一次成功之后的连续密码错误次数，以及其中最早一条的时间。
 
-    if fails >= _LOGIN_MAX_FAILS:
+    锁定提示本身不计数，避免重试把窗口不断往后推。
 
-        return int(_LOGIN_LOCK_SECONDS - (_time.time() - first_ts)) + 1
+    """
 
-    return 0
+    from datetime import timedelta
 
-def _record_fail(key: str) -> None:
+    from app.models.login_log import LoginLog
 
-    rec = _login_fails.get(key)
+    from app.models.user import utcnow
 
-    if rec and _time.time() - rec[1] <= _LOGIN_LOCK_SECONDS:
+    since = utcnow() - timedelta(seconds=_LOGIN_LOCK_SECONDS)
 
-        _login_fails[key] = (rec[0] + 1, rec[1])
+    logs = list(
 
-    else:
+        db.scalars(
 
-        _login_fails[key] = (1, _time.time())
+            select(LoginLog)
+
+            .where(LoginLog.username == username, LoginLog.ip == ip, LoginLog.created_at >= since)
+
+            .order_by(LoginLog.id.desc())
+
+        ).all()
+
+    )
+
+    fails = 0
+
+    oldest = None
+
+    for item in logs:
+
+        if item.success:
+
+            break
+
+        if item.reason == "用户名或密码错误":
+
+            fails += 1
+
+            oldest = item.created_at
+
+    return fails, oldest
 
 FREEZE_AFTER_FAILS = 3
 
@@ -154,13 +174,13 @@ def login(body: LoginIn, request: Request, db: Session = Depends(get_db)):
 
     ip = request.client.host if request.client else "-"
 
-    key = _login_key(body.username.strip(), ip)
+    username = body.username.strip()
 
-    locked = _login_blocked(key)
+    locked = _login_blocked(db, username, ip)
 
     if locked:
 
-        _write_login_log(db, body.username.strip(), ip, False, "账号临时锁定中")
+        _write_login_log(db, username, ip, False, "账号临时锁定中")
 
         raise HTTPException(status_code=429, detail=f"失败次数过多，账号已临时锁定，请 {max(locked // 60, 1)} 分钟后再试")
 
@@ -182,23 +202,25 @@ def login(body: LoginIn, request: Request, db: Session = Depends(get_db)):
 
         if ad_user:
 
-            _login_fails.pop(key, None)
-
             _write_login_log(db, ad_user.username, ip, True, "", ad_user.name or "")
 
-            return {"token": create_access_token(ad_user.id, ad_user.role), "user": _user_payload(ad_user)}
+            return {"token": create_access_token(ad_user.id, ad_user.role, ad_user.pwd_epoch), "user": _user_payload(ad_user)}
 
-        _record_fail(key)
+        _write_login_log(db, username, ip, False, "用户名或密码错误")
 
-        remain = _LOGIN_MAX_FAILS - _login_fails[key][0]
+        fails, _oldest = _password_fail_streak(db, username, ip)
+
+        remain = _LOGIN_MAX_FAILS - fails
 
         detail = "用户名或密码错误"
 
-        if remain <= 2:
+        if 0 < remain <= 2:
 
             detail += f"（再错 {remain} 次将临时锁定 15 分钟）"
 
-        _write_login_log(db, body.username.strip(), ip, False, "用户名或密码错误")
+        elif remain <= 0:
+
+            detail += "（失败次数过多，请 15 分钟后再试）"
 
         if user and user.is_active and not ad_user:
 
@@ -224,11 +246,9 @@ def login(body: LoginIn, request: Request, db: Session = Depends(get_db)):
 
         raise
 
-    _login_fails.pop(key, None)  # 登录成功清零
-
     _write_login_log(db, user.username, ip, True, "", user.name or "")
 
-    return {"token": create_access_token(user.id, user.role), "user": _user_payload(user)}
+    return {"token": create_access_token(user.id, user.role, user.pwd_epoch), "user": _user_payload(user)}
 
 def _is_default_password(user: User) -> bool:
 
@@ -390,7 +410,7 @@ def dingtalk_code_login(body: dict, db: Session = Depends(get_db)):
 
         raise HTTPException(status_code=exc.status, detail=exc.message) from exc
 
-    return {"token": create_access_token(user.id, user.role), "user": _user_payload(user)}
+    return {"token": create_access_token(user.id, user.role, user.pwd_epoch), "user": _user_payload(user)}
 
 @router.post("/feishu-code")
 
@@ -412,7 +432,7 @@ def feishu_code_login(body: dict, db: Session = Depends(get_db)):
 
         raise HTTPException(status_code=exc.status, detail=exc.message) from exc
 
-    return {"token": create_access_token(user.id, user.role), "user": _user_payload(user)}
+    return {"token": create_access_token(user.id, user.role, user.pwd_epoch), "user": _user_payload(user)}
 
 @router.post("/wecom-code")
 
@@ -432,7 +452,7 @@ def wecom_code_login(body: dict, db: Session = Depends(get_db)):
 
         raise HTTPException(status_code=exc.status, detail=exc.message) from exc
 
-    return {"token": create_access_token(user.id, user.role), "user": _user_payload(user)}
+    return {"token": create_access_token(user.id, user.role, user.pwd_epoch), "user": _user_payload(user)}
 
 @router.get("/me")
 
@@ -446,6 +466,59 @@ def me(user: User = Depends(get_current_user)):
 
     return d
 
+def _clear_config_admin_password() -> None:
+
+    """首次改密成功后把配置文件里的管理员口令清空，避免明文继续留在磁盘。"""
+
+    import os
+
+    from pathlib import Path
+
+    from app.core.config import reset_config
+
+    cfg_path = Path(os.environ.get("ITOPS_CONFIG", Path.cwd() / "config.yaml"))
+
+    if not cfg_path.exists():
+
+        return
+
+    try:
+
+        lines = cfg_path.read_text(encoding="utf-8").splitlines(keepends=True)
+
+        changed = False
+
+        out = []
+
+        for line in lines:
+
+            stripped = line.lstrip()
+
+            if stripped.startswith("admin_password:"):
+
+                indent = line[: len(line) - len(stripped)]
+
+                newline = "\n" if line.endswith("\n") else ""
+
+                out.append(f'{indent}admin_password: ""{newline}')
+
+                changed = True
+
+            else:
+
+                out.append(line)
+
+        if changed:
+
+            cfg_path.write_text("".join(out), encoding="utf-8")
+
+        reset_config()
+
+    except Exception:  # noqa: BLE001
+
+        pass
+
+
 class FinishSetupIn(BaseModel):
 
     new_password: str = Field(min_length=6, max_length=64)
@@ -456,7 +529,7 @@ def finish_setup(body: FinishSetupIn, user: User = Depends(get_current_user), db
 
     """首次部署安全引导——仅当 admin 仍在使用初始种子密码时可用（免旧密码），
 
-    设置正式密码；登录态即本人，无越权面。完成后同步 config.yaml 记录（该文件本就保存初始密码）。"""
+    设置正式密码；登录态即本人，无越权面。完成后清空 config.yaml 里的初始口令。"""
 
     if not _is_default_password(user):
 
@@ -472,35 +545,17 @@ def finish_setup(body: FinishSetupIn, user: User = Depends(get_current_user), db
 
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
+    from app.core.security import bump_pwd_epoch
+
     user.password_hash = hash_password(body.new_password)
+
+    bump_pwd_epoch(user)
 
     db.commit()
 
-    import os
+    _clear_config_admin_password()
 
-    from pathlib import Path
-
-    import yaml
-
-    cfg_path = Path(os.environ.get("ITOPS_CONFIG", Path.cwd() / "config.yaml"))
-
-    if cfg_path.exists():
-
-        try:
-
-            raw = yaml.safe_load(cfg_path.read_text(encoding="utf-8")) or {}
-
-            if "admin_password" in raw:
-
-                raw["admin_password"] = body.new_password
-
-                cfg_path.write_text(yaml.safe_dump(raw, allow_unicode=True, sort_keys=False), encoding="utf-8")
-
-        except Exception:  # noqa: BLE001
-
-            pass  # 配置同步失败不影响密码修改（登录校验以库内 hash 为准）
-
-    return {"ok": True}
+    return {"ok": True, "token": create_access_token(user.id, user.role, user.pwd_epoch)}
 
 @router.post("/change-password")
 
@@ -520,8 +575,12 @@ def change_password(body: PasswordChangeIn, user: User = Depends(get_current_use
 
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
+    from app.core.security import bump_pwd_epoch
+
     user.password_hash = hash_password(body.new_password)
+
+    bump_pwd_epoch(user)
 
     db.commit()
 
-    return {"ok": True}
+    return {"ok": True, "token": create_access_token(user.id, user.role, user.pwd_epoch)}

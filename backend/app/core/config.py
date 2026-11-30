@@ -363,7 +363,9 @@ class AppConfig(BaseModel):
 
     admin_username: str = "admin"
 
-    admin_password: str = "admin123"
+    # 仅首次建库时使用。完成首次改密后应清空，避免口令明文留在配置文件里。
+
+    admin_password: str = ""
 
     admin_name: str = "系统管理员"
 

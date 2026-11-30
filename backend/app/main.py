@@ -264,6 +264,8 @@ def create_app() -> FastAPI:
 
     from app.models.login_log import LoginLog  # noqa: F401 注册登录日志到 metadata（create_all 建表）
 
+    from app.models.rate_hit import RateHit  # noqa: F401 注册频率限制表
+
     from app.models.upgrade import ensure_columns
 
     Base.metadata.create_all(get_engine())
