@@ -52,7 +52,7 @@
 
         <el-form-item>
 
-          <el-input v-model="form.username" placeholder="用户名" size="large">
+          <el-input v-model="form.username" autocomplete="username" placeholder="用户名" size="large">
 
             <template #prefix><el-icon><User /></el-icon></template>
 
@@ -62,7 +62,7 @@
 
         <el-form-item>
 
-          <el-input v-model="form.password" type="password" show-password placeholder="密码" size="large">
+          <el-input v-model="form.password" type="password" show-password autocomplete="current-password" placeholder="密码" size="large">
 
             <template #prefix><el-icon><Lock /></el-icon></template>
 

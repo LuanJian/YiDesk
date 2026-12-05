@@ -332,7 +332,7 @@
 
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 
-import * as echarts from 'echarts'
+import { echarts, type ECharts } from '@/echarts'
 
 import { ElMessage } from 'element-plus'
 
@@ -376,17 +376,39 @@ const mixRef = ref<HTMLElement>()
 
 const ov = ref<any>({})
 
-let trendChart: echarts.ECharts | null = null
+// 图表延迟渲染：容器进入视口后才开始初始化与渲染，减少首屏交互开销
 
-let hotChart: echarts.ECharts | null = null
+const chartVisible = new Set<'trend' | 'hot' | 'cat' | 'pri' | 'sat' | 'mix'>()
 
-let catChart: echarts.ECharts | null = null
+let chartObserver: IntersectionObserver | null = null
 
-let priChart: echarts.ECharts | null = null
+const CHART_REFS: { key: 'trend' | 'hot' | 'cat' | 'pri' | 'sat' | 'mix'; ref: ReturnType<typeof ref<HTMLElement>> }[] = [
 
-let satChart: echarts.ECharts | null = null
+  { key: 'trend', ref: trendRef },
 
-let mixChart: echarts.ECharts | null = null
+  { key: 'hot', ref: hotRef },
+
+  { key: 'cat', ref: catRef },
+
+  { key: 'pri', ref: priRef },
+
+  { key: 'sat', ref: satRef },
+
+  { key: 'mix', ref: mixRef },
+
+]
+
+let trendChart: ECharts | null = null
+
+let hotChart: ECharts | null = null
+
+let catChart: ECharts | null = null
+
+let priChart: ECharts | null = null
+
+let satChart: ECharts | null = null
+
+let mixChart: ECharts | null = null
 
 const CARDS = [
 
@@ -518,7 +540,7 @@ function renderCharts() {
 
   // 趋势
 
-  if (trendRef.value) {
+  if (chartVisible.has('trend') && trendRef.value) {
 
     trendChart = trendChart || echarts.init(trendRef.value)
 
@@ -558,7 +580,7 @@ function renderCharts() {
 
   // 高频问题（横向条形，百分比标签）
 
-  if (hotRef.value) {
+  if (chartVisible.has('hot') && hotRef.value) {
 
     hotChart = hotChart || echarts.init(hotRef.value)
 
@@ -592,7 +614,7 @@ function renderCharts() {
 
   // 分类占比
 
-  if (catRef.value) {
+  if (chartVisible.has('cat') && catRef.value) {
 
     catChart = catChart || echarts.init(catRef.value)
 
@@ -610,7 +632,7 @@ function renderCharts() {
 
   // 优先级分布（原统计看板并入）
 
-  if (priRef.value) {
+  if (chartVisible.has('pri') && priRef.value) {
 
     priChart = priChart || echarts.init(priRef.value)
 
@@ -640,7 +662,7 @@ function renderCharts() {
 
   // 满意度分布
 
-  if (satRef.value) {
+  if (chartVisible.has('sat') && satRef.value) {
 
     satChart = satChart || echarts.init(satRef.value)
 
@@ -678,7 +700,7 @@ function renderCharts() {
 
   // 处理人 × 分类堆叠
 
-  if (mixRef.value) {
+  if (chartVisible.has('mix') && mixRef.value) {
 
     mixChart = mixChart || echarts.init(mixRef.value)
 
@@ -790,6 +812,36 @@ onMounted(async () => {
 
   window.addEventListener('resize', onResize)
 
+  chartObserver = new IntersectionObserver(
+
+    (entries) => {
+
+      for (const entry of entries) {
+
+        if (!entry.isIntersecting) continue
+
+        const item = CHART_REFS.find((c) => c.ref.value === entry.target)
+
+        if (!item || chartVisible.has(item.key)) continue
+
+        chartVisible.add(item.key)
+
+        renderCharts()
+
+      }
+
+    },
+
+    { rootMargin: '100px' },
+
+  )
+
+  CHART_REFS.forEach((c) => {
+
+    if (c.ref.value) chartObserver?.observe(c.ref.value)
+
+  })
+
   // 全量快照（原统计看板并入）：累计/状态分布/历史满意度
 
   get('/api/stats/overview').then((res) => (ov.value = res)).catch(() => {})
@@ -821,6 +873,10 @@ onMounted(async () => {
 onBeforeUnmount(() => {
 
   window.removeEventListener('resize', onResize)
+
+  chartObserver?.disconnect()
+
+  chartObserver = null
 
   trendChart?.dispose(); hotChart?.dispose(); catChart?.dispose(); priChart?.dispose(); satChart?.dispose(); mixChart?.dispose()
 

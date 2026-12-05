@@ -94,7 +94,7 @@
 
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 
-import * as echarts from 'echarts'
+import { echarts, type ECharts } from '@/echarts'
 
 import { get } from '@/api/http'
 
@@ -118,7 +118,7 @@ const _stored = Number(localStorage.getItem('itops_screen_refresh') || 0)
 
 const refreshSeconds = ref<number>(_VALID_REFRESH.includes(_stored) ? _stored : 180)
 
-let chart: echarts.ECharts | null = null
+let chart: ECharts | null = null
 
 let timer: number | null = null
 
