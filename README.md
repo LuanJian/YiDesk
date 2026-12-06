@@ -36,7 +36,7 @@
 
 ## 界面预览
 
-> 按实际使用流程排列：登录 → 工单受理 → 大屏与看板 → 台账与现场 → 会议与审计 → 系统配置 → 游客自助。16:9 视口实拍。
+> 按实际使用流程排列：登录 → 工单受理 → 大屏与看板 → 台账与现场 → 会议与审计 → 系统配置 → 游客自助。16:9 视口实拍。下方另有**手机端扫码（9:16 视口）**小节。
 
 <table>
   <tr>
@@ -72,6 +72,25 @@
     <td align="center"><b>游客 · 常见问题</b><br><img src="docs/screenshots/public-knowledge.png" alt="游客常见问题" width="100%" /></td>
   </tr>
 </table>
+
+### 手机端扫码（9:16 视口）
+
+> 手机扫码进入 `/qr/{短码}` 的实拍，1080×1920（9:16，1080p）视口，与手机端实际访问效果一致。四种码各一张。
+>
+> **提交工单 vs 预约**：位置码、设备码、指定派单码扫码后是**提交工单**界面；**会议室码**扫码后是**预约会议室**界面（显示设备检查、使用说明与预约表单，不用于报修建单）。二者都属于扫码现场服务，按实测如实区分。
+
+<table>
+  <tr>
+    <td align="center"><b>位置码 · 提交工单</b><br><img src="docs/screenshots/qr-location.png" alt="位置码扫码提交工单" width="60%" /></td>
+    <td align="center"><b>设备码 · 提交工单</b><br><img src="docs/screenshots/qr-device.png" alt="设备码扫码提交工单" width="60%" /></td>
+  </tr>
+  <tr>
+    <td align="center"><b>指定派单码 · 提交工单</b><br><img src="docs/screenshots/qr-assignee.png" alt="指定派单码扫码提交工单" width="60%" /></td>
+    <td align="center"><b>会议室码 · 预约</b><br><img src="docs/screenshots/qr-room.png" alt="会议室码扫码预约" width="60%" /></td>
+  </tr>
+</table>
+
+> 未登录时：位置码、指定派单码可匿名提交；设备码需登录后提交（表单区显示「登录后可提交工单」引导）。登录后均可跟踪进度、留言与加急。
 
 ## 功能总览
 
