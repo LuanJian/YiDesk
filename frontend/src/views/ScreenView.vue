@@ -42,7 +42,7 @@
 
           <div v-for="t in recentTickets" :key="t.id" class="open-row">
 
-            <span class="no" :class="`p-${t.priority || 'medium'}`">{{ t.no }}</span>
+            <span class="no" :class="`p-${t.priority || 'medium'}`" title="点击查看工单详情" @click="$router.push('/tickets/' + t.id)">{{ t.no }}</span>
 
             <span class="ti">{{ t.title }}</span>
 
@@ -348,7 +348,7 @@ onBeforeUnmount(() => {
 
 .open-row:hover { background: #1c2a44; }
 
-.open-row .no { width: 140px; flex-shrink: 0; font-weight: 600; }
+.open-row .no { width: 140px; flex-shrink: 0; font-weight: 600; cursor: pointer; }
 
 .open-row .no.p-urgent { color: #ff6b5e; }
 
