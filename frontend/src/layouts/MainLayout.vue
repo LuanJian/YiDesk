@@ -326,7 +326,7 @@ const auth = useAuthStore()
 
 const isMobile = ref(window.innerWidth < 768)
 
-const sidebarVisible = ref(true)
+const sidebarVisible = ref(false)
 
 function onResizeM() { isMobile.value = window.innerWidth < 768 }
 

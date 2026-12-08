@@ -256,7 +256,7 @@
 
         <!-- SLA 前置到编号之前；标签统一宽度 -->
 
-        <el-table-column v-if="!hiddenCols.includes('sla')" label="SLA" width="80">
+        <el-table-column v-if="!hiddenCols.includes('sla')" label="SLA" width="80" class-name="col-sm-hide">
 
           <template #default="{ row }">
 
