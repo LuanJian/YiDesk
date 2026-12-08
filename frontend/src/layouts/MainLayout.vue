@@ -14,7 +14,7 @@
 
       <el-menu :default-active="$route.path" router class="menu" :collapse="isMobile" background-color="#1d2535" text-color="#aeb6c5" active-text-color="#ffffff">
 
-        <el-menu-item index="/screen" v-if="auth.isAdmin">
+        <el-menu-item index="/screen" v-if="auth.isAdmin && !isMobile">
 
           <el-icon><Monitor /></el-icon><span>实时大屏</span>
 
@@ -26,31 +26,31 @@
 
         </el-menu-item>
 
-        <el-menu-item index="/knowledge">
+        <el-menu-item index="/knowledge" v-if="!isMobile">
 
           <el-icon><Collection /></el-icon><span>常见问题</span>
 
         </el-menu-item>
 
-        <el-menu-item index="/licenses" v-if="auth.can('licenses.read')">
+        <el-menu-item index="/licenses" v-if="auth.can('licenses.read') && !isMobile">
 
           <el-icon><Key /></el-icon><span>软件列表</span>
 
         </el-menu-item>
 
-        <el-menu-item index="/devices" v-if="auth.can('assets.read')">
+        <el-menu-item index="/devices" v-if="auth.can('assets.read') && !isMobile">
 
           <el-icon><Monitor /></el-icon><span>设备管理</span>
 
         </el-menu-item>
 
-        <el-menu-item index="/compliance" v-if="auth.can('compliance')">
+        <el-menu-item index="/compliance" v-if="auth.can('compliance') && !isMobile">
 
           <el-icon><CircleCheck /></el-icon><span>合规检查</span>
 
         </el-menu-item>
 
-        <el-menu-item index="/qr-tags" v-if="auth.can('qr-tags')">
+        <el-menu-item index="/qr-tags" v-if="auth.can('qr-tags') && !isMobile">
 
           <el-icon><Grid /></el-icon><span>标签制作</span>
 
@@ -62,13 +62,13 @@
 
         </el-menu-item>
 
-        <el-menu-item index="/analytics" v-if="auth.isStaff">
+        <el-menu-item index="/analytics" v-if="auth.isStaff && !isMobile">
 
           <el-icon><TrendCharts /></el-icon><span>数据看板</span>
 
         </el-menu-item>
 
-        <el-menu-item index="/settings" v-if="auth.isAdmin">
+        <el-menu-item index="/settings" v-if="auth.isAdmin && !isMobile">
 
           <el-icon><Setting /></el-icon><span>系统设置</span>
 
