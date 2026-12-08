@@ -8,19 +8,19 @@
 
       <el-radio-group v-model="tab" class="status-tabs" @change="onTabChange">
 
-        <el-radio-button value="open">等待处理</el-radio-button>
+        <el-radio-button value="open" class="status-tab-item">等待处理</el-radio-button>
 
         <!-- v2.12 自建工单仅管理员/工程师：用于记录员工口头求助但未走工单的补充场景 -->
 
-        <el-radio-button v-if="auth.isStaff" value="mine">自建工单</el-radio-button>
+        <el-radio-button v-if="auth.isStaff" value="mine" class="status-tab-item">自建工单</el-radio-button>
 
-        <el-radio-button value="transferred">转交工单</el-radio-button>
+        <el-radio-button value="transferred" class="status-tab-item">转交工单</el-radio-button>
 
-        <el-radio-button value="done">完结工单</el-radio-button>
+        <el-radio-button value="done" class="status-tab-item">完结工单</el-radio-button>
 
-        <el-radio-button v-if="auth.isStaff" value="pool">接单广场</el-radio-button>
+        <el-radio-button v-if="auth.isStaff" value="pool" class="status-tab-item">接单广场</el-radio-button>
 
-        <el-radio-button v-if="auth.isAdmin" value="manage">工单管理</el-radio-button>
+        <el-radio-button v-if="auth.isAdmin" value="manage" class="status-tab-item status-tab-manage">工单管理</el-radio-button>
 
       </el-radio-group>
 
@@ -268,7 +268,7 @@
 
         </el-table-column>
 
-        <el-table-column label="工单编号" min-width="132">
+        <el-table-column label="工单编号" min-width="132" class-name="col-no">
 
           <template #default="{ row }">
 
@@ -637,8 +637,15 @@ const assets = ref<any[]>([])
 const query = reactive<any>({ q: '', status: '', category: '', priority: '', page: 1, page_size: 20, creator_id: null as number | null, assignee_id: null as number | null })
 
 // v2.11 页签：工单管理(仅管理员，默认) / 等待处理 / 自建工单 / 转交工单 / 完结工单 / 接单广场
+// 移动端管理员不显示「工单管理」页签，默认进入「等待处理」；桌面端保持默认 manage
 
-const tab = ref<'manage' | 'open' | 'transferred' | 'done' | 'mine' | 'pool'>(auth.isAdmin ? 'manage' : 'open')
+const isMobile = typeof window !== 'undefined' && window.matchMedia('(max-width: 768px)').matches
+
+const tab = ref<'manage' | 'open' | 'transferred' | 'done' | 'mine' | 'pool'>(
+
+  auth.isAdmin && !isMobile ? 'manage' : 'open'
+
+)
 
 const createVisible = ref(false)
 
@@ -1384,10 +1391,20 @@ function priorityColor(p: string) {
 
 @media (max-width: 768px) {
 
-  .filters { flex-wrap: wrap; }
+  /* 状态页签：管理员移动端不需要「工单管理」，隐藏该页签；
+     页签按钮一行显示不换行，过长时横向滚动 */
+  .status-tab-manage { display: none !important; }
+  .status-tabs { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; }
+  .status-tab-item { flex-shrink: 0; white-space: nowrap; }
 
-  .filters .el-input { width: 100% !important; }
-
+  /* 表格：去除全局 720px 横滚 min-width，改自适应容器宽度，
+     避免左右滑动；单元格内容截断，工单编号不换行 */
+  :deep(.el-table) { min-width: 0 !important; width: 100%; }
+  :deep(.el-table .col-no) { white-space: nowrap; }
+  :deep(.el-table .col-no .el-link, .el-table .col-no a, .el-table .col-no span) {
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  :deep(.el-table td) { overflow: hidden; }
 }
 
 </style>
