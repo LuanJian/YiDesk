@@ -87,8 +87,10 @@
     white-space: nowrap;
   }
 
-  /* ⑥ 渠道卡片（消息推送页）三列改两列，渠道名不竖排、状态 tag 不被裁 */
-  .el-row > .el-col[class*="el-col-8"] {
+  /* ⑥ 渠道卡片（消息推送页）三列改两列，渠道名不竖排、状态 tag 不被裁
+     仅作用于含 .channel-card 的列，避免误伤其他页面的 el-col-8（如工单
+     详情页右列、数据看板图表列，它们需满宽，不受此 50% 规则影响） */
+  .el-row > .el-col[class*="el-col-8"]:has(.channel-card) {
     flex: 0 0 50%;
     max-width: 50%;
   }
