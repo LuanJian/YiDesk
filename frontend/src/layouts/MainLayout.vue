@@ -2,7 +2,7 @@
 
   <el-container class="layout">
 
-    <el-aside :width="isMobile ? '64px' : '210px'" class="sidebar" :class="{ collapsed: isMobile }">
+    <el-aside :width="isMobile ? (sidebarVisible ? '64px' : '0px') : '210px'" class="sidebar" :class="{ collapsed: isMobile, hidden: isMobile && !sidebarVisible }">
 
       <div class="logo">
 
@@ -12,7 +12,7 @@
 
       </div>
 
-      <el-menu :default-active="$route.path" router class="menu" :collapse="isMobile" background-color="#1d2535" text-color="#aeb6c5" active-text-color="#ffffff">
+      <el-menu :default-active="$route.path" router class="menu" :collapse="isMobile" background-color="#1d2535" text-color="#aeb6c5" active-text-color="#ffffff" @select="onMenuSelect">
 
         <el-menu-item index="/screen" v-if="auth.isAdmin && !isMobile">
 
@@ -332,6 +332,14 @@ function onResizeM() { isMobile.value = window.innerWidth < 768 }
 
 window.addEventListener('resize', onResizeM)
 
+// 移动端点击菜单项后隐藏侧栏，展开完整页面；桌面端无影响
+
+function onMenuSelect() {
+
+  if (isMobile.value) sidebarVisible.value = false
+
+}
+
 const roleLabel = computed(() => {
 
   const u = auth.user
@@ -613,6 +621,16 @@ async function changePwd() {
 .sidebar.collapsed .menu span { display: none; }
 
 .sidebar.collapsed .sidebar-footer { display: none; }
+
+/* 移动端隐藏侧栏：宽度已归零，这里保证内容溢出被裁、过渡不溢出 */
+
+.sidebar.hidden {
+
+  overflow: hidden;
+
+  pointer-events: none;
+
+}
 
 .mobile-toggle { cursor: pointer; margin-right: 8px; color: #409eff; }
 
