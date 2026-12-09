@@ -42,13 +42,13 @@
 
         <!-- 搜索框加宽（占位符「搜索标题 / 描述 / 发起人 / 工单编号」需 217px+前缀图标，原 240px 渲染 174px 被截断；300px 渲染 234px 完整显示） -->
 
-        <el-input v-model="query.q" placeholder="搜索标题/描述/发起人/工单编号" clearable style="width: 240px" @keyup.enter="load" @clear="load">
+        <el-input v-model="query.q" class="filter-q" placeholder="搜索标题/描述/发起人/工单编号" clearable style="width: 240px" @keyup.enter="load" @clear="load">
 
           <template #prefix><el-icon><Search /></el-icon></template>
 
         </el-input>
 
-        <el-select v-model="query.category" placeholder="分类" clearable style="width: 140px" @change="load">
+        <el-select v-model="query.category" class="filter-category" placeholder="分类" clearable style="width: 140px" @change="load">
 
           <el-option v-for="c in categories" :key="c" :label="c" :value="c" />
 
@@ -56,9 +56,9 @@
 
         <el-button type="primary" @click="load">查询</el-button>
 
-        <div style="flex: 1"></div>
+        <div class="filter-spacer" style="flex: 1"></div>
 
-        <el-dropdown trigger="click" @command="toggleColumn">
+        <el-dropdown class="filter-action" trigger="click" @command="toggleColumn">
 
           <el-button plain>
 
@@ -86,7 +86,7 @@
 
         <!-- v2.11 导出仅管理员；更名「导出工单」 -->
 
-        <el-button v-if="auth.isAdmin" plain :loading="exporting" @click="exportVisible = true">
+        <el-button v-if="auth.isAdmin" class="filter-action" plain :loading="exporting" @click="exportVisible = true">
 
           <el-icon style="margin-right: 4px"><Download /></el-icon>导出工单
 
@@ -104,7 +104,7 @@
 
         </template>
 
-        <el-button type="primary" plain @click="createVisible = true">
+        <el-button type="primary" class="filter-action" plain @click="createVisible = true">
 
           <el-icon style="margin-right: 4px"><Plus /></el-icon>提交工单
 
@@ -268,7 +268,7 @@
 
         </el-table-column>
 
-        <el-table-column label="工单编号" :width="isMobile ? 160 : undefined" :min-width="isMobile ? undefined : 132" class-name="col-no">
+        <el-table-column label="工单编号" :width="isMobile ? 148 : undefined" :min-width="isMobile ? undefined : 132" class-name="col-no">
 
           <template #default="{ row }">
 
@@ -1406,6 +1406,14 @@ function priorityColor(p: string) {
   :deep(.el-table .col-no .el-link) {
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
+
+  /* 筛选：搜索、分类、查询同一行。分类收到能放下「分类」二字；
+     列设置 / 导出 / 提交在移动端只查看，不展示。桌面宽度仍走行内样式 */
+  .filters { flex-wrap: nowrap; }
+  .filter-q { width: auto !important; flex: 1 1 0; min-width: 0; }
+  .filter-category { width: 88px !important; flex: 0 0 88px; }
+  .filter-spacer,
+  .filter-action { display: none !important; }
 }
 
 </style>
