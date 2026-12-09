@@ -16,7 +16,7 @@
 
           <div style="flex: 1"></div>
 
-          <el-button type="primary" plain @click="openEditor(null)">
+          <el-button v-if="!isMobile" type="primary" plain @click="openEditor(null)">
 
             <el-icon style="margin-right: 4px"><Plus /></el-icon>新增会议室
 
@@ -230,9 +230,11 @@
 
             <el-button size="small" @click="openBookings(r)">预约</el-button>
 
+            <el-button v-if="isMobile" size="small" @click="openInspections(r)">检查结果</el-button>
+
             <!-- 原「检查」按钮并入巡检下拉，改名「检查结果」 -->
 
-            <el-dropdown trigger="click" @command="(t: string) => onInspectCommand(r, t)">
+            <el-dropdown v-if="!isMobile" trigger="click" @command="(t: string) => onInspectCommand(r, t)">
 
               <el-button size="small" type="warning" plain>巡检<el-icon style="margin-left: 2px"><ArrowDown /></el-icon></el-button>
 
@@ -252,9 +254,9 @@
 
             </el-dropdown>
 
-            <el-button size="small" type="primary" plain @click="openEditor(r)">编辑</el-button>
+            <el-button v-if="!isMobile" size="small" type="primary" plain @click="openEditor(r)">编辑</el-button>
 
-            <el-button size="small" type="danger" plain @click="remove(r)">删除</el-button>
+            <el-button v-if="!isMobile" size="small" type="danger" plain @click="remove(r)">删除</el-button>
 
           </div>
 
@@ -394,7 +396,7 @@
 
     <!-- 预约情况 -->
 
-    <el-drawer v-model="bkVisible" :title="`预约情况 · ${current?.name || ''}`" size="560px">
+    <el-drawer v-model="bkVisible" :title="`预约情况 · ${current?.name || ''}`" :size="isMobile ? '100%' : '560px'">
 
       <el-empty v-if="!bkItems.length" description="未来 14 天暂无预约" :image-size="70" />
 
@@ -420,7 +422,7 @@
 
     <!-- 检查记录（表格样式） -->
 
-    <el-drawer v-model="insVisible" :title="`检查结果 · ${current?.name || ''}`" size="820px">
+    <el-drawer v-model="insVisible" :title="`检查结果 · ${current?.name || ''}`" :size="isMobile ? '100%' : '820px'">
 
       <!-- 设备列表从卡片移入此处查看 -->
 
@@ -446,7 +448,29 @@
 
       <el-empty v-if="!insItems.length" description="还没有检查记录（管理员扫会议室码可填报）" :image-size="70" />
 
-      <el-table v-else :data="insItems" size="small" stripe>
+      <div v-if="isMobile && insItems.length" class="ins-mobile">
+
+        <div v-for="(row, i) in insItems" :key="row.id || i" class="ins-m-card">
+
+          <div class="ins-m-head">{{ fmtTime(row.inspected_at) }} · {{ row.inspector?.name || '-' }}</div>
+
+          <div class="ins-grid">
+
+            <span v-for="c in checkItems" :key="c[0]" class="ins-item" :class="row.results[c[0]] === 'fail' ? 'bad' : 'good'">
+
+              {{ row.results[c[0]] === 'fail' ? '✗' : '✓' }} {{ c[1] }}
+
+            </span>
+
+          </div>
+
+          <div v-if="row.note" class="ins-m-note">{{ row.note }}</div>
+
+        </div>
+
+      </div>
+
+      <el-table v-else-if="!isMobile && insItems.length" :data="insItems" size="small" stripe>
 
         <el-table-column label="检查时间" width="150">
 
@@ -527,6 +551,8 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { ArrowDown } from '@element-plus/icons-vue'
 
 import { del, get, patch, post } from '@/api/http'
+
+const isMobile = typeof window !== 'undefined' && window.matchMedia('(max-width: 768px)').matches
 
 const rooms = ref<any[]>([])
 
@@ -1151,6 +1177,16 @@ async function openInspections(room: any) {
   .peak-num { white-space: nowrap; flex-shrink: 0; font-size: 11px; }
 
   .peak-line .el-progress { min-width: 60px; }
+
+  /* 会议室卡片只留预约 / 检查结果，两列铺满，避免四个窄按钮挤一行 */
+  .room-ops { grid-template-columns: 1fr 1fr; }
+  .room-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .room-meta { flex-wrap: wrap; row-gap: 2px; }
+  .room-card :deep(.el-card__body) { padding: 14px; }
+
+  .ins-m-card { border: 1px solid #e6e8ee; border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; }
+  .ins-m-head { font-size: 13px; font-weight: 600; color: #303133; margin-bottom: 6px; }
+  .ins-m-note { margin-top: 6px; font-size: 12px; color: #5a6478; word-break: break-all; }
 
 }
 
