@@ -256,7 +256,7 @@
 
         <!-- SLA 前置到编号之前；标签统一宽度 -->
 
-        <el-table-column v-if="!hiddenCols.includes('sla')" label="SLA" width="80" class-name="col-sm-hide">
+        <el-table-column v-if="!isMobile && !hiddenCols.includes('sla')" label="SLA" width="80" class-name="col-sm-hide">
 
           <template #default="{ row }">
 
@@ -268,7 +268,7 @@
 
         </el-table-column>
 
-        <el-table-column label="工单编号" min-width="132" class-name="col-no">
+        <el-table-column label="工单编号" :width="isMobile ? 160 : undefined" :min-width="isMobile ? undefined : 132" class-name="col-no">
 
           <template #default="{ row }">
 
@@ -280,7 +280,7 @@
 
         <!-- 发起人/处理人移到问题概述之前；「标题」→「问题概述」、「分类」→「问题分类」（与建单弹窗名词一致） -->
 
-        <el-table-column v-if="!hiddenCols.includes('creator')" label="发起人" min-width="100" class-name="col-sm-hide">
+        <el-table-column v-if="!isMobile && !hiddenCols.includes('creator')" label="发起人" min-width="100" class-name="col-sm-hide">
 
           <template #default="{ row }">
 
@@ -292,7 +292,7 @@
 
         </el-table-column>
 
-        <el-table-column v-if="!hiddenCols.includes('assignee')" label="处理人" min-width="100" class-name="col-sm-hide">
+        <el-table-column v-if="!isMobile && !hiddenCols.includes('assignee')" label="处理人" min-width="100" class-name="col-sm-hide">
 
           <template #default="{ row }">
 
@@ -304,13 +304,13 @@
 
         </el-table-column>
 
-        <el-table-column v-if="!hiddenCols.includes('category')" prop="category" label="问题分类" min-width="92" class-name="col-sm-hide" />
+        <el-table-column v-if="!isMobile && !hiddenCols.includes('category')" prop="category" label="问题分类" min-width="92" class-name="col-sm-hide" />
 
-        <el-table-column prop="title" label="问题概述" min-width="420" show-overflow-tooltip />
+        <el-table-column prop="title" label="问题概述" :min-width="isMobile ? 96 : 420" show-overflow-tooltip class-name="col-title" />
 
         <!-- v2.12 认领/转办操作统一在工单详情页执行，列表不再放操作列 -->
 
-        <el-table-column v-if="!hiddenCols.includes('created')" label="创建时间" min-width="160">
+        <el-table-column v-if="!isMobile && !hiddenCols.includes('created')" label="创建时间" min-width="160">
 
           <template #default="{ row }">{{ fmtTime(row.created_at) }}</template>
 
@@ -1397,14 +1397,15 @@ function priorityColor(p: string) {
   .status-tabs { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; }
   .status-tab-item { flex-shrink: 0; white-space: nowrap; }
 
-  /* 表格：去除全局 720px 横滚 min-width，改自适应容器宽度，
-     避免左右滑动；单元格内容截断，工单编号不换行 */
+  /* 次要列在模板里不渲染。这里只兜住表格自身宽度，避免全局 720px
+     min-width 把两列再撑出横向滚动；编号单行，概述溢出省略 */
   :deep(.el-table) { min-width: 0 !important; width: 100%; }
-  :deep(.el-table .col-no) { white-space: nowrap; }
-  :deep(.el-table .col-no .el-link, .el-table .col-no a, .el-table .col-no span) {
+  :deep(.el-table__inner-wrapper),
+  :deep(.el-scrollbar__wrap) { overflow-x: hidden !important; }
+  :deep(.el-table .col-no .cell),
+  :deep(.el-table .col-no .el-link) {
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
-  :deep(.el-table td) { overflow: hidden; }
 }
 
 </style>
