@@ -60,11 +60,11 @@
 
     <el-card shadow="never">
 
-      <el-table :data="pagedItems" v-loading="loading" stripe>
+      <el-table :data="pagedItems" v-loading="loading" stripe class="net-table">
 
         <!-- 状态列第一列，列序与资产台账一致 -->
 
-        <el-table-column label="状态" min-width="85">
+        <el-table-column label="状态" :min-width="isMobile ? 70 : 85">
 
           <template #default="{ row }">
 
@@ -74,35 +74,35 @@
 
         </el-table-column>
 
-        <el-table-column prop="asset_tag" label="资产编号" min-width="130" show-overflow-tooltip />
+        <el-table-column v-if="!isMobile" prop="asset_tag" label="资产编号" min-width="130" show-overflow-tooltip />
 
-        <el-table-column prop="name" label="名称" min-width="140" show-overflow-tooltip />
+        <el-table-column prop="name" label="名称" :min-width="isMobile ? 110 : 140" show-overflow-tooltip />
 
-        <el-table-column prop="device_type" label="类型" min-width="100" />
+        <el-table-column v-if="!isMobile" prop="device_type" label="类型" min-width="100" />
 
-        <el-table-column label="品牌" min-width="90">
+        <el-table-column v-if="!isMobile" label="品牌" min-width="90">
 
           <template #default="{ row }">{{ row.vendor || '-' }}</template>
 
         </el-table-column>
 
-        <el-table-column prop="model" label="型号" min-width="110" show-overflow-tooltip />
+        <el-table-column v-if="!isMobile" prop="model" label="型号" min-width="110" show-overflow-tooltip />
 
-        <el-table-column label="最近检测" min-width="170">
+        <el-table-column v-if="!isMobile" label="最近检测" min-width="170">
 
           <template #default="{ row }"><span class="nowrap">{{ fmtTime(row.last_checked_at) }}</span></template>
 
         </el-table-column>
 
-        <el-table-column prop="location" label="位置" min-width="110" show-overflow-tooltip />
+        <el-table-column v-if="!isMobile" prop="location" label="位置" min-width="110" show-overflow-tooltip />
 
-        <el-table-column prop="ip" label="IP 地址" min-width="130">
+        <el-table-column prop="ip" label="IP 地址" :min-width="isMobile ? 100 : 130">
 
           <template #default="{ row }"><span class="mono">{{ row.ip }}</span></template>
 
         </el-table-column>
 
-        <el-table-column label="保修到期日" width="115">
+        <el-table-column v-if="!isMobile" label="保修到期日" width="115">
 
           <template #default="{ row }">
 
@@ -116,9 +116,9 @@
 
         </el-table-column>
 
-        <el-table-column prop="notes" label="备注" min-width="140" show-overflow-tooltip />
+        <el-table-column v-if="!isMobile" prop="notes" label="备注" min-width="140" show-overflow-tooltip />
 
-        <el-table-column label="操作" width="160" fixed="right">
+        <el-table-column :width="isMobile ? 70 : 160" fixed="right">
 
           <template #default="{ row }">
 
@@ -126,7 +126,7 @@
 
               <el-button size="small" @click="openEditor(row)">编辑</el-button>
 
-              <el-button size="small" type="danger" plain @click="remove(row)">删除</el-button>
+              <el-button v-if="!isMobile" size="small" type="danger" plain @click="remove(row)">删除</el-button>
 
             </template>
 
@@ -252,6 +252,8 @@ import { del, get, patch, post } from '@/api/http'
 import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
+
+const isMobile = typeof window !== 'undefined' && window.matchMedia('(max-width: 768px)').matches
 
 const loading = ref(false)
 
@@ -449,5 +451,18 @@ function fmtTime(s: string | null) {
 .nowrap { white-space: nowrap; }
 
 .muted { color: #909399; font-size: 12px; }
+
+/* 移动端：设备表不强制 720px 最小宽，跟随容器收缩；筛选行折行 */
+@media (max-width: 768px) {
+
+.net-table :deep(.el-scrollbar__wrap) { overflow-x: hidden !important; }
+
+.filters { flex-wrap: wrap; }
+
+.filters > * { flex-shrink: 1; min-width: 0; }
+
+.filters :deep(.el-input), .filters :deep(.el-select) { width: auto !important; flex: 1 1 140px; }
+
+}
 
 </style>
