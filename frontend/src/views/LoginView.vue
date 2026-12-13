@@ -464,6 +464,15 @@ async function finishWecomOAuth(code: string) {
 
 }
 
+/* 移动端：登录卡片不超出窄屏，内边距收紧 */
+@media (max-width: 480px) {
+
+  .login-card { width: calc(100vw - 32px); padding: 28px 20px 20px; }
+
+  .guest-entry { font-size: 12px; }
+
+}
+
 .brand { text-align: center; margin-bottom: 24px; }
 
 .brand h1 { font-size: 22px; margin: 10px 0 6px; color: #1d2535; }

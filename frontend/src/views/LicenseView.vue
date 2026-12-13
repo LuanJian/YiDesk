@@ -90,9 +90,9 @@
 
             <el-table-column prop="name" label="软件名称" min-width="180" show-overflow-tooltip />
 
-            <el-table-column prop="category" label="软件类型" min-width="90" />
+            <el-table-column v-if="!isMobile" prop="category" label="软件类型" min-width="90" />
 
-            <el-table-column label="授权类型" min-width="90">
+            <el-table-column v-if="!isMobile" label="授权类型" min-width="90">
 
               <template #default="{ row }">
 
@@ -102,7 +102,7 @@
 
             </el-table-column>
 
-            <el-table-column label="软件来源" min-width="110" class-name="col-sm-hide">
+            <el-table-column v-if="!isMobile" label="软件来源" min-width="110" class-name="col-sm-hide">
 
               <template #default="{ row }">
 
@@ -122,9 +122,9 @@
 
             </el-table-column>
 
-            <el-table-column prop="description" label="软件描述" min-width="320" show-overflow-tooltip />
+            <el-table-column prop="description" label="软件描述" :min-width="isMobile ? 110 : 320" show-overflow-tooltip />
 
-            <el-table-column v-if="auth.isAdmin" label="操作" width="140" fixed="right">
+            <el-table-column v-if="auth.isAdmin" :width="isMobile ? 70 : 140" fixed="right">
 
               <template #default="{ row }">
 
@@ -430,6 +430,8 @@ import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
 
+const isMobile = typeof window !== 'undefined' && window.matchMedia('(max-width: 768px)').matches
+
 const LICENSE_TYPES = ['完全免费', '部分免费', '开源软件', '免费商用']
 
 const SOURCE_TYPES = ['软件官网', '项目地址', '三方网站']
@@ -706,6 +708,21 @@ async function removeSw(row: any) {
 
 .stat-card { flex: 1; margin-bottom: 0; text-align: center; }
 
+/* 移动端：统计卡两列、筛选行折行 */
+@media (max-width: 768px) {
+
+.stat-cards { flex-wrap: wrap; }
+
+.stat-card { flex: 0 0 calc(50% - 7px); }
+
+.filters { flex-wrap: wrap; }
+
+.filters > * { flex-shrink: 1; min-width: 0; }
+
+.filters :deep(.el-input), .filters :deep(.el-select) { width: auto !important; flex: 1 1 140px; }
+
+}
+
 .stat-value { font-size: 24px; font-weight: 700; }
 
 .stat-value.stat-time { font-size: 18px; line-height: 24px; }
@@ -721,5 +738,12 @@ async function removeSw(row: any) {
 .muted { color: #909399; font-size: 12px; }
 
 .danger { color: #f56c6c; font-weight: 600; }
+
+/* 移动端：许可表不强制 720px 最小宽，跟随容器收缩 */
+@media (max-width: 768px) {
+
+.sw-table :deep(.el-scrollbar__wrap) { overflow-x: hidden !important; }
+
+}
 
 </style>

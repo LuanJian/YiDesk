@@ -64,9 +64,9 @@
 
       <!-- 状态列第一列；共同列前置（编号/名称/类型/品牌/型号/最近检测/位置/IP/保修到期日/备注），特有列（在线/使用人）置后 -->
 
-      <el-table :data="pagedItems" v-loading="loading" stripe>
+      <el-table :data="pagedItems" v-loading="loading" stripe class="asset-table">
 
-        <el-table-column label="状态" min-width="85">
+        <el-table-column label="状态" :min-width="isMobile ? 70 : 85">
 
           <template #default="{ row }">
 
@@ -76,21 +76,21 @@
 
         </el-table-column>
 
-        <el-table-column prop="asset_tag" label="资产编号" min-width="150" show-overflow-tooltip />
+        <el-table-column prop="asset_tag" label="资产编号" :min-width="isMobile ? 100 : 150" show-overflow-tooltip />
 
-        <el-table-column prop="name" label="名称" min-width="190" show-overflow-tooltip />
+        <el-table-column prop="name" label="名称" :min-width="isMobile ? 90 : 190" show-overflow-tooltip />
 
-        <el-table-column prop="category" label="类型" min-width="90" show-overflow-tooltip />
+        <el-table-column v-if="!isMobile" prop="category" label="类型" min-width="90" show-overflow-tooltip />
 
-        <el-table-column label="品牌" min-width="100">
+        <el-table-column v-if="!isMobile" label="品牌" min-width="100">
 
           <template #default="{ row }">{{ row.vendor || '-' }}</template>
 
         </el-table-column>
 
-        <el-table-column prop="model" label="型号" min-width="130" show-overflow-tooltip class-name="col-sm-hide" />
+        <el-table-column v-if="!isMobile" prop="model" label="型号" min-width="130" show-overflow-tooltip class-name="col-sm-hide" />
 
-        <el-table-column label="最近检测" min-width="170">
+        <el-table-column v-if="!isMobile" label="最近检测" min-width="170">
 
           <template #default="{ row }">
 
@@ -102,13 +102,13 @@
 
         </el-table-column>
 
-        <el-table-column prop="location" label="位置" min-width="120" show-overflow-tooltip />
+        <el-table-column v-if="!isMobile" prop="location" label="位置" min-width="120" show-overflow-tooltip />
 
-        <el-table-column prop="ip_address" label="IP 地址" min-width="130" show-overflow-tooltip class-name="col-sm-hide" />
+        <el-table-column v-if="!isMobile" prop="ip_address" label="IP 地址" min-width="130" show-overflow-tooltip class-name="col-sm-hide" />
 
         <!-- 保修到期日（30 天内临期/已过期红标）；标签改「保修到期日」并前置备注列 -->
 
-        <el-table-column label="保修到期日" width="115">
+        <el-table-column v-if="!isMobile" label="保修到期日" width="115">
 
           <template #default="{ row }">
 
@@ -120,11 +120,11 @@
 
         </el-table-column>
 
-        <el-table-column prop="note" label="备注" min-width="140" show-overflow-tooltip />
+        <el-table-column v-if="!isMobile" prop="note" label="备注" min-width="140" show-overflow-tooltip />
 
-        <!-- 特有列置后：在线检测 / 使用人。在线状态由后端持久化（探活定时任务/顶部全部探活更新） -->
+        <!-- 特有列置后：在线检测 / 使用人（移动端隐藏）。在线状态由后端持久化（探活定时任务/顶部全部探活更新） -->
 
-        <el-table-column label="在线" width="100">
+        <el-table-column v-if="!isMobile" label="在线" width="100">
 
           <template #default="{ row }">
 
@@ -138,7 +138,7 @@
 
         </el-table-column>
 
-        <el-table-column label="使用人" min-width="100">
+        <el-table-column v-if="!isMobile" label="使用人" min-width="100">
 
           <template #default="{ row }"><span style="white-space: nowrap">{{ row.owner?.name || '-' }}</span></template>
 
@@ -150,9 +150,9 @@
 
             <el-button size="small" @click="openEditor(row)">编辑</el-button>
 
-            <el-button size="small" type="info" plain @click="showHistory(row)">历史</el-button>
+            <el-button v-if="!isMobile" size="small" type="info" plain @click="showHistory(row)">历史</el-button>
 
-            <el-button size="small" type="danger" plain @click="remove(row)">删除</el-button>
+            <el-button v-if="!isMobile" size="small" type="danger" plain @click="remove(row)">删除</el-button>
 
           </template>
 
@@ -422,6 +422,8 @@ import { useAuthStore } from '@/stores/auth'
 const props = defineProps<{ onlyCategories?: string[]; defaultCategory?: string }>()
 
 const auth = useAuthStore()
+
+const isMobile = typeof window !== 'undefined' && window.matchMedia('(max-width: 768px)').matches
 
 const statuses = ['在用', '维修中', '闲置', '报废']
 
@@ -781,5 +783,20 @@ async function submitAction(action: string, note: string, parts: any[]) {
 .parts-editor { display: flex; flex-direction: column; gap: 8px; }
 
 .part-row { display: flex; gap: 8px; align-items: center; }
+
+/* 移动端：资产表不强制 720px 最小宽；历史抽屉收至屏宽；筛选行折行 */
+@media (max-width: 768px) {
+
+.asset-table :deep(.el-scrollbar__wrap) { overflow-x: hidden !important; }
+
+.filters { flex-wrap: wrap; }
+
+.filters > * { flex-shrink: 1; min-width: 0; }
+
+.filters :deep(.el-input), .filters :deep(.el-select) { width: auto !important; flex: 1 1 140px; }
+
+.el-drawer { max-width: calc(100vw - 24px) !important; }
+
+}
 
 </style>
