@@ -171,7 +171,7 @@
 | **开放 API + Webhook** | 工单事件 HMAC-SHA256 签名 POST 到订阅地址，失败自动重试；默认仅 https 且拒绝内网地址（SSRF）；只读 `GET /api/open/tickets`（X-API-Key）供 ITSM/CRM 拉取；**监控告警转工单**（Prometheus/Zabbix/通用 Webhook，指纹去重聚合并关联资产）；管理台「开放平台」页可视化管理 |
 | **审批节点** | 模板可开「主管审批」：建单先入「待审批」，管理员通过才进入待受理（SLA 从通过起算），驳回即关闭，发起人可撤回 |
 | **AD 域操作联动** | 审批通过按模板配置生成 AD 任务，域内代理机（`scripts/AdJobRunner.ps1`）执行脚本并回写工单事件；服务端零进程执行 |
-| **数据备份与恢复** | · 三种备份：整库 zip（SQLite 快照+附件）/ JSON 全量数据包 / 工单 CSV<br>· 多条定时计划（每天/每周/每月+时间+保留份数轮换）；备份列表下载/删除<br>· **远程备份目标**（FTPS / SMB3，加密传输）：立即备份与定时计划均可推送，凭据仅存服务端<br>· 恢复=SQLite zip 覆盖库文件（需重启）或 JSON 在线重建（保留原 ID）；支持上传备份文件恢复<br>· 双重确认口令 RECOVER + 防路径穿越 |
+| **数据备份与恢复** | · 三种备份：整库 zip（SQLite 快照+附件）/ JSON 全量数据包 / 工单 CSV<br>· 多条定时计划（每天/每周/每月+时间+保留份数轮换）；备份列表下载/删除<br>· **远程备份目标**（FTPS / SMB3，加密传输）：立即备份与定时计划均可推送，凭据仅存服务端<br>· 恢复=SQLite zip 覆盖库文件（需重启）或 JSON 在线重建（保留原 ID）；支持上传备份文件恢复<br>· 恢复需二次输入确认口令（`backup_recover_confirm_password` 可配，留空回退默认值 RECOVER）并防路径穿越 |
 
 ### 权限与安全
 
@@ -234,20 +234,34 @@
 
 ## 快速开始与部署
 
-三步上手（详细步骤见 [docs/DEPLOY.md](docs/DEPLOY.md)）：
+四步上手（详细步骤见 [docs/DEPLOY.md](docs/DEPLOY.md)）：
 
 ```bash
-# ① 后端：建虚拟环境装依赖（Python ≥ 3.11）
+# ① 配置：复制示例并修改必改项（见下方说明）
+cp config.example.yaml config.yaml
+
+# ② 后端：建虚拟环境装依赖（Python ≥ 3.11）
 cd backend && python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt -i https://mirrors.aliyun.com/pypi/simple/
+cd ..
 
-# ② 前端：构建产物（也可直接用仓库内 frontend/dist/）
-cd ../frontend && npm install --registry=https://registry.npmmirror.com && npm run build
+# ③ 前端：构建产物（仓库不分发构建产物，首次必须构建）
+cd frontend && npm install --registry=https://registry.npmmirror.com && npm run build
+cd ..
 
-# ③ 启动（项目根目录，务必单 worker）
-uvicorn app.main:app --host 0.0.0.0 --port 8300 --app-dir backend
-# 浏览器打开 http://127.0.0.1:8300，默认 admin / admin123（首启自动创建，请立即改密）
+# ④ 启动（项目根目录，务必单 worker）
+uvicorn app.main:app --host 127.0.0.1 --port 8300 --app-dir backend
+# 浏览器打开 http://127.0.0.1:8300，用 config.yaml 里设置的 admin_username / admin_password 登录
 ```
+
+> [!IMPORTANT]
+> 第 ① 步不能省。不创建 `config.yaml` 服务也能启动，但会回落到随仓库公开的示例配置，其中的 `jwt_secret` 和初始密码人人可见。至少改三项：
+>
+> - `jwt_secret`：随机长字符串，可用 `python3 -c "import secrets; print(secrets.token_urlsafe(48))"` 生成
+> - `admin_password`：自己的管理员密码
+> - `public_base_url`：本机试用保持默认即可；部署到服务器后改成员工实际访问的地址
+>
+> 这里只监听本机（`127.0.0.1`），用于先跑起来看看。要让局域网内的同事访问，启动参数改为 `--host 0.0.0.0`，并把 `public_base_url` 改成 `http://服务器IP:8300`。
 
 完整部署内容见 **[docs/DEPLOY.md](docs/DEPLOY.md)**：
 
@@ -471,7 +485,7 @@ powershell -ExecutionPolicy Bypass -File AdJobRunner.ps1 -Server "http://工单�
 
 系统设置 → 数据备份：**立即备份**（整库 zip / JSON / CSV 三选一）、**定时计划**（多条，每天/每周/每月+时间+保留份数自动轮换）、**备份文件列表**（下载/删除/恢复）、**上传备份恢复**（.json 在线重建；.zip 覆盖整库与附件，需重启）。
 
-- 恢复为覆盖式操作，需输入确认口令 **RECOVER**
+- 恢复为覆盖式操作，需输入确认口令：取 `config.yaml` 的 `backup_recover_confirm_password`（也可用环境变量 `ITOPS_BACKUP_RECOVER_PASSWORD` 覆盖），留空时回退默认值 **RECOVER**。默认值随仓库公开，部署时请改成自己的强口令
 - JSON 数据包不含附件文件（附件仅随整库 zip）；CSV 仅报表留档不作为恢复源
 - 建议组合：每天凌晨整库 zip 保留 7 份 + 每周 JSON 保留 4 份；上线后立即备份一次并异地保存
 
@@ -631,7 +645,7 @@ http://服务器IP:8300/gate/{该账号的密钥}
 | 会议管理 | `/meetings/rooms` CRUD、`GET/POST /meetings/bookings`、`POST /meetings/bookings/recurring`、`POST /meetings/bookings/{id}/checkin`、`/end`、`GET /meetings/available`、`GET /meetings/stats`、`GET/POST /meetings/rooms/{id}/inspections`、`POST /meetings/rooms/{id}/inspect` | 预约 / 取消 / 提前结束 / 签到登录即可；会议室台账、统计、检查留痕与巡检建单需 staff |
 | 二维码 | `/qr-tags` CRUD、`/qr-tags/{id}/qr.png`、`GET /qr/{code}` | 管理与扫码页数据 |
 | 操作审计 | `GET /admin/audit/events` | 仅管理员；按日期 / 操作人 / 类型 / 关键词筛选并分页 |
-| 数据备份 | `GET/POST /admin/backups`、`/plans` CRUD、`/{file}/download`、`/restore/{file}`、`/import`、`/run`、`/targets` CRUD、`/targets/{id}/test` | 仅管理员；RECOVER 口令；`/run` 与计划可带 `target_id` 推送到远端（FTPS/SMB3，凭据不回显） |
+| 数据备份 | `GET/POST /admin/backups`、`/plans` CRUD、`/{file}/download`、`/restore/{file}`、`/import`、`/run`、`/targets` CRUD、`/targets/{id}/test` | 仅管理员；需确认口令（`backup_recover_confirm_password`，留空回退 RECOVER）；`/run` 与计划可带 `target_id` 推送到远端（FTPS/SMB3，凭据不回显） |
 | 开放平台 | `/webhooks` CRUD、`/webhooks/api-keys`、`GET /open/tickets`、`/ad/jobs/*` | 订阅/Key/只读拉取/AD 代理 |
 | 监控告警 | `POST /alerts/webhook`、`GET/PUT /admin/alerts-config` | Prometheus/Zabbix/通用 JSON 入站（令牌鉴权，未启用 404）；管理员热更新配置 |
 | 管理 | `GET /admin/info`、SLA/分派/值班/模板/渠道配置、`/callbacks/wecom` | 管理与回调 |
@@ -787,7 +801,7 @@ cd backend && python -m pytest     # 201 passed
 - 钉钉 sessionWebhook 仅放行 `https://*.dingtalk.com`；Webhook 目标默认 https + 拒内网（SSRF 防护，含 DNS rebinding 校验）
 - 企微回调验签 + AES 解密按官方协议实现；不可信 XML 用 defusedxml 解析（防实体攻击）
 - 出站通知与 Webhook 事件先落库再投递，失败重试，不丢消息
-- 备份/恢复：RECOVER 确认口令 + 白名单文件名防穿越 + 解压走临时目录（不覆盖活库）；API Key 仅存摘要；备份文件含敏感信息需妥善保管
+- 备份/恢复：确认口令（`backup_recover_confirm_password` 配置下发，留空回退默认值 RECOVER，部署时建议修改）+ 白名单文件名防穿越 + 解压走临时目录（不覆盖活库）；API Key 仅存摘要；备份文件含敏感信息需妥善保管
 - 改派必填原因 + 全量操作事件留痕（时间线），支持审计报表追溯
 - **后台访问安全密钥（每账号一枚）**：管理员/工程师各自持有唯一密钥，已启用账号登录需经 `/gate/{key}` 准入（HttpOnly Cookie 30 天）或登录携带；员工与未启用账号不受影响；密钥随机生成不可编辑、重置仅影响该账号；错误密钥 404 不暴露门禁；与登录失败限流（5 次/15 分钟锁 15 分钟）构成双层防爆破
 - **公开 FAQ 按匿名可见过滤**：知识库文章勾选「匿名可见」（public_visible）后才出现在登录页公开常见问题页，默认不公开

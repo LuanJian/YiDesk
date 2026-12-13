@@ -17,9 +17,10 @@
 cd backend
 python3 -m venv .venv && source .venv/bin/activate    # Windows: .venv\Scripts\activate
 pip install -r requirements.txt -i https://mirrors.aliyun.com/pypi/simple/
+cd ..    # 回到项目根目录
 
-# 配置（不创建 config.yaml 也可用默认值启动）
-cp ../config.example.yaml ../config.yaml && vi ../config.yaml
+# 配置：复制示例并修改必改项（见下文「部署手册（生产）」第 1 节）
+cp config.example.yaml config.yaml && vi config.yaml
 ```
 
 ### 前端
@@ -27,15 +28,19 @@ cp ../config.example.yaml ../config.yaml && vi ../config.yaml
 ```bash
 cd frontend
 npm install --registry=https://registry.npmmirror.com
-npm run build        # 产物 dist/ 由后端自动托管
+npm run build        # 产物 dist/ 由后端自动托管；仓库不分发构建产物，首次必须构建
+cd ..    # 回到项目根目录
 ```
 
 ### 启动（项目根目录）
 
 ```bash
-uvicorn app.main:app --host 0.0.0.0 --port 8300 --app-dir backend
-# 浏览器打开 http://127.0.0.1:8300，默认 admin / admin123（首启自动创建，请立即改密）
+uvicorn app.main:app --host 127.0.0.1 --port 8300 --app-dir backend
+# 浏览器打开 http://127.0.0.1:8300，用 config.yaml 里设置的 admin_username / admin_password 登录
 ```
+
+> [!IMPORTANT]
+> 先创建 `config.yaml` 再启动。不创建也能启动，但会回落到随仓库公开的示例配置（`jwt_secret` 与初始密码人人可见），只适合本机临时看一眼。需要局域网访问时，启动参数改为 `--host 0.0.0.0`，并把 `public_base_url` 改成 `http://服务器IP:8300`。
 
 > ⚠️ 务必**单 worker** 启动（不加 `--workers N`）：渠道长连接与定时任务都挂在进程内。数据库默认是项目内的 SQLite 单文件，不要起多个进程同时写它。
 
@@ -79,7 +84,7 @@ launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.yidesk.helpdesk.plis
 ### 1. 环境与安装
 
 - Python ≥ 3.11（生产建议 3.11/3.12）
-- （可选）Node.js ≥ 18：仅重新构建前端时需要，可直接使用仓库内 `frontend/dist/` 产物
+- Node.js ≥ 18：构建前端用。仓库不分发 `frontend/dist/` 产物，部署前必须构建（也可先在自己电脑上构建，再把 `frontend/dist/` 一并上传）
 
 ```bash
 # 上传整个 YiDesk 目录到服务器，如 /opt/yidesk

@@ -23,19 +23,28 @@ A single-process, self-hosted helpdesk platform for internal IT / desktop-suppor
 ## Quick start
 
 ```bash
-# 1. Backend (Python 3.11+)
+# 1. Config: copy the example and edit the required values (see below)
+cp config.example.yaml config.yaml
+
+# 2. Backend (Python 3.11+)
 cd backend
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-cp ../config.example.yaml config.yaml   # then edit credentials
-uvicorn app.main:app --host 0.0.0.0 --port 8300 --app-dir backend   # single worker!
+cd ..
 
-# 2. Frontend (built once; the server serves ./dist)
-cd ../frontend
+# 3. Frontend (the repo ships no build output, so build it once; the server serves frontend/dist)
+cd frontend
 npm install && npm run build
+cd ..
+
+# 4. Run from the project root — single worker!
+uvicorn app.main:app --host 127.0.0.1 --port 8300 --app-dir backend
 ```
 
-Open `http://<host>:8300`, sign in as `admin` (initial `admin123`, auto-created on first start — **change it and `jwt_secret` immediately**; the setup wizard will also prompt you on first login). Run uvicorn with a **single worker** — the IM long connections and scheduler jobs live inside the process.
+> [!IMPORTANT]
+> Create `config.yaml` before the first start. Without it the server still boots, but falls back to the example config shipped in the public repository, whose `jwt_secret` and initial password are known to everyone. Change at least: `jwt_secret` (a random long string, e.g. `python3 -c "import secrets; print(secrets.token_urlsafe(48))"`), `admin_password`, and — once deployed on a server — `public_base_url`. This quick start listens on `127.0.0.1` only; to let colleagues on the LAN connect, start with `--host 0.0.0.0` and point `public_base_url` at `http://<server-ip>:8300`.
+
+Open `http://127.0.0.1:8300` and sign in with the `admin_username` / `admin_password` you set (the setup wizard will prompt you to change the password on first login). Run uvicorn with a **single worker** — the IM long connections and scheduler jobs live inside the process.
 
 ## Testing
 
