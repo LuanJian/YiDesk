@@ -396,7 +396,7 @@ def _inspection_due_job() -> None:
 
         from app.models.user import User
 
-        from sqlalchemy import select
+        from sqlalchemy import func, or_, select
 
         now_sh = _dt.now(ZoneInfo("Asia/Shanghai"))
 

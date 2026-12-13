@@ -653,3 +653,68 @@ def test_finish_feedback_required(client, admin_headers, employee_headers):
     r = client.post("/api/tickets/" + str(tid) + "/transition", json={"action": "finish", "note": "", "solution": ""}, headers=admin_headers)
     assert r.status_code == 200, r.text
     _cleanup_ticket(tid)
+
+
+def test_inspection_due_job_creates_ticket_once(client, admin_headers):
+    """定期巡检到期扫描：到期房间生成巡检工单并派给现场运维，再次扫描不重复建单。
+
+    回归：该任务用到 or_ / func 却只局部导入了 select，此前每次运行都抛 NameError
+    并被任务内的 try/except 吞掉，巡检工单从未自动生成。
+    """
+    from sqlalchemy import select
+
+    from app.jobs.scheduler import _inspection_due_job
+    from app.models.database import Base, create_session
+    from app.models.meeting import MeetingRoom
+    from app.models.ticket import Ticket
+    from app.models.user import User
+
+    title = "会议室巡检：巡检到期回归室"
+    eng = client.post(
+        "/api/users",
+        json={"username": "inspjob1", "name": "巡检现场员", "role": "engineer", "password": "inspjob12345"},
+        headers=admin_headers,
+    ).json()
+    client.patch(f"/api/users/{eng['id']}", json={"ops_type": "field"}, headers=admin_headers)
+    room = _mk_room(client, admin_headers, "巡检到期回归室", check_cycle_value=1, check_cycle_unit="day")
+    db = create_session()
+    saved, created_ids = {}, []
+    try:
+        # 只让本测试的房间到期：其余房间的周期临时置 0（扫描直接跳过），结束后恢复
+        for r in db.scalars(select(MeetingRoom).where(MeetingRoom.id != room["id"])).all():
+            saved[r.id] = (r.check_cycle_value, r.check_cycle_days)
+            r.check_cycle_value = 0
+            r.check_cycle_days = 0
+        db.commit()
+
+        _inspection_due_job()
+        db.expire_all()
+        created_ids = [t.id for t in db.scalars(select(Ticket).where(Ticket.title == title)).all()]
+        assert len(created_ids) == 1, "到期房间应生成一张巡检工单"
+        t = db.get(Ticket, created_ids[0])
+        assert t.assignee_id is not None and db.get(User, t.assignee_id).ops_type == "field"
+
+        _inspection_due_job()
+        db.expire_all()
+        assert len(db.scalars(select(Ticket).where(Ticket.title == title)).all()) == 1, "已有未结巡检单时不应重复建单"
+    finally:
+        db.rollback()
+        for rid, (cv, cd) in saved.items():
+            r = db.get(MeetingRoom, rid)
+            if r:
+                r.check_cycle_value, r.check_cycle_days = cv, cd
+        db.commit()
+        # 硬删除本次生成的巡检工单：先清各表对它的引用，再删工单本身
+        referencing = [
+            (table, col) for table in Base.metadata.sorted_tables for col in table.columns
+            if table.name != "tickets" and any(fk.column.table.name == "tickets" for fk in col.foreign_keys)
+        ]
+        for tid in created_ids:
+            for table, col in referencing:
+                db.execute(table.delete().where(col == tid))
+            db.execute(Ticket.__table__.delete().where(Ticket.__table__.c.id == tid))
+        u = db.scalar(select(User).where(User.id == eng["id"]))
+        if u:
+            u.username, u.is_active = f"_disabled_{u.id}_{u.username}", False
+        db.commit()
+        db.close()
