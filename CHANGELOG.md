@@ -293,6 +293,16 @@
 
 > 内部迭代批次记录，最新在前。每批含需求背景、实现要点与验收结果。
 
+### 第七十八批（2026-12-13，文档按读者拆分：README 重排 + 四个专题文档）
+
+- **README 重排**：按读者顺序重排——徽章（CI / 许可证）→ 命名含义 → 目录 → 系统亮点（9 条压成 7 条）→ 功能总览 → 界面预览（登录页直出，其余 19 张折进折叠块）→ 快速开始 → 系统架构 → 岗位权限分级 → API 概览 → 测试 → 常见问题 → 文档索引；开发路线图与许可证两节删除（归 CHANGELOG.md 与 LICENSE）。原文 362 行，重排后仍为 362 行
+- **专题文档拆出**：`docs/CONFIG.md`（各功能配置与使用，272 行，带目录）、`docs/DISPATCH.md`（工单派单规则总览，去掉会过时的日期）、`docs/DEV.md`（目录结构、模块实现逻辑、连接池、测试覆盖）；MySQL 迁移演练与容量建议并入 `docs/DEPLOY.md`（第 7 / 8 节），安全设计要点成为部署手册独立小节——读者是负责部署与运维的人
+- **快速开始补上配置步骤**：原先没有创建 `config.yaml` 这一步，照着做会回落到随仓库公开的示例配置（`jwt_secret` 与初始密码人人可见）；三个文档统一为先复制示例并修改 `jwt_secret` / `admin_password` / `public_base_url`，首次启动只监听本机，不再印出默认密码；部署手册快速开始里 `cd frontend` 的相对路径一并改正
+- **两处过时说明修正**：仓库不分发 `frontend/dist/`（被 .gitignore 忽略）；恢复口令写明取自 `backup_recover_confirm_password`（留空才回退默认值）
+- **一处与实现不符的说法更正**：邮件、PushPlus、监控告警三项在系统设置里保存只热更新内存、不写回 `config.yaml`，重启后以文件为准（原文写邮件配置「写入 config.yaml，热更新」）；已在新文档顶部加提示
+- **指针同步**：README 目录与说明、常见问题、部署手册首行、CHANGELOG 两处、config.example.yaml 注释、三处界面提示文字（SLA / 渠道凭据 / 合规巡检）、README.en.md 全部改为指向实际位置
+- **实测**：拆分前后逐行核对（搬走的每一行都能在原文找到），链接 / 锚点 / 截图（20/20）全量校验通过；pytest 201 passed；前端构建通过
+
 ### 第七十七批（2026-12-13，两处静默失效修复 + 注释与文档清理）
 
 - **修复 JSON 备份无法整库还原**：`import_json` 只把 `DateTime` 列从 ISO 字符串还原为对象，`Date` 列（`software_licenses.purchase_date` / `expiry_date`、`meeting_bookings.date`）以字符串直接写库，SQLAlchemy 抛 `StatementError: SQLite Date type only accepts Python date objects as input`——只要库内有带日期的许可或会议预约，JSON 数据包就产得出、恢复不了。现按列的 Python 类型同时还原 `date`，对无单一 Python 类型的列（JSON 等）跳过；回归测试在同一份数据包上追加「删除 → import → 断言为 date 对象」，修复前该断言失败、修复后通过
