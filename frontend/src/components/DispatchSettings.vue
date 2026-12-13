@@ -54,7 +54,7 @@
 
     </el-card>
 
-    <el-table :data="engineerSummary" size="small" style="margin-top: 10px">
+    <el-table :data="engineerSummary" size="small" style="margin-top: 10px" class="dispatch-table">
 
       <el-table-column label="工程师" width="160">
 
@@ -96,7 +96,7 @@
 
     <h4>关键词派单规则（标题/描述命中 → 直派工程师或改判分类，优先于分类规则）</h4>
 
-    <el-table :data="keywordRules" size="small">
+    <el-table :data="keywordRules" size="small" class="dispatch-table">
 
       <el-table-column label="名称" min-width="120">
 
@@ -110,7 +110,7 @@
 
       </el-table-column>
 
-      <el-table-column label="动作" min-width="280">
+      <el-table-column label="动作" :min-width="isMobile ? 180 : 280">
 
         <template #default="{ row }">
 
@@ -142,19 +142,19 @@
 
       </el-table-column>
 
-      <el-table-column label="优先级" width="90">
+      <el-table-column v-if="!isMobile" label="优先级" width="90">
 
         <template #default="{ row }"><el-input-number v-model="row.priority" size="small" :min="1" :max="999" controls-position="right" style="width: 70px" /></template>
 
       </el-table-column>
 
-      <el-table-column label="启用" width="60">
+      <el-table-column v-if="!isMobile" label="启用" width="60">
 
         <template #default="{ row }"><el-switch v-model="row.enabled" size="small" /></template>
 
       </el-table-column>
 
-      <el-table-column label="操作" width="130">
+      <el-table-column :width="isMobile ? 80 : 130">
 
         <template #default="{ row }">
 
@@ -176,7 +176,7 @@
 
     <h4>组织架构路由（提单部门 → 工程师池，优先于分类规则）</h4>
 
-    <el-table :data="deptRoutes" size="small">
+    <el-table :data="deptRoutes" size="small" class="dispatch-table">
 
       <el-table-column label="提单部门" min-width="160">
 
@@ -236,7 +236,7 @@
 
     <h4>值班表（无分类规则时按当日值班轮询）</h4>
 
-    <el-table :data="dutyRules" size="small">
+    <el-table :data="dutyRules" size="small" class="dispatch-table">
 
       <el-table-column prop="weekday_label" label="时间" min-width="90" />
 
@@ -267,6 +267,8 @@ import { computed, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 
 import { get, patch, post, put, del } from '@/api/http'
+
+const isMobile = typeof window !== 'undefined' && window.matchMedia('(max-width: 768px)').matches
 
 const info = ref<any>({})
 
@@ -527,5 +529,16 @@ h4 { margin: 4px 0 10px; color: #303133; }
 .assign-actions { display: flex; flex-shrink: 0; }
 
 .muted { color: #909399; }
+
+/* 移动端：派单编辑表不强制 720px 最小宽，跟随容器收缩；列内控件自适应 */
+@media (max-width: 768px) {
+
+.dispatch-table :deep(.el-scrollbar__wrap) { overflow-x: hidden !important; }
+
+.dispatch-table :deep(.el-table-cell) { word-break: break-word; }
+
+.dispatch-table :deep(.el-input-number) { width: 100% !important; }
+
+}
 
 </style>

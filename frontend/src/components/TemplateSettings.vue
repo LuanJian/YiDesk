@@ -12,15 +12,15 @@
 
     </div>
 
-    <el-table :data="templates" size="small" >
+    <el-table :data="templates" size="small" class="tpl-table">
 
       <el-table-column prop="name" label="模板名" min-width="140" />
 
-      <el-table-column prop="category" label="分类" min-width="120" />
+      <el-table-column v-if="!isMobile" prop="category" label="分类" min-width="120" />
 
-      <el-table-column prop="priority" label="默认优先级" min-width="100" />
+      <el-table-column v-if="!isMobile" prop="priority" label="默认优先级" min-width="100" />
 
-      <el-table-column label="字段" min-width="220">
+      <el-table-column label="字段" :min-width="isMobile ? 90 : 220">
 
         <template #default="{ row }">
 
@@ -34,7 +34,7 @@
 
       </el-table-column>
 
-      <el-table-column label="启用" min-width="70">
+      <el-table-column v-if="!isMobile" label="启用" min-width="70">
 
         <template #default="{ row }">
 
@@ -44,13 +44,13 @@
 
       </el-table-column>
 
-      <el-table-column label="操作" width="150" fixed="right">
+      <el-table-column :width="isMobile ? 80 : 150" fixed="right">
 
         <template #default="{ row }">
 
           <el-button size="small" @click="openEditor(row)">编辑</el-button>
 
-          <el-button size="small" type="danger" plain @click="remove(row)">删除</el-button>
+          <el-button v-if="!isMobile" size="small" type="danger" plain @click="remove(row)">删除</el-button>
 
         </template>
 
@@ -228,6 +228,8 @@ import { ElMessage } from 'element-plus'
 
 import { del, get, patch, post } from '@/api/http'
 
+const isMobile = typeof window !== 'undefined' && window.matchMedia('(max-width: 768px)').matches
+
 const categories = ref<string[]>([])
 
 const templates = ref<any[]>([])
@@ -345,5 +347,14 @@ async function remove(row: any) {
 .casc { display: flex; gap: 4px; align-items: center; }
 
 .casc-hint { font-size: 12px; color: #909399; margin-left: 8px; }
+
+/* 移动端：模板表不强制 720px 最小宽；编辑弹窗收至屏宽 */
+@media (max-width: 768px) {
+
+.tpl-table :deep(.el-scrollbar__wrap) { overflow-x: hidden !important; }
+
+.el-dialog { max-width: calc(100vw - 24px) !important; }
+
+}
 
 </style>

@@ -50,7 +50,7 @@
 
       <!-- 完整工单变动明细；移除右上角视图切换（左侧筛选已覆盖），恢复平铺单表 -->
 
-      <el-table :data="auditEvents" v-loading="auditLoading" size="small" stripe>
+      <el-table :data="auditEvents" v-loading="auditLoading" size="small" stripe class="audit-table">
 
         <el-table-column label="类型" width="100">
 
@@ -74,13 +74,13 @@
 
         </el-table-column>
 
-        <el-table-column label="操作人" width="100">
+        <el-table-column v-if="!isMobile" label="操作人" width="100">
 
           <template #default="{ row }">{{ row.actor }}</template>
 
         </el-table-column>
 
-        <el-table-column prop="content" label="内容" min-width="420" show-overflow-tooltip />
+        <el-table-column prop="content" label="内容" :min-width="isMobile ? 110 : 420" show-overflow-tooltip />
 
       </el-table>
 
@@ -112,6 +112,8 @@ import { onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 
 import { get } from '@/api/http'
+
+const isMobile = typeof window !== 'undefined' && window.matchMedia('(max-width: 768px)').matches
 
 const AUDIT_TYPES: Record<string, string> = {
 
@@ -192,5 +194,12 @@ onMounted(() => {
 <style scoped>
 
 .toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+
+/* 移动端：审计表不强制 720px 最小宽，跟随容器收缩 */
+@media (max-width: 768px) {
+
+.audit-table :deep(.el-scrollbar__wrap) { overflow-x: hidden !important; }
+
+}
 
 </style>

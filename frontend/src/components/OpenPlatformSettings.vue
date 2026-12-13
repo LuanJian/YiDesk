@@ -22,11 +22,11 @@
 
       </template>
 
-      <el-table :data="subs" v-loading="loading" stripe size="small">
+      <el-table :data="subs" v-loading="loading" stripe size="small" class="sub-table">
 
-        <el-table-column prop="url" label="订阅地址" min-width="220" show-overflow-tooltip />
+        <el-table-column prop="url" label="订阅地址" :min-width="isMobile ? 110 : 220" show-overflow-tooltip />
 
-        <el-table-column label="事件" min-width="200">
+        <el-table-column label="事件" :min-width="isMobile ? 60 : 200">
 
           <template #default="{ row }">
 
@@ -36,9 +36,9 @@
 
         </el-table-column>
 
-        <el-table-column prop="secret_masked" label="签名密钥" min-width="130" />
+        <el-table-column v-if="!isMobile" prop="secret_masked" label="签名密钥" min-width="130" />
 
-        <el-table-column label="状态" min-width="70">
+        <el-table-column v-if="!isMobile" label="状态" min-width="70">
 
           <template #default="{ row }">
 
@@ -48,17 +48,17 @@
 
         </el-table-column>
 
-        <el-table-column label="操作" width="220" fixed="right">
+        <el-table-column :width="isMobile ? 100 : 220" fixed="right">
 
           <template #default="{ row }">
 
             <el-button size="small" type="primary" plain @click="testHook(row)">测试</el-button>
 
-            <el-button size="small" @click="showDeliveries(row)">投递记录</el-button>
+            <el-button v-if="!isMobile" size="small" @click="showDeliveries(row)">投递记录</el-button>
 
             <el-button size="small" @click="openEditor(row)">编辑</el-button>
 
-            <el-button size="small" type="danger" plain @click="remove(row)">删除</el-button>
+            <el-button v-if="!isMobile" size="small" type="danger" plain @click="remove(row)">删除</el-button>
 
           </template>
 
@@ -86,7 +86,7 @@
 
       </template>
 
-      <el-table :data="keys" stripe size="small">
+      <el-table :data="keys" stripe size="small" class="key-table">
 
         <el-table-column prop="name" label="名称" min-width="160" />
 
@@ -230,7 +230,7 @@
 
     <el-dialog v-model="delivVisible" title="最近 20 条投递记录" width="720px">
 
-      <el-table :data="deliveries" size="small" stripe>
+      <el-table :data="deliveries" size="small" stripe class="deliv-table">
 
         <el-table-column prop="event" label="事件" min-width="140" />
 
@@ -287,6 +287,8 @@ import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
 import { del, get, patch, post, put } from '@/api/http'
+
+const isMobile = typeof window !== 'undefined' && window.matchMedia('(max-width: 768px)').matches
 
 const EVENTS = ['ticket.created', 'ticket.updated', 'ticket.resolved', 'ticket.closed']
 
@@ -557,6 +559,21 @@ async function removeKey(row: any) {
   margin-top: 12px; padding: 12px; background: #f5f7fa; border-radius: 8px;
 
   font-family: monospace; white-space: nowrap; overflow-x: auto; user-select: all;
+
+}
+
+/* 移动端：三张表不强制 720px 最小宽；工具行折行；弹窗收至屏宽 */
+@media (max-width: 768px) {
+
+.toolbar { flex-wrap: wrap; }
+
+.toolbar > * { flex-shrink: 1; }
+
+.sub-table :deep(.el-scrollbar__wrap),
+.key-table :deep(.el-scrollbar__wrap),
+.deliv-table :deep(.el-scrollbar__wrap) { overflow-x: hidden !important; }
+
+.el-dialog { max-width: calc(100vw - 24px) !important; }
 
 }
 

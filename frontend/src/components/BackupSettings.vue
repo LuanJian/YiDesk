@@ -58,11 +58,11 @@
 
       </template>
 
-      <el-table :data="plans" size="small" stripe>
+      <el-table :data="plans" size="small" stripe class="plan-table">
 
         <!-- 状态列前置 -->
 
-        <el-table-column label="状态" min-width="85">
+        <el-table-column label="状态" :min-width="isMobile ? 70 : 85">
 
           <template #default="{ row }">
 
@@ -74,15 +74,15 @@
 
         </el-table-column>
 
-        <el-table-column prop="name" label="名称" min-width="130" />
+        <el-table-column prop="name" label="名称" :min-width="isMobile ? 100 : 130" />
 
-        <el-table-column label="格式" min-width="90">
+        <el-table-column v-if="!isMobile" label="格式" min-width="90">
 
           <template #default="{ row }">{{ ({ sqlite: '整库 zip', json: 'JSON', csv: 'CSV' } as any)[row.format] }}</template>
 
         </el-table-column>
 
-        <el-table-column label="频率" min-width="110">
+        <el-table-column v-if="!isMobile" label="频率" min-width="110">
 
           <template #default="{ row }">
 
@@ -96,13 +96,13 @@
 
         </el-table-column>
 
-        <el-table-column prop="time" label="时间" min-width="70" />
+        <el-table-column v-if="!isMobile" prop="time" label="时间" min-width="70" />
 
-        <el-table-column prop="keep_last" label="保留份数" min-width="80" />
+        <el-table-column v-if="!isMobile" prop="keep_last" label="保留份数" min-width="80" />
 
-        <el-table-column prop="next_run" label="下次执行" min-width="150" />
+        <el-table-column v-if="!isMobile" prop="next_run" label="下次执行" min-width="150" />
 
-        <el-table-column label="操作" width="290" fixed="right">
+        <el-table-column :width="isMobile ? 150 : 290" fixed="right">
 
           <template #default="{ row }">
 
@@ -110,9 +110,9 @@
 
             <el-button size="small" @click="openPlan(row)">编辑</el-button>
 
-            <el-button size="small" @click="togglePlan(row)">{{ row.enabled ? '停用' : '启用' }}</el-button>
+            <el-button v-if="!isMobile" size="small" @click="togglePlan(row)">{{ row.enabled ? '停用' : '启用' }}</el-button>
 
-            <el-button size="small" type="danger" plain @click="removePlan(row)">删除</el-button>
+            <el-button v-if="!isMobile" size="small" type="danger" plain @click="removePlan(row)">删除</el-button>
 
           </template>
 
@@ -138,29 +138,29 @@
 
       </template>
 
-      <el-table :data="files" size="small" stripe>
+      <el-table :data="files" size="small" stripe class="file-table">
 
-        <el-table-column prop="filename" label="文件名" min-width="280" show-overflow-tooltip />
+        <el-table-column prop="filename" label="文件名" :min-width="isMobile ? 130 : 280" show-overflow-tooltip />
 
-        <el-table-column label="大小" min-width="100">
+        <el-table-column v-if="!isMobile" label="大小" min-width="100">
 
           <template #default="{ row }">{{ (row.size / 1024).toFixed(0) }} KB</template>
 
         </el-table-column>
 
-        <el-table-column label="格式" min-width="90">
+        <el-table-column v-if="!isMobile" label="格式" min-width="90">
 
           <template #default="{ row }">{{ ({ sqlite: '整库 zip', json: 'JSON', csv: 'CSV' } as any)[row.format] }}</template>
 
         </el-table-column>
 
-        <el-table-column label="生成时间" min-width="170">
+        <el-table-column v-if="!isMobile" label="生成时间" min-width="170">
 
           <template #default="{ row }">{{ new Date(row.created_at).toLocaleString('zh-CN', { hour12: false }) }}</template>
 
         </el-table-column>
 
-        <el-table-column label="操作" width="260" fixed="right">
+        <el-table-column :width="isMobile ? 110 : 260" fixed="right">
 
           <template #default="{ row }">
 
@@ -180,7 +180,7 @@
 
             >恢复</el-button>
 
-            <el-button size="small" type="danger" plain @click="removeFile(row)">删除</el-button>
+            <el-button v-if="!isMobile" size="small" type="danger" plain @click="removeFile(row)">删除</el-button>
 
           </template>
 
@@ -279,6 +279,8 @@ import { onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
 import { del, get, patch, post } from '@/api/http'
+
+const isMobile = typeof window !== 'undefined' && window.matchMedia('(max-width: 768px)').matches
 
 const files = ref<any[]>([])
 
@@ -615,5 +617,16 @@ async function runPlan(row: any) {
 .label { font-size: 13px; color: #606266; }
 
 .hint { color: #909399; font-size: 12px; margin-top: 6px; }
+
+/* 移动端：计划/文件/目标表不强制 720px 最小宽，跟随容器收缩 */
+@media (max-width: 768px) {
+
+.plan-table :deep(.el-scrollbar__wrap) { overflow-x: hidden !important; }
+
+.file-table :deep(.el-scrollbar__wrap) { overflow-x: hidden !important; }
+
+.el-dialog { max-width: calc(100vw - 24px) !important; }
+
+}
 
 </style>

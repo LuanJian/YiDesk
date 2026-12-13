@@ -44,7 +44,7 @@
 
       <el-card shadow="never">
 
-      <el-table :data="pagedUsers" v-loading="userLoading" stripe size="small">
+      <el-table :data="pagedUsers" v-loading="userLoading" stripe size="small" class="settings-table">
 
         <!-- v2.12 列顺序：账户状态 → 账户 → 姓名 → 角色 → 部门 → 岗位 → IM绑定 → 操作 -->
 
@@ -60,9 +60,9 @@
 
         <el-table-column prop="username" label="账户" min-width="120" fixed="left" />
 
-        <el-table-column prop="name" label="姓名" min-width="100" show-overflow-tooltip />
+        <el-table-column v-if="!isMobile" prop="name" label="姓名" min-width="100" show-overflow-tooltip />
 
-        <el-table-column label="角色" min-width="90">
+        <el-table-column v-if="!isMobile" label="角色" min-width="90">
 
           <template #default="{ row }">
 
@@ -76,9 +76,9 @@
 
         </el-table-column>
 
-        <el-table-column prop="department" label="部门" min-width="110" show-overflow-tooltip />
+        <el-table-column v-if="!isMobile" prop="department" label="部门" min-width="110" show-overflow-tooltip />
 
-        <el-table-column label="岗位" min-width="90" class-name="col-sm-hide">
+        <el-table-column v-if="!isMobile" label="岗位" min-width="90">
 
           <template #default="{ row }">
 
@@ -90,7 +90,7 @@
 
         </el-table-column>
 
-        <el-table-column label="IM 绑定" min-width="180" class-name="col-sm-hide">
+        <el-table-column v-if="!isMobile" label="IM 绑定" min-width="180">
 
           <template #default="{ row }">
 
@@ -106,7 +106,7 @@
 
         </el-table-column>
 
-        <el-table-column label="操作" width="300" fixed="right">
+        <el-table-column :width="isMobile ? 110 : 300" fixed="right">
 
           <template #default="{ row }">
 
@@ -114,9 +114,9 @@
 
             <!-- 启用状态在「编辑」弹窗内设置（管理员账号不可停用） -->
 
-            <!-- 密钥按钮移至请假前方 -->
+            <!-- 密钥按钮移至请假前方（移动端隐藏，桌面端可见） -->
 
-            <el-button v-if="row.role === 'admin' || row.role === 'engineer'" size="small" type="primary" plain @click="openGate(row)">密钥</el-button>
+            <el-button v-if="!isMobile && (row.role === 'admin' || row.role === 'engineer')" size="small" type="primary" plain @click="openGate(row)">密钥</el-button>
 
             <el-button
 
@@ -132,9 +132,9 @@
 
             >{{ row.status === 'leave' ? '复工' : '请假' }}</el-button>
 
-            <!-- 删除（软删除：保留工单历史关联；管理员账号不提供删除） -->
+            <!-- 删除（软删除：保留工单历史关联；管理员账号不提供删除；移动端隐藏） -->
 
-            <el-button v-if="row.role !== 'admin'" size="small" type="danger" plain @click="removeUser(row)">删除</el-button>
+            <el-button v-if="!isMobile && row.role !== 'admin'" size="small" type="danger" plain @click="removeUser(row)">删除</el-button>
 
           </template>
 
@@ -353,9 +353,9 @@
 
           <el-table-column prop="username" label="账号" width="110" />
 
-          <el-table-column prop="name" label="姓名" width="110" />
+          <el-table-column v-if="!isMobile" prop="name" label="姓名" width="110" />
 
-          <el-table-column prop="ip" label="来源 IP" width="130" />
+          <el-table-column v-if="!isMobile" prop="ip" label="来源 IP" width="130" />
 
           <el-table-column prop="reason" label="说明" min-width="220" />
 
@@ -396,15 +396,15 @@
 
         title="按优先级设定响应与解决时限（分钟）；剩余时限低于 20% 时自动预警。详见 README「SLA 与满意度」章节。" />
 
-      <el-table :data="slaRules" size="small">
+      <el-table :data="slaRules" size="small" class="sla-table">
 
-        <el-table-column label="优先级" min-width="200">
+        <el-table-column label="优先级" :min-width="isMobile ? 70 : 200">
 
           <template #default="{ row }">{{ row.priority_label }}</template>
 
         </el-table-column>
 
-        <el-table-column label="响应时限（分钟）" min-width="260">
+        <el-table-column label="响应时限（分钟）" :min-width="isMobile ? 130 : 260">
 
           <template #default="{ row }">
 
@@ -414,7 +414,7 @@
 
         </el-table-column>
 
-        <el-table-column label="解决时限（分钟）" min-width="260">
+        <el-table-column label="解决时限（分钟）" :min-width="isMobile ? 130 : 260">
 
           <template #default="{ row }">
 
@@ -454,7 +454,7 @@
 
     </el-tab-pane>
 
-    <!-- 系统信息（合并开放平台 v2.11） -->
+    <!-- 系统信息 -->
 
     <el-tab-pane label="消息推送" name="system">
 
@@ -504,27 +504,27 @@
 
       </el-descriptions>
 
-      <el-dialog v-model="outboxVisible" title="失败通知" width="880px">
+      <el-dialog v-model="outboxVisible" title="失败通知" :width="isMobile ? '100%' : 880">
 
-        <el-table :data="outboxFailed" v-loading="outboxLoading" size="small" max-height="420">
+        <el-table :data="outboxFailed" v-loading="outboxLoading" size="small" max-height="420" class="outbox-table">
 
-          <el-table-column label="时间" width="168">
+          <el-table-column :width="isMobile ? 150 : 168">
 
             <template #default="{ row }">{{ (row.created_at || '').replace('T', ' ').slice(0, 19) }}</template>
 
           </el-table-column>
 
-          <el-table-column prop="channel_label" label="渠道" width="100" />
+          <el-table-column v-if="!isMobile" prop="channel_label" label="渠道" width="100" />
 
-          <el-table-column prop="receiver_id" label="接收人" min-width="140" show-overflow-tooltip />
+          <el-table-column v-if="!isMobile" prop="receiver_id" label="接收人" min-width="140" show-overflow-tooltip />
 
-          <el-table-column prop="ticket_no" label="工单" width="150" show-overflow-tooltip />
+          <el-table-column prop="ticket_no" :label="isMobile ? '工单' : '工单'" :width="isMobile ? 130 : 150" show-overflow-tooltip />
 
-          <el-table-column prop="title" label="标题" min-width="160" show-overflow-tooltip />
+          <el-table-column prop="title" label="标题" :min-width="isMobile ? 90 : 160" show-overflow-tooltip />
 
-          <el-table-column prop="attempts" label="次数" width="64" />
+          <el-table-column v-if="!isMobile" prop="attempts" label="次数" width="64" />
 
-          <el-table-column prop="last_error" label="原因" min-width="200" show-overflow-tooltip />
+          <el-table-column prop="last_error" label="原因" :min-width="isMobile ? 90 : 200" show-overflow-tooltip />
 
           <el-table-column label="操作" width="80" fixed="right">
 
@@ -860,6 +860,8 @@ import AuditPanel from '@/components/AuditPanel.vue'
 import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
+
+const isMobile = typeof window !== 'undefined' && window.matchMedia('(max-width: 768px)').matches
 
 import OrgSettings from '@/components/OrgSettings.vue'
 
@@ -1731,4 +1733,22 @@ async function loadSystem() {
 
 .mail-foot-row { display: flex; align-items: center; gap: 14px; }
 
+/* 移动端：工具行折行、设置模块表格去最小宽、弹窗收至屏宽 */
+@media (max-width: 768px) {
+
+  .settings { padding: 10px; }
+
+  .toolbar { flex-wrap: wrap; }
+
+  .toolbar > * { flex-shrink: 1; }
+
+  .toolbar :deep(.el-input),
+  .toolbar :deep(.el-select) { width: auto !important; flex: 1 1 140px; }
+
+  /* 设置模块表格不强制全局 720px 最小宽，跟随容器收缩 */
+  .settings-table :deep(.el-scrollbar__wrap) { overflow-x: hidden !important; }
+
+  :deep(.el-dialog) { max-width: calc(100vw - 24px) !important; }
+
+}
 </style>
