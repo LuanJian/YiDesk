@@ -4,8 +4,8 @@
 
 English quick overview. For the complete documentation, read both:
 
-- [README.md](README.md) — features, architecture, configuration, API, testing, FAQ (authoritative)
-- [docs/DEPLOY.md](docs/DEPLOY.md) — local setup, production deployment (systemd / Docker), and the DingTalk / Feishu / WeCom integration guide
+- [README.md](README.md) — features, architecture, permission matrix, API, testing, FAQ (authoritative)
+- [docs/DEPLOY.md](docs/DEPLOY.md) — local setup, production deployment (systemd / Docker / fnOS NAS), MySQL migration, capacity, security, and the DingTalk / Feishu / WeCom integration guide
 
 A single-process, self-hosted helpdesk platform for internal IT / desktop-support teams. Employees raise tickets from DingTalk, Feishu (Lark), or WeCom (WeChat Work) — or by scanning a QR sticker — while the IT team triages, dispatches, and closes everything in a Vue 3 admin console. Designed for a pure intranet deployment: one Python process serves the API, IM long connections, background jobs, and the built frontend on a single port.
 
@@ -13,7 +13,7 @@ A single-process, self-hosted helpdesk platform for internal IT / desktop-suppor
 
 - **Single process, zero middleware** — FastAPI + SQLite (MySQL-ready): uvicorn carries the REST API, DingTalk Stream / Feishu WebSocket clients, APScheduler jobs, and static frontend hosting together (port `8300`). No public callback URL, no domain or TLS certificate needed on an intranet.
 - **Unified IM channel adapter** — inbound messages from all three platforms normalize into one `TicketDraft`; outbound cards share one interface. DingTalk uses Stream mode and Feishu a WebSocket long connection, so both are callback-free. An optional PushPlus integration delivers notifications to WeChat, mobile app, QQ, WeCom, e-mail, or any webhook target (DingTalk/Feishu/bark/...) via PushPlus multi-channel fan-out — no per-platform adapters needed; scope is configurable (by default only urgent and SLA-breach notices) to stay within the free daily quota.
-- **Four-level dispatch engine** — QR designated-code → keyword rules → category rules / department route / duty roster → weighted scoring (completion rate, speed, satisfaction, load, SLA urgency), with sticky assignment, long-task isolation, leave filtering, a claim pool ("ticket marketplace"), and graceful fallback at every level. Full decision chain documented in the Chinese README.
+- **Four-level dispatch engine** — QR designated-code → keyword rules → category rules / department route / duty roster → weighted scoring (completion rate, speed, satisfaction, load, SLA urgency), with sticky assignment, long-task isolation, leave filtering, a claim pool ("ticket marketplace"), and graceful fallback at every level. Full decision chain documented in the Chinese docs/DISPATCH.md.
 - **Full lifecycle with audit trail** — ticket state machine (API guard + service layer), merge groups with cascade transfer/close, SLA with business calendar and suspension, satisfaction ratings, mandatory reason on reassignment, per-action event timeline, and an audit report.
 - **Employee reach with zero training** — IM message → ticket, QR scan → anonymous reporting (no login), device codes visible to everyone to avoid duplicates, meeting-room code → booking, self-service guest entries on the login page.
 - **Ops toolbox included** — QR asset tags (location / device / designated-engineer / meeting-room codes), software catalog with install-request loop, license ledger with expiry alerts, device inventory with TCP probing and repair part tracing, terminal compliance agent (PowerShell), meeting-room booking with check-in / no-show stats and inspection cycles, real-time wallboard, analytics dashboard with YoY, monthly PDF report. Prometheus / Zabbix / generic JSON webhooks can open tickets with fingerprint dedup and auto-close on resolve.
@@ -56,8 +56,8 @@ cd backend && python -m pytest   # 201 passed
 
 | Topic | Where |
 |---|---|
-| Feature overview, dispatch rules, permission matrix, API reference, testing, security notes, FAQ | [README.md](README.md) (Chinese, authoritative) |
-| Local setup, production deployment (systemd / Docker), config essentials, deployment checklist | [docs/DEPLOY.md](docs/DEPLOY.md) (Chinese) |
+| Feature overview, permission matrix, API reference, testing, FAQ | [README.md](README.md) (Chinese, authoritative) |
+| Local setup, production deployment (systemd / Docker / fnOS NAS), MySQL migration, capacity, security, platform setup, deployment checklist | [docs/DEPLOY.md](docs/DEPLOY.md) (Chinese) |
 | DingTalk Stream / Feishu WebSocket / WeCom callback setup per platform | [docs/DEPLOY.md](docs/DEPLOY.md) § 三平台接入指引 |
 | Version history and roadmap | [CHANGELOG.md](CHANGELOG.md) |
 
