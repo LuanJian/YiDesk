@@ -124,3 +124,46 @@ def test_clear_config_admin_password(tmp_path, monkeypatch):
             os.environ["ITOPS_CONFIG"] = original
         reset_config()
         get_config()
+
+
+def test_jwt_secret_matching_example_refuses_to_start(tmp_path, monkeypatch):
+    """密钥与随仓库公开的示例值相同则拒绝启动：示例密钥人人可见，凭它可伪造管理员令牌。
+
+    实现固定从仓库根的 config.example.yaml 取示例原值，不跟随 ITOPS_CONFIG；
+    这里用固定值模拟「与示例相同」与「已改成随机串」两种配置。
+    """
+    from app.core.config import _example_jwt_secret, load_config
+
+    example_secret = _example_jwt_secret()
+    assert example_secret, "仓库根的 config.example.yaml 缺少 jwt_secret，校验无从比对"
+    config = tmp_path / "config.yaml"
+    # 模拟真实布局：config.example.yaml 与 config.yaml 同目录（回落分支从这里读示例）
+    (tmp_path / "config.example.yaml").write_text('jwt_secret: "%s"\n' % example_secret, encoding="utf-8")
+    original = os.environ.get("ITOPS_CONFIG")
+    monkeypatch.setenv("ITOPS_CONFIG", str(config))
+    try:
+        # 密钥仍是示例值 → 拒绝启动
+        config.write_text('jwt_secret: "%s"\n' % example_secret, encoding="utf-8")
+        with pytest.raises(RuntimeError, match="示例值相同"):
+            load_config()
+
+        # 改成随机长字符串 → 正常加载
+        config.write_text('jwt_secret: "%s"\n' % ("s" * 48), encoding="utf-8")
+        cfg = load_config()
+        assert len(cfg.jwt_secret) == 48
+
+        # 未创建 config.yaml（回落示例）→ 同样拒绝
+        config.unlink()
+        with pytest.raises(RuntimeError, match="示例值相同"):
+            load_config()
+
+        # 环境变量覆盖可跳过校验（运维应急路径）
+        monkeypatch.setenv("ITOPS_JWT_SECRET", "x" * 48)
+        cfg = load_config()
+        assert cfg.jwt_secret == "x" * 48
+    finally:
+        if original is None:
+            os.environ.pop("ITOPS_CONFIG", None)
+        else:
+            os.environ["ITOPS_CONFIG"] = original
+        os.environ.pop("ITOPS_JWT_SECRET", None)

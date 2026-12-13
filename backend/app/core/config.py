@@ -451,6 +451,31 @@ def _deep_merge(base: dict, override: dict) -> dict:
 
     return out
 
+def _example_jwt_secret() -> str:
+
+    """仓库根 config.example.yaml 里的 jwt_secret 原值（仅用于比对，不落日志）。
+
+    固定取仓库根（本文件上溯三层）下的示例文件，不跟随 ITOPS_CONFIG 指向的外部路径，
+    避免拿仓库外的文件当比对基准。示例文件缺失时返回空串（跳过校验）。
+    """
+
+    example_path = Path(__file__).resolve().parents[3] / "config.example.yaml"
+
+    if not example_path.is_file():
+
+        return ""
+
+    try:
+
+        with example_path.open("r", encoding="utf-8") as f:
+
+            return str((yaml.safe_load(f) or {}).get("jwt_secret") or "")
+
+    except OSError:
+
+        return ""
+
+
 def load_config() -> AppConfig:
 
     config_path = Path(os.environ.get("ITOPS_CONFIG", Path.cwd() / "config.yaml"))
@@ -494,6 +519,18 @@ def load_config() -> AppConfig:
         if val:
 
             merged[field] = val
+
+    # 密钥与随仓库公开的示例值相同则拒绝启动：示例密钥人人可见，凭它可签发管理员令牌
+    # （pwd_epoch 可枚举，改密也拦不住）。未创建 config.yaml 回落到示例、或复制了示例却没改，
+    # 都会走到这里；用环境变量 ITOPS_JWT_SECRET 覆盖可跳过本校验
+
+    if merged.get("jwt_secret") and merged.get("jwt_secret") == _example_jwt_secret() and not os.environ.get("ITOPS_JWT_SECRET"):
+
+        raise RuntimeError(
+
+            "jwt_secret 与随仓库公开的示例值相同，等于任何人都能伪造管理员令牌。请把 config.example.yaml 复制为 config.yaml 并改成随机长字符串（python3 -c \"import secrets; print(secrets.token_urlsafe(48))\"），或设置环境变量 ITOPS_JWT_SECRET 后再启动。"
+
+        )
 
     return AppConfig(**merged)
 
