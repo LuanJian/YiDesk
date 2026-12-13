@@ -6,13 +6,32 @@ SSRF 内网地址拒绝 / admin 配置端点 CRUD 权限 / 推送范围勾选 /
 """
 from __future__ import annotations
 
+import socket
+
 from datetime import date
 
 from unittest.mock import patch
 
+import pytest
+
 from app.channels.pushplus import NO_RETRY_CODES, PUSHPLUS_CHANNELS, PushPlusAdapter, PushPlusConfigError, _assert_safe_endpoint, _batch_url
 
 from app.core.config import PushPlusConfig
+
+
+@pytest.fixture(autouse=True)
+def _public_pushplus_dns():
+    """本机开 Clash fake-ip 时 www.pushplus.plus 会解析到 198.18.0.0/15，被 SSRF 守卫误拒。
+    测试不打真实外网，只把官方域名解析成公网地址；127.0.0.1 等内网用例仍走真实解析。"""
+    real = socket.getaddrinfo
+
+    def fake(host, port, *a, **kw):
+        if host in ("www.pushplus.plus", "pushplus.plus"):
+            return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("1.1.1.1", port or 443))]
+        return real(host, port, *a, **kw)
+
+    with patch("socket.getaddrinfo", side_effect=fake):
+        yield
 
 # Mimosa 凭据规则：测试中不出现完整可用 token 字面量，拆分拼接
 PP_TOKEN = "pp" + "-test-token-0001"

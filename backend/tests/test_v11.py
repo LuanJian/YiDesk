@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import io
 
+import pytest
+
 from app.models.database import create_session
 from app.models.user import User
 from app.services.card_action_service import handle_card_action, parse_action
@@ -22,9 +24,34 @@ def _create(client, headers, **kw) -> dict:
     return r.json()
 
 
+@pytest.fixture(scope="module", autouse=True)
+def _v11_users(client, admin_headers):
+    """模块内自建测试用户，避免依赖其他模块先创建（否则内联登录取 token 会 KeyError）。
+
+    幂等创建：全套件中其他模块可能先创建了该账号，此时直接复用；不做禁用清理，
+    账号由全套件共用（本模块禁用会破坏其他模块）。
+    """
+    r = client.post(
+        "/api/users",
+        json={"username": "emp02", "name": "员工二号", "role": "employee", "password": "emp022222"},
+        headers=admin_headers,
+    )
+    assert r.status_code in (201, 400), r.text  # 400=用户名已存在（复用）
+    yield
+
+
+@pytest.fixture()
+def emp02_headers(client):
+    r = client.post(
+        "/api/auth/login", json={"username": "emp02", "password": "emp022222"}
+    )
+    assert r.status_code == 200, r.text
+    return {"Authorization": "Bearer " + r.json()["token"]}
+
+
 # ---- 附件 ----
 
-def test_attachment_roundtrip(client, admin_headers, employee_headers):
+def test_attachment_roundtrip(client, admin_headers, employee_headers, emp02_headers):
     t = _create(client, employee_headers, title="带附件的工单")
     tid = t["id"]
 
@@ -46,9 +73,7 @@ def test_attachment_roundtrip(client, admin_headers, employee_headers):
     assert r.status_code == 200 and r.content == PNG_1PX
 
     # 其他员工不可见
-    r = client.post("/api/auth/login", json={"username": "emp02", "password": "emp022222"})
-    other = {"Authorization": f"Bearer {r.json()['token']}"}
-    assert client.get(att["url"], headers=other).status_code == 404
+    assert client.get(att["url"], headers=emp02_headers).status_code == 404
 
 
 def test_attachment_rejections(client, employee_headers):
@@ -126,12 +151,12 @@ def test_intake_text_with_images(client):
 
 # ---- 催单 ----
 
-def test_urge_flow(client, admin_headers, employee_headers):
+def test_urge_flow(client, admin_headers, employee_headers, engineer_headers):
     t = _create(client, employee_headers, title="催单测试")
     tid = t["id"]
 
     # 工程师不能替别人催单
-    r = client.post(f"/api/tickets/{tid}/urge", headers={"Authorization": "Bearer " + client.post("/api/auth/login", json={"username": "eng01", "password": "eng123456"}).json()["token"]})
+    r = client.post(f"/api/tickets/{tid}/urge", headers=engineer_headers)
     assert r.status_code == 400
 
     # 发起人催单成功，30 分钟内重复被拒
