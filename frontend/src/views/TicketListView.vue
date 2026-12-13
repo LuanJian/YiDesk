@@ -1480,24 +1480,16 @@ function priorityColor(p: string) {
   .filter-action { display: none !important; }
 }
 
-</style>
-
-/* 建单知识库推荐 */
-
+/* 建单知识库推荐（原误写在 style 块外，scoped 不生效） */
 .kb-recommend { width: 100%; display: flex; flex-direction: column; gap: 6px; }
-
 .kb-hit { background: #f0f9eb; border: 1px solid #e1f3d8; border-radius: 6px; padding: 8px 10px; cursor: pointer; font-size: 13px; }
-
 .kb-hit-title { font-weight: 600; color: #303133; margin-right: 8px; }
-
 .kb-hit-arrow { color: #2f6fed; font-size: 12px; }
-
 .kb-hit-body { margin-top: 6px; color: #5a6478; line-height: 1.7; }
-
 .kb-sec { margin-bottom: 4px; }
 
 /* 智能分类建议条 */
-
 .suggest-bar { width: 100%; margin-top: 6px; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 12px; }
-
 .suggest-chip { cursor: pointer; }
+
+</style>
