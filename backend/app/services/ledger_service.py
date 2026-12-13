@@ -24,6 +24,32 @@ logger = logging.getLogger("services.ledger")
 
 DEFAULT_PROBE_PORTS = [22, 443, 80, 8443, 8080]
 
+NET_TAG_PREFIX = "NET-"
+
+
+def next_device_tag(db: Session) -> str:
+
+    """资产编号留空时自动生成：取现存 NET-* 最大序号 + 1（无现存则 NET-0001）。"""
+
+    import re
+
+    _re = re.compile(r"^NET-(\d{1,5})$")
+
+    rows = db.scalars(select(NetworkDevice.asset_tag).where(NetworkDevice.asset_tag != "")).all()
+
+    max_seq = 0
+
+    for tag in rows:
+
+        m = _re.match(tag)
+
+        if m:
+
+            max_seq = max(max_seq, int(m.group(1)))
+
+    return NET_TAG_PREFIX + str(max_seq + 1).zfill(4)
+
+
 # ---------- 软件许可 ----------
 
 def scan_license_alerts(db: Session) -> list[str]:

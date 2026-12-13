@@ -107,6 +107,33 @@ def test_device_crud_and_probe(client, admin_headers, employee_headers):
     assert client.get("/api/network-devices", headers=employee_headers).status_code == 403
 
 
+def test_device_asset_tag_auto_generated(client, admin_headers):
+    # 资产编号留空 → 后端自动生成 NET-*（前端不再按总数猜测）
+    r = client.post(
+        "/api/network-devices",
+        json={"name": "空编号设备", "device_type": "交换机", "ip": "127.0.0.1"},
+        headers=admin_headers,
+    )
+    assert r.status_code == 201, r.text
+    tag = r.json()["asset_tag"]
+    assert tag.startswith("NET-") and tag[4:].isdigit(), tag
+
+    # 第二条留空：编号递增不撞号
+    r2 = client.post(
+        "/api/network-devices",
+        json={"name": "空编号设备二", "device_type": "交换机", "ip": "127.0.0.2"},
+        headers=admin_headers,
+    )
+    assert r2.status_code == 201, r2.text
+    assert int(r2.json()["asset_tag"][4:]) == int(tag[4:]) + 1
+
+    # 编辑时清空编号同样自动补，不产生空串
+    d2 = r2.json()["id"]
+    r3 = client.patch(f"/api/network-devices/{d2}", json={"name": "空编号设备二", "device_type": "交换机", "ip": "127.0.0.2"}, headers=admin_headers)
+    assert r3.status_code == 200
+    assert r3.json()["asset_tag"].startswith("NET-")
+
+
 # ---- 终端合规巡检 ----
 
 def _mk_asset(client, admin_headers, tag: str) -> int:

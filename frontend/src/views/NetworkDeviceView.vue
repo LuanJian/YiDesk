@@ -386,15 +386,7 @@ async function save() {
 
   if (!form.name.trim() || !form.ip.trim()) return ElMessage.warning('请填写设备名和管理 IP')
 
-  // 资产编号留空自动生成
-
-  if (!form.asset_tag?.trim()) {
-
-    const count = summary.value.total || 0
-
-    form.asset_tag = 'NET-' + String(count + 1).padStart(4, '0')
-
-  }
+  // 资产编号留空由后端自动生成（NET- 前缀取现存最大序号 +1，避免前端按总数猜测撞号）
 
   try {
 

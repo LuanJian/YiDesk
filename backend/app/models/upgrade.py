@@ -492,6 +492,38 @@ def ensure_columns() -> None:
 
             cursor.execute("ALTER TABLE network_devices ADD COLUMN expire_date VARCHAR(10)")
 
+    # network_devices：存量空编号回填——扫描现有 NET-* 取最大序号 +1，逐个补齐
+
+    with engine.begin() as conn:
+
+        cursor = conn.connection.cursor()
+
+        cursor.execute("SELECT id, asset_tag FROM network_devices WHERE asset_tag = '' ORDER BY id")
+
+        empty_ids = [row[0] for row in cursor.fetchall()]
+
+        if empty_ids:
+
+            cursor.execute("SELECT asset_tag FROM network_devices WHERE asset_tag != ''")
+
+            tags = [row[0] for row in cursor.fetchall()]
+
+            _max = 0
+
+            for t in tags:
+
+                if t.startswith("NET-") and t[4:].isdigit():
+
+                    _max = max(_max, int(t[4:]))
+
+            for _id in empty_ids:
+
+                _max += 1
+
+                cursor.execute("UPDATE network_devices SET asset_tag = ? WHERE id = ?", (f"NET-{_max:04d}", _id))
+
+        cursor.close()
+
     # room_inspections：逐设备检查结果与来源入口
 
     with engine.connect() as conn:

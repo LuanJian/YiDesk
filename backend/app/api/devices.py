@@ -128,7 +128,15 @@ def create_device(body: DeviceIn, db: Session = Depends(get_db), _: User = Depen
 
     _validate(body)
 
-    d = NetworkDevice(**body.model_dump())
+    fields = body.model_dump()
+
+    # 资产编号留空自动生成（与前端占位提示一致；之前空串直接入库导致编号缺失）
+
+    if not fields["asset_tag"].strip():
+
+        fields["asset_tag"] = ledger_service.next_device_tag(db)
+
+    d = NetworkDevice(**fields)
 
     db.add(d)
 
@@ -150,7 +158,15 @@ def update_device(device_id: int, body: DeviceIn, db: Session = Depends(get_db),
 
     _validate(body)
 
-    for field, val in body.model_dump().items():
+    fields = body.model_dump()
+
+    # 资产编号被清空时同样自动生成（与创建口径一致，避免空串破坏唯一约束）
+
+    if not fields["asset_tag"].strip():
+
+        fields["asset_tag"] = ledger_service.next_device_tag(db)
+
+    for field, val in fields.items():
 
         setattr(d, field, val)
 
