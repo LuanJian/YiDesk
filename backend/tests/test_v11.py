@@ -194,6 +194,17 @@ def test_oauth_endpoints_disabled(client):
     assert r.status_code == 400
 
 
+def test_im_login_rate_limited(client):
+    """IM 免登限流 IP+渠道 10 次/分钟，超限返回 429（不依赖测试执行顺序与历史额度）。"""
+    seen = set()
+    for _ in range(15):
+        r = client.post("/api/auth/dingtalk-code", json={"code": "x"})
+        seen.add(r.status_code)
+        if r.status_code == 429:
+            break
+    assert 429 in seen
+
+
 # ---- 卡片动作分发 ----
 
 def test_card_action_parse():

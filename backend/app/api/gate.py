@@ -24,7 +24,7 @@ from pathlib import Path
 
 import yaml
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 
 from fastapi.responses import RedirectResponse
 
@@ -106,11 +106,21 @@ def migrate_legacy_gate() -> None:
 
 @router.get("/gate/{key}", include_in_schema=False)
 
-def gate_entry(key: str):  # noqa: ANN202
+def gate_entry(key: str, request: Request):  # noqa: ANN202
 
     """准入链接：密钥命中未停用的 admin/engineer 账号时签发 30 天准入 Cookie 并跳登录页；
 
-    未命中一律 404（不暴露密钥是否存在）。"""
+    未命中一律 404（不暴露密钥是否存在）。
+
+    入口按 IP 限流（20 次/分钟），防密钥遍历。"""
+
+    from app.core.rate_limit import enforce
+
+
+    ip = request.client.host if request.client else "unknown"
+
+    enforce(f"gate-entry:{ip}", 20, 60, "访问过于频繁，请稍后再试")
+
 
     s = create_session()
 

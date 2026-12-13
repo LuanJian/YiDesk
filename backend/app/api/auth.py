@@ -44,27 +44,66 @@ _LOGIN_MAX_FAILS = 5
 
 _LOGIN_LOCK_SECONDS = 15 * 60
 
+# 用户名维度阈值：同一账号跨多个 IP 的连续失败上限（防分布式密码喷洒：
+
+# 攻击者换 IP 轮换尝试时，IP 维度被稀释，用户名维度仍可触发锁定）
+
+_USERNAME_FAIL_LOCK = 20
+
 def _login_blocked(db: Session, username: str, ip: str) -> int:
 
-    """返回剩余锁定秒数；0 = 未锁定。计数来自登录日志，进程重启后仍然有效。"""
+    """返回剩余锁定秒数；0 = 未锁定。计数来自登录日志，进程重启后仍然有效。
+
+
+    双维度计数：
+
+    - IP 维度：同 IP 连续失败 _LOGIN_MAX_FAILS 次 → 锁定
+
+    - 用户名维度：同账号跨 IP 连续失败 _USERNAME_FAIL_LOCK 次 → 锁定（防分布式喷洒）
+
+    任一维度达标即锁定，取最早的失败起点计算剩余窗口。
+
+    """
 
     from app.models.user import utcnow
 
-    fails, oldest = _password_fail_streak(db, username, ip)
 
-    if fails < _LOGIN_MAX_FAILS or oldest is None:
+    fails_ip, oldest_ip = _password_fail_streak(db, username, ip)
+
+    fails_u, oldest_u = _password_fail_streak(db, username, None)
+
+
+    hit_ip = fails_ip >= _LOGIN_MAX_FAILS
+
+    hit_u = fails_u >= _USERNAME_FAIL_LOCK
+
+    if not hit_ip and not hit_u:
 
         return 0
+
+
+    oldest = oldest_ip
+
+    if oldest_u is not None and (oldest is None or oldest_u < oldest):
+
+        oldest = oldest_u
+
+    if oldest is None:
+
+        return 0
+
 
     remain = _LOGIN_LOCK_SECONDS - (utcnow() - oldest).total_seconds()
 
     return int(remain) + 1 if remain > 0 else 0
 
-def _password_fail_streak(db: Session, username: str, ip: str) -> tuple[int, object]:
+def _password_fail_streak(db: Session, username: str, ip: str | None) -> tuple[int, object]:
 
     """最近 15 分钟内、最近一次成功之后的连续密码错误次数，以及其中最早一条的时间。
 
     锁定提示本身不计数，避免重试把窗口不断往后推。
+
+    ip 传 None 时跨全部 IP 统计（用户名维度计数）。
 
     """
 
@@ -76,19 +115,19 @@ def _password_fail_streak(db: Session, username: str, ip: str) -> tuple[int, obj
 
     since = utcnow() - timedelta(seconds=_LOGIN_LOCK_SECONDS)
 
-    logs = list(
+    stmt = (
 
-        db.scalars(
+        select(LoginLog)
 
-            select(LoginLog)
-
-            .where(LoginLog.username == username, LoginLog.ip == ip, LoginLog.created_at >= since)
-
-            .order_by(LoginLog.id.desc())
-
-        ).all()
+        .where(LoginLog.username == username, LoginLog.created_at >= since)
 
     )
+
+    if ip:
+
+        stmt = stmt.where(LoginLog.ip == ip)
+
+    logs = list(db.scalars(stmt.order_by(LoginLog.id.desc())).all())
 
     fails = 0
 
@@ -394,7 +433,15 @@ def platform_info():
 
 @router.post("/dingtalk-code")
 
-def dingtalk_code_login(body: dict, db: Session = Depends(get_db)):
+def dingtalk_code_login(request: Request, body: dict, db: Session = Depends(get_db)):
+
+    # IM 免登限流：IP+渠道 10 次/分钟（与密码登录/建单口径一致）
+
+    from app.core.rate_limit import enforce
+
+    ip = request.client.host if request.client else "unknown"
+
+    enforce(f"im-login:dingtalk:{ip}", 10, 60, "登录请求过于频繁，请稍后再试")
 
     code = (body or {}).get("code", "")
 
@@ -414,7 +461,15 @@ def dingtalk_code_login(body: dict, db: Session = Depends(get_db)):
 
 @router.post("/feishu-code")
 
-def feishu_code_login(body: dict, db: Session = Depends(get_db)):
+def feishu_code_login(request: Request, body: dict, db: Session = Depends(get_db)):
+
+    # IM 免登限流，IP+渠道 10 次/分钟
+
+    from app.core.rate_limit import enforce
+
+    ip = request.client.host if request.client else "unknown"
+
+    enforce(f"im-login:feishu:{ip}", 10, 60, "登录请求过于频繁，请稍后再试")
 
     code = (body or {}).get("code", "")
 
@@ -436,7 +491,15 @@ def feishu_code_login(body: dict, db: Session = Depends(get_db)):
 
 @router.post("/wecom-code")
 
-def wecom_code_login(body: dict, db: Session = Depends(get_db)):
+def wecom_code_login(request: Request, body: dict, db: Session = Depends(get_db)):
+
+    # IM 免登限流，IP+渠道 10 次/分钟
+
+    from app.core.rate_limit import enforce
+
+    ip = request.client.host if request.client else "unknown"
+
+    enforce(f"im-login:wecom:{ip}", 10, 60, "登录请求过于频繁，请稍后再试")
 
     code = (body or {}).get("code", "")
 

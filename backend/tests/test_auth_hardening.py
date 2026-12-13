@@ -59,6 +59,31 @@ def test_login_lock_is_persistent(client, admin_headers):
         _drop(client, admin_headers, uid)
 
 
+def test_login_lock_username_dimension(client, admin_headers):
+    """用户名维度计数——同一账号跨多个 IP 连续失败达阈值后锁定（防分布式 IP 稀释）。"""
+    from sqlalchemy import select
+
+    from app.api.auth import _login_blocked
+    from app.models.database import create_session
+    from app.models.login_log import LoginLog
+
+    uid = _mk(client, admin_headers, "lockuser2")
+    try:
+        db = create_session()
+        try:
+            # 20 次跨 IP 失败（每 IP 各 1 次，任一 IP 维度都不达标，用户名维度达阈值）
+            for i in range(20):
+                db.add(LoginLog(username="lockuser2", ip=f"10.0.0.{i + 1}", success=False, reason="用户名或密码错误"))
+            db.commit()
+        finally:
+            db.close()
+
+        # 用户名维度已达阈值：即使换一个全新 IP，登录也被锁定
+        assert _login_blocked(create_session(), "lockuser2", "10.9.9.9") > 0
+    finally:
+        _drop(client, admin_headers, uid)
+
+
 def test_rate_limit_recorded(client):
     from app.core.rate_limit import enforce
 
