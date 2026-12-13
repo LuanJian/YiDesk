@@ -92,13 +92,19 @@
 
         </el-button>
 
-        <!-- 批量指派（仅工单管理页签，勾选后可用）；移除批量关闭避免误关闭 -->
+        <!-- 批量指派/批量关闭（仅工单管理页签，勾选后可用；关闭需二次确认防误操作） -->
 
         <template v-if="auth.isAdmin && tab === 'manage' && selectedTickets.length">
 
           <el-button plain type="primary" @click="openBatchAssign">
 
             批量指派（{{ selectedTickets.length }}）
+
+          </el-button>
+
+          <el-button plain type="danger" @click="confirmBatchClose">
+
+            批量关闭（{{ selectedTickets.length }}）
 
           </el-button>
 
@@ -576,7 +582,7 @@
 
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 
 import { download, get, post } from '@/api/http'
 
@@ -730,10 +736,68 @@ async function doBatchAssign() {
     selectedTickets.value = []
 
     await load()
+  } catch (e: any) {
+
+    ElMessage.error(e.message)
+
+  } finally {
+
+    batchLoading.value = false
+
+  }
+
+}
+
+// 批量关闭（管理员；二次确认防误关闭；源单与已结单由后端跳过并回报）
+async function confirmBatchClose() {
+
+  try {
+
+    await ElMessageBox.confirm(
+
+      `确认关闭选中的 ${selectedTickets.value.length} 张工单？处理中工单需先完结，合并源单会自动跳过。`,
+
+      '批量关闭确认', {
+
+        type: 'warning', confirmButtonText: '确认关闭', cancelButtonText: '取消',
+
+      },
+
+    )
+
+  } catch {
+
+    return
+
+  }
+
+  batchLoading.value = true
+
+  try {
+
+    const res = await post('/api/tickets/batch-close', {
+
+      ticket_ids: selectedTickets.value.map((t) => t.id),
+
+    })
+
+    if (res.failed?.length) {
+
+      ElMessage.warning(`已关闭 ${res.closed} 张，${res.failed.length} 张失败：${res.failed.map((f: any) => `${f.no || f.id}(${f.reason})`).join('；')}`)
+
+    } else {
+
+      ElMessage.success(`已批量关闭 ${res.closed} 张工单`)
+
+    }
+
+    selectedTickets.value = []
+
+    await load()
 
   } catch (e: any) {
 
-    ElMessage.error(e.message || '批量指派失败')
+    ElMessage.error(e.message)
 
   } finally {
 
