@@ -34,7 +34,7 @@ from app.models.user import User, utcnow
 
 router = APIRouter()
 
-CHANNEL_LABELS = {"web": "Web", "dingtalk": "钉钉", "feishu": "飞书", "wecom": "企业微信"}
+CHANNEL_LABELS = {"web": "Web", "dingtalk": "钉钉", "feishu": "飞书", "wecom": "企业微信", "alert": "监控告警"}
 
 HEADERS = [
 

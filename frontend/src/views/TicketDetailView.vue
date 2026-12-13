@@ -1600,7 +1600,7 @@ function fmtTime(s: string | null) {
 
 function channelLabel(c: string) {
 
-  return ({ web: 'Web 网页', dingtalk: '钉钉', feishu: '飞书', wecom: '企业微信' } as any)[c] || c
+  return ({ web: 'Web 网页', dingtalk: '钉钉', feishu: '飞书', wecom: '企业微信', alert: '监控告警' } as any)[c] || c
 
 }
 

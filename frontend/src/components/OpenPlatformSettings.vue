@@ -112,6 +112,72 @@
 
     </el-card>
 
+    <el-card shadow="never" style="margin-top: 14px">
+
+      <template #header><b>监控告警转工单</b></template>
+
+      <el-alert type="warning" :closable="false" show-icon style="margin-bottom: 12px"
+
+        title="接收 Prometheus Alertmanager、Zabbix 或通用 JSON Webhook。相同指纹的告警合并进未结工单；恢复时若工单仍待受理则自动关闭，处理中只留痕。" />
+
+      <el-form label-width="110px" size="small">
+
+        <el-form-item label="启用">
+
+          <el-switch v-model="alertForm.enabled" />
+
+        </el-form-item>
+
+        <el-form-item label="告警令牌">
+
+          <el-input v-model="alertForm.token" placeholder="留空保留原值" autocomplete="off" />
+
+          <div class="hint" v-if="alertCfg.token_masked">已配置：{{ alertCfg.token_masked }}</div>
+
+        </el-form-item>
+
+        <el-form-item label="工单分类">
+
+          <el-select v-model="alertForm.category" style="width: 220px">
+
+            <el-option v-for="c in alertCfg.categories || []" :key="c" :label="c" :value="c" />
+
+          </el-select>
+
+        </el-form-item>
+
+        <el-form-item label="恢复时关单">
+
+          <el-switch v-model="alertForm.auto_close_on_resolve" />
+
+          <span class="hint" style="margin-left: 8px">仅对待受理工单生效</span>
+
+        </el-form-item>
+
+        <el-form-item label="Webhook 地址">
+
+          <el-input :model-value="alertCfg.webhook_url" readonly>
+
+            <template #append>
+
+              <el-button @click="copyUrl">复制</el-button>
+
+            </template>
+
+          </el-input>
+
+        </el-form-item>
+
+        <el-form-item>
+
+          <el-button type="primary" :loading="alertSaving" @click="saveAlerts">保存</el-button>
+
+        </el-form-item>
+
+      </el-form>
+
+    </el-card>
+
     <!-- 新建/编辑订阅 -->
 
     <el-dialog v-model="editorVisible" :title="form.id ? '编辑订阅' : '新建订阅'" width="560px">
@@ -220,7 +286,7 @@ import { onMounted, reactive, ref } from 'vue'
 
 import { ElMessage, ElMessageBox } from 'element-plus'
 
-import { del, get, patch, post } from '@/api/http'
+import { del, get, patch, post, put } from '@/api/http'
 
 const EVENTS = ['ticket.created', 'ticket.updated', 'ticket.resolved', 'ticket.closed']
 
@@ -242,6 +308,12 @@ const keyVisible = ref(false)
 
 const plaintextKey = ref('')
 
+const alertCfg = ref<any>({})
+
+const alertSaving = ref(false)
+
+const alertForm = reactive({ enabled: false, token: '', category: '网络故障', auto_close_on_resolve: true })
+
 onMounted(load)
 
 async function load() {
@@ -254,6 +326,18 @@ async function load() {
 
     keys.value = (await get('/api/webhooks/api-keys')).items
 
+    const ac = await get('/api/admin/alerts-config')
+
+    alertCfg.value = ac
+
+    alertForm.enabled = !!ac.enabled
+
+    alertForm.token = ''
+
+    alertForm.category = ac.category || '网络故障'
+
+    alertForm.auto_close_on_resolve = ac.auto_close_on_resolve !== false
+
   } catch (e: any) {
 
     ElMessage.error(e.message)
@@ -261,6 +345,52 @@ async function load() {
   } finally {
 
     loading.value = false
+
+  }
+
+}
+
+async function saveAlerts() {
+
+  alertSaving.value = true
+
+  try {
+
+    const res = await put('/api/admin/alerts-config', alertForm)
+
+    ElMessage.success(res.enabled ? '告警转工单已启用' : '已保存（未启用）')
+
+    alertForm.token = ''
+
+    alertCfg.value = { ...alertCfg.value, ...res }
+
+  } catch (e: any) {
+
+    ElMessage.error(e.message)
+
+  } finally {
+
+    alertSaving.value = false
+
+  }
+
+}
+
+async function copyUrl() {
+
+  const url = alertCfg.value.webhook_url || ''
+
+  if (!url) return
+
+  try {
+
+    await navigator.clipboard.writeText(url)
+
+    ElMessage.success('已复制 Webhook 地址')
+
+  } catch {
+
+    ElMessage.warning('复制失败，请手动选择地址')
 
   }
 

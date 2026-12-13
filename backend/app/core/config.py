@@ -283,6 +283,18 @@ class ComplianceConfig(BaseModel):
 
     agent_api_key: str = ""
 
+class AlertsConfig(BaseModel):
+
+    """监控告警转工单：Prometheus Alertmanager / Zabbix / 通用 JSON Webhook。"""
+
+    enabled: bool = False
+
+    token: str = ""  # X-Alert-Token、Authorization Bearer 或 ?token=
+
+    category: str = "网络故障"
+
+    auto_close_on_resolve: bool = True  # 仅对待受理单自动关闭；处理中只留痕
+
 class WebhookConfig(BaseModel):
 
     """开放平台 Webhook（v2.2）：默认仅 https 且拒绝内网地址（SSRF 防护）。"""
@@ -406,6 +418,8 @@ class AppConfig(BaseModel):
     compliance: ComplianceConfig = Field(default_factory=ComplianceConfig)
 
     webhook: WebhookConfig = Field(default_factory=WebhookConfig)
+
+    alerts: AlertsConfig = Field(default_factory=AlertsConfig)
 
     ad_integration: AdIntegrationConfig = Field(default_factory=AdIntegrationConfig)
 

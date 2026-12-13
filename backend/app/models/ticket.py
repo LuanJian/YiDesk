@@ -112,7 +112,7 @@ class Ticket(Base):
 
     merged_into_id: Mapped[int | None] = mapped_column(ForeignKey("tickets.id"), nullable=True)
 
-    channel: Mapped[str] = mapped_column(String(16), default="web")  # web/dingtalk/feishu/wecom
+    channel: Mapped[str] = mapped_column(String(16), default="web")  # web/dingtalk/feishu/wecom/alert
 
     channel_chat_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
 

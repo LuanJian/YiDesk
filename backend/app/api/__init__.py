@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from app.api import admin, analytics, assets, attachments, auth, audit, backups, callbacks, compliance, devices, dispatch, export, knowledge, licenses, meetings, open as open_api, org, public, qr, softwares, stats, tickets, users
+from app.api import admin, alerts, analytics, assets, attachments, auth, audit, backups, callbacks, compliance, devices, dispatch, export, knowledge, licenses, meetings, open as open_api, org, public, qr, softwares, stats, tickets, users
 
 api_router = APIRouter()
 
@@ -53,5 +53,9 @@ api_router.include_router(callbacks.router, prefix="/callbacks", tags=["回调"]
 api_router.include_router(open_api.router, prefix="/webhooks", tags=["Webhook"])
 
 api_router.include_router(open_api.open_router, prefix="/open", tags=["开放API"])
+
+api_router.include_router(alerts.router, prefix="/alerts", tags=["监控告警"])
+
+api_router.include_router(alerts.admin_router, prefix="/admin", tags=["监控告警"])
 
 api_router.include_router(open_api.ad_router, prefix="/ad", tags=["AD联动"])

@@ -173,6 +173,18 @@ webhook:
   allow_private_network: false
 
 # ---------------------------------------------------------------------
+# 监控告警转工单：Prometheus Alertmanager / Zabbix / 通用 JSON Webhook
+#   POST {public_base_url}/api/alerts/webhook
+#   鉴权：请求头 X-Alert-Token，或 Authorization: Bearer，或查询参数 token
+#   相同指纹的 firing 合并进未结工单；resolved 且工单仍待受理则自动关闭
+# ---------------------------------------------------------------------
+alerts:
+  enabled: false
+  token: ""
+  category: 网络故障
+  auto_close_on_resolve: true
+
+# ---------------------------------------------------------------------
 # AD 域操作联动（v2.2）：审批通过 → 生成任务 → 域内代理机（AdJobRunner.ps1）执行
 #   enabled 开启后模板可配 AD 脚本；api_key 为代理机拉取/回传令牌
 #   （留空复用 compliance.agent_api_key）
