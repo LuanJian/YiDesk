@@ -10,7 +10,7 @@ _CFG = _TMP / "config.yaml"
 _CFG.write_text(
     "app_name: IT运维工单台(测试)\n"
     f"database_url: sqlite:///{_TMP / 'test.db'}\n"
-    "jwt_secret: test-secret\n"
+    "jwt_secret: test-jwt-secret-for-itops-helpdesk-unit-tests\n"
     "admin_username: admin\n"
     "admin_password: admin123\n"
     "public_base_url: http://test.local:8300\n",

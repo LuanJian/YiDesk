@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import hmac
 import json
 
 from sqlalchemy import select
@@ -116,4 +117,4 @@ def verify_agent_token(token: str) -> bool:
 
     expected = cfg.ad_integration.api_key or cfg.compliance.agent_api_key
 
-    return bool(expected) and token == expected
+    return bool(expected) and hmac.compare_digest(token, expected)

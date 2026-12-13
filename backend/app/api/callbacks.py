@@ -10,11 +10,15 @@ POST ：消息解密 → 自动建单（复用 IM 入站流程）
 
 from __future__ import annotations
 
+import logging
+
 from fastapi import APIRouter, HTTPException, Query, Request
 
 from fastapi.responses import PlainTextResponse
 
 from app.channels import wecom_crypto
+
+logger = logging.getLogger("api.callbacks")
 
 from app.core.config import get_config
 
@@ -60,9 +64,11 @@ def verify_url(
 
         plain = wecom_crypto.decrypt(cfg.callback_encoding_aes_key, echostr, cfg.corp_id)
 
-    except Exception as exc:  # noqa: BLE001
+    except Exception:  # noqa: BLE001
 
-        raise HTTPException(status_code=400, detail=f"解密失败: {exc}") from exc
+        logger.exception("企微回调 URL 验证解密失败")
+
+        raise HTTPException(status_code=400, detail="解密失败") from None
 
     return PlainTextResponse(plain)
 
@@ -100,9 +106,11 @@ async def receive_message(
 
         raise
 
-    except Exception as exc:  # noqa: BLE001
+    except Exception:  # noqa: BLE001
 
-        raise HTTPException(status_code=400, detail=f"消息处理失败: {exc}") from exc
+        logger.exception("企微回调消息处理失败")
+
+        raise HTTPException(status_code=400, detail="消息处理失败") from None
 
     if from_user and content:
 

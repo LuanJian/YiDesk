@@ -226,6 +226,14 @@ def _build_adapters() -> None:
 
 async def lifespan(app: FastAPI):
 
+    # 启动前安全校验：JWT 弱密钥拒绝启动（防未配置时凭默认值伪造令牌）
+
+    cfg_jwt = get_config()
+
+    if len(cfg_jwt.jwt_secret) < 32:
+
+        raise RuntimeError("jwt_secret 过弱（需至少 32 字符）。请在 config.yaml 配置或设置环境变量 ITOPS_JWT_SECRET。")
+
     from app.jobs import scheduler as jobs
 
     db = create_session()
@@ -273,6 +281,22 @@ def create_app() -> FastAPI:
     ensure_columns()  # 旧库升级：assets 补 ip_address/model 列
 
     app = FastAPI(title=cfg.app_name, lifespan=lifespan)
+
+    # 安全响应头：MIME 嗅探、点击劫持防护（SPA 同源部署）
+
+    @app.middleware("http")
+
+    async def _security_headers(request, call_next):
+
+        response = await call_next(request)
+
+        response.headers["X-Content-Type-Options"] = "nosniff"
+
+        response.headers["X-Frame-Options"] = "DENY"
+
+        response.headers["Referrer-Policy"] = "same-origin"
+
+        return response
 
     app.include_router(api_router, prefix="/api")
 

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hmac
+
 from fastapi import APIRouter, Depends, Header, HTTPException
 
 from pydantic import BaseModel, Field
@@ -288,7 +290,7 @@ def agent_report(
 
         raise HTTPException(status_code=403, detail="未配置 compliance.agent_api_key，代理上报已禁用")
 
-    if x_api_token != api_key:
+    if not hmac.compare_digest(x_api_token, api_key):
 
         raise HTTPException(status_code=401, detail="API Token 无效")
 
