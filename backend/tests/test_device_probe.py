@@ -1,7 +1,8 @@
 """设备在线探活测试：资产批量/单点探活持久化、权限与过滤规则。
 
-探活目标 IP 统一用 127.0.0.1——探活端口列表（9100/631/80/443/22）本机均无监听，
-结果确定为「离线」，不依赖外网且执行快。
+探活目标 IP 统一用 127.0.0.1，探活端口指向用例独占的「已绑定但不监听」端口
+（conftest 的 closed_loopback_port）——连接一定被拒绝，结果确定为「离线」，
+不依赖主机上开着哪些服务，也不依赖外网。
 """
 from __future__ import annotations
 
@@ -16,7 +17,11 @@ def _mk_asset(client, headers, tag: str, ip: str = "", status: str = "在用") -
     return r.json()["id"]
 
 
-def test_detect_all_persists_online(client, admin_headers, employee_headers):
+def test_detect_all_persists_online(client, admin_headers, employee_headers, monkeypatch, closed_loopback_port):
+    from app.services import ledger_service
+
+    monkeypatch.setattr(ledger_service, "ASSET_PROBE_PORTS", [closed_loopback_port])
+
     a_ip = _mk_asset(client, admin_headers, "PROBE-A1", ip="127.0.0.1")
     a_noip = _mk_asset(client, admin_headers, "PROBE-A2", ip="")
     a_scrap = _mk_asset(client, admin_headers, "PROBE-A3", ip="127.0.0.1", status="报废")
@@ -27,8 +32,7 @@ def test_detect_all_persists_online(client, admin_headers, employee_headers):
     r = client.post("/api/assets/detect-all", headers=admin_headers)
     assert r.status_code == 200, r.text
     d = r.json()
-    # 只有 A1 符合条件（A2 未登记 IP、A3 报废——均被排除）；127.0.0.1 的探活端口
-    # （9100/631/80/443/22）本机无监听 → 确定离线
+    # 只有 A1 符合条件（A2 未登记 IP、A3 报废——均被排除）；探活端口无人监听 → 确定离线
     assert d["checked"] >= 1 and d["online"] + d["offline"] == d["checked"]
 
     # online / last_checked_at 持久化；报废与无 IP 资产不参与

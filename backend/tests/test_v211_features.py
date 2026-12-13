@@ -157,30 +157,16 @@ def test_knowledge_source(client, admin_headers):
 
 # ---- 资产在线检测（设备管理） ----
 
-def _testnet_reachable() -> bool:
-    """本机代理（TUN 模式）会劫持 RFC5737 TEST-NET 地址导致 TCP 连接「成功」，此时离线断言不可靠。"""
-    import socket
+def test_asset_detect(client, admin_headers, monkeypatch, closed_loopback_port):
+    from app.services import ledger_service
 
-    for port in (80, 443):
-        s = socket.socket()
-        s.settimeout(0.6)
-        try:
-            s.connect(("203.0.113.1", port))
-            return True
-        except Exception:
-            continue
-        finally:
-            s.close()
-    return False
+    monkeypatch.setattr(ledger_service, "ASSET_PROBE_PORTS", [closed_loopback_port])
 
-
-@pytest.mark.skipif(_testnet_reachable(), reason="本机网络环境（代理 TUN）劫持 TEST-NET 地址，探活离线断言不可靠")
-def test_asset_detect(client, admin_headers):
     # 未登记 IP → 400
     a = client.post("/api/assets", json={"asset_tag": "V11B-PC-1", "name": "无IP资产", "category": "电脑"}, headers=admin_headers).json()
     assert client.post(f"/api/assets/{a['id']}/detect", headers=admin_headers).status_code == 400
-    # 不可达测试地址（RFC5737 TEST-NET）→ 离线
-    b = client.post("/api/assets", json={"asset_tag": "V11B-PC-2", "name": "探活资产", "category": "打印机", "ip_address": "203.0.113.1"}, headers=admin_headers).json()
+    # 探活端口无人监听（用例独占的已绑定端口）→ 离线
+    b = client.post("/api/assets", json={"asset_tag": "V11B-PC-2", "name": "探活资产", "category": "打印机", "ip_address": "127.0.0.1"}, headers=admin_headers).json()
     r = client.post(f"/api/assets/{b['id']}/detect", headers=admin_headers)
     assert r.status_code == 200 and r.json()["online"] is False
     client.delete(f"/api/assets/{a['id']}", headers=admin_headers)

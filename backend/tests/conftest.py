@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 import pathlib
+import socket
 import tempfile
 
 _TMP = pathlib.Path(tempfile.mkdtemp(prefix="itops-helpdesk-test-"))
@@ -28,6 +29,21 @@ def client():
 
     with TestClient(app) as c:
         yield c
+
+
+@pytest.fixture
+def closed_loopback_port() -> int:
+    """已绑定但从不监听的回环端口：连接一定被拒绝，用例运行期间也不会被别的进程占用。
+
+    探活类用例用它替代「127.0.0.1 的 9100/631/80/443/22 等端口无人监听」这种依赖主机的假设
+    （云端主机的 22 端口通常有 sshd）。
+    """
+    sock = socket.socket()
+    sock.bind(("127.0.0.1", 0))
+    try:
+        yield sock.getsockname()[1]
+    finally:
+        sock.close()
 
 
 def _login(client: TestClient, username: str, password: str) -> dict:
