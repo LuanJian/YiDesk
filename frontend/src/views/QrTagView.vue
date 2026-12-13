@@ -223,7 +223,21 @@
 
         <div class="qr-code">{{ qrTag.code }}</div>
 
-        <div class="qr-url">{{ qrTag.qr_url }}</div>
+        <div class="qr-url-row">
+
+          <el-input v-model="qrUrlEdit" size="small" placeholder="扫码地址" @blur="loadQrImage">
+
+            <template #prefix>
+
+              <el-icon><Link /></el-icon>
+
+            </template>
+
+          </el-input>
+
+          <div class="muted qr-url-hint">默认为当前访问地址，可手动修改（改后自动重打）</div>
+
+        </div>
 
         <!-- 打印样式可选（默认样式 1） -->
 
@@ -316,6 +330,10 @@ const qrVisible = ref(false)
 const qrTag = ref<any>(null)
 
 const qrDataUrl = ref('')
+
+// 扫码地址可编辑：默认自动识别当前服务器地址，改地址后可重新生成贴纸
+
+const qrUrlEdit = ref('')
 
 // 打印样式（1=仅二维码，默认；2=信息卡片）
 
@@ -447,21 +465,20 @@ async function remove(row: any) {
 
 }
 
-async function showQr(row: any) {
+// 生成（或刷新）贴纸图片：url 查询参数随编辑地址传给后端编码进二维码
+async function loadQrImage() {
 
-  qrTag.value = row
-
-  qrDataUrl.value = ''
-
-  printStyle.value = '1'
-
-  qrVisible.value = true
+  if (!qrTag.value) return
 
   try {
 
-    // PNG 接口走 Authorization 头，手动 fetch 转 objectURL
+    const params = new URLSearchParams()
 
-    const resp = await fetch(`/api/qr-tags/${row.id}/qr.png`, { headers: { Authorization: `Bearer ${getToken()}` } })
+    const url = qrUrlEdit.value.trim()
+
+    if (url) params.set('url', url)
+
+    const resp = await fetch(`/api/qr-tags/${qrTag.value.id}/qr.png?${params}`, { headers: { Authorization: `Bearer ${getToken()}` } })
 
     if (!resp.ok) throw new Error('二维码生成失败')
 
@@ -477,25 +494,28 @@ async function showQr(row: any) {
 
 }
 
+async function showQr(row: any) {
+
+  qrTag.value = row
+
+  qrDataUrl.value = ''
+
+  // 默认自动识别当前服务器地址；用户改地址后可刷新贴纸
+  qrUrlEdit.value = row.qr_url || ''
+
+  printStyle.value = '1'
+
+  qrVisible.value = true
+
+  await loadQrImage()
+
+}
+
 // 打印窗口 HTML 插值转义（名称/绑定信息含 <script> 等字符时防注入打印页）
 
 function escapeHtml(v: unknown): string {
 
   return String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string))
-
-}
-
-// 绑定信息文本（与表格列渲染一致，供打印卡片使用）
-
-function bindText(row: any): string {
-
-  if (row.kind === 'location') return row.location || '-'
-
-  if (row.kind === 'device') return row.asset ? `${row.asset.asset_tag} ${row.asset.name}` : '资产已删除'
-
-  if (row.kind === 'room') return row.room ? row.room.name : '会议室已删除'
-
-  return row.engineer ? row.engineer.name : '-'
 
 }
 
@@ -525,45 +545,51 @@ function printQr() {
 
   if (printStyle.value === '2') {
 
-    // 样式 2：长方形信息卡片——左侧二维码，右侧 类型/短码/名称（排序调整）；预览含标题名称，文案居中
+    // 样式 2：长方形信息卡片——方框内左二维码、右信息，底部小字扫码提示
+
+    // 会议室码方框右侧只显示短码（扫码后可见名称，无需重复）；其余类型显示 类型/短码/名称
+
+    const isRoom = qrTag.value.kind === 'room'
+
+    const kindHtml = isRoom ? '' : `<div class="kind">${escapeHtml(qrTag.value.kind_label)}</div>`
+
+    const nameHtml = isRoom ? '' : `<div class="name">${escapeHtml(qrTag.value.name)}</div>`
 
     w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(qrTag.value.name)}</title>
 
     <style>body{font-family:sans-serif;margin:0;padding:24px;text-align:center}
 
-    .card{display:flex;align-items:center;gap:16px;border:2px solid #1d2535;border-radius:10px;padding:16px;width:380px;margin:0 auto;text-align:left}
+    .card{display:flex;flex-direction:column;align-items:center;gap:12px;border:2px solid #1d2535;border-radius:10px;padding:18px;width:100%;max-width:380px;margin:0 auto}
+
+    .row{display:flex;align-items:center;gap:16px}
 
     img{width:130px;height:130px;flex-shrink:0}
 
     .info{text-align:left}
 
-    .kind{display:inline-block;border:1px solid #999;border-radius:4px;padding:2px 8px;font-size:12px;color:#555;margin-bottom:6px}
+    .kind{display:inline-block;border:1px solid #999;border-radius:4px;padding:2px 8px;font-size:12px;color:#555;margin-bottom:8px}
 
-    .code{font-family:Menlo,Consolas,monospace;font-size:15px;font-weight:700;margin-bottom:6px}
+    .code{font-family:Menlo,Consolas,monospace;font-size:18px;font-weight:700;margin-bottom:8px}
 
     .name{font-size:14px;color:#333;line-height:1.5;word-break:break-all}
 
-    .tip{font-size:11px;color:#999;margin-top:10px}</style>
+    .tip{font-size:11px;color:#999}</style>
 
     </head><body>
 
     <div class="card">
 
+    <div class="row">
+
     <img src="${qrDataUrl.value}"/>
 
-    <div class="info">
-
-      <div class="kind">${escapeHtml(qrTag.value.kind_label)}</div>
-
-      <div class="code">${escapeHtml(qrTag.value.code)}</div>
-
-      <div class="name">${escapeHtml(qrTag.value.name)}</div>
+    <div class="info">${kindHtml}<div class="code">${escapeHtml(qrTag.value.code)}</div>${nameHtml}</div>
 
     </div>
 
-    </div>
+    <div class="tip">扫码提交工单</div>
 
-    <div class="tip">扫码提交工单 · 绑定：${escapeHtml(bindText(qrTag.value))}</div>
+    </div>
 
     <script>window.onload=function(){window.print()}<\/script></body></html>`)
 
@@ -599,7 +625,7 @@ function printQr() {
 
     <div class="c">${escapeHtml(qrTag.value.code)}</div>
 
-    <div class="u">${escapeHtml(qrTag.value.qr_url)}</div>
+    <div class="u">${escapeHtml(qrUrlEdit.value || qrTag.value.qr_url)}</div>
 
     <script>window.onload=function(){window.print()}<\/script></body></html>`)
 
@@ -623,7 +649,11 @@ function printQr() {
 
 .qr-code { color: #5a6478; font-size: 13px; margin-top: 2px; }
 
-.qr-url { color: #8a93a6; font-size: 12px; margin-top: 4px; white-space: nowrap; overflow-x: auto; }
+.qr-url-row { margin-top: 8px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+
+.qr-url-row .el-input { width: 280px; }
+
+.qr-url-hint { font-size: 11px; color: #a0a4ab; }
 
 /* 绑定信息列不换行（内容超宽时截断+tooltip） */
 

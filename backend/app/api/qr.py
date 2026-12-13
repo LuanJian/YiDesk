@@ -14,7 +14,7 @@ import io
 
 from datetime import date as date_type, datetime, timedelta
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 
 from fastapi.responses import StreamingResponse
 
@@ -120,11 +120,39 @@ def _validate_refs(db: Session, body: QrTagIn) -> None:
 
             raise HTTPException(status_code=400, detail="只有会议室码可关联会议室")
 
-def _tag_dict(db: Session, tag: QrTag) -> dict:
+def _request_base_url(request: Request) -> str:
+
+    """按当前请求动态识别基础地址，优先 X-Forwarded-*，协议仅允许 http/https。
+
+    二维码贴纸上的扫码链接用它：服务器地址更换后，从新地址打开弹窗即显示新链接，
+    无需改配置重印贴纸。注意：本函数只生成展示 URL，不发请求，不适用出站 SSRF 拒绝规则
+    （内网系统本就使用内网地址）。
+
+    """
+
+    proto = request.headers.get("x-forwarded-proto", "").split(",")[0].strip().lower()
+
+    if proto not in ("http", "https"):
+
+        proto = request.url.scheme.lower()
+
+        if proto not in ("http", "https"):
+
+            proto = "http"
+
+    host = request.headers.get("x-forwarded-host", "").split(",")[0].strip()
+
+    if not host:
+
+        host = request.headers.get("host", "")
+
+    return f"{proto}://{host}" if host else get_config().public_base_url
+
+def _tag_dict(db: Session, tag: QrTag, base_url: str | None = None) -> dict:
 
     item = tag.to_dict()
 
-    item["qr_url"] = tag.qr_url
+    item["qr_url"] = f"{base_url}/qr/{tag.code}" if base_url else tag.qr_url
 
     item["engineer"] = None
 
@@ -156,7 +184,7 @@ def _tag_dict(db: Session, tag: QrTag) -> dict:
 
 @router.get("")
 
-def list_qr_tags(kind: str | None = None, category: str | None = None, db: Session = Depends(get_db), _: User = Depends(require_perm("qr-tags"))):
+def list_qr_tags(request: Request, kind: str | None = None, category: str | None = None, db: Session = Depends(get_db), _: User = Depends(require_perm("qr-tags"))):
 
     stmt = select(QrTag).order_by(QrTag.id.desc())
 
@@ -170,7 +198,9 @@ def list_qr_tags(kind: str | None = None, category: str | None = None, db: Sessi
 
         stmt = stmt.where(QrTag.category == category)
 
-    items = [_tag_dict(db, t) for t in db.scalars(stmt).all()]
+    base = _request_base_url(request)
+
+    items = [_tag_dict(db, t, base) for t in db.scalars(stmt).all()]
 
     # 筛选下拉选项=全库分类去重（不受当前筛选/分页影响）
 
@@ -180,7 +210,7 @@ def list_qr_tags(kind: str | None = None, category: str | None = None, db: Sessi
 
 @router.post("", status_code=201)
 
-def create_qr_tag(body: QrTagIn, db: Session = Depends(get_db), user: User = Depends(require_perm("qr-tags"))):
+def create_qr_tag(request: Request, body: QrTagIn, db: Session = Depends(get_db), user: User = Depends(require_perm("qr-tags"))):
 
     _validate_refs(db, body)
 
@@ -216,11 +246,11 @@ def create_qr_tag(body: QrTagIn, db: Session = Depends(get_db), user: User = Dep
 
     db.refresh(tag)
 
-    return _tag_dict(db, tag)
+    return _tag_dict(db, tag, _request_base_url(request))
 
 @router.patch("/{tag_id}")
 
-def update_qr_tag(tag_id: int, body: QrTagIn, db: Session = Depends(get_db), _: User = Depends(require_perm("qr-tags"))):
+def update_qr_tag(request: Request, tag_id: int, body: QrTagIn, db: Session = Depends(get_db), _: User = Depends(require_perm("qr-tags"))):
 
     tag = db.get(QrTag, tag_id)
 
@@ -252,7 +282,7 @@ def update_qr_tag(tag_id: int, body: QrTagIn, db: Session = Depends(get_db), _: 
 
     db.refresh(tag)
 
-    return _tag_dict(db, tag)
+    return _tag_dict(db, tag, _request_base_url(request))
 
 @router.delete("/{tag_id}")
 
@@ -274,7 +304,7 @@ def delete_qr_tag(tag_id: int, db: Session = Depends(get_db), _: User = Depends(
 
 @router.get("/{tag_id}/qr.png")
 
-def qr_png(tag_id: int, db: Session = Depends(get_db), _: User = Depends(require_perm("qr-tags"))):
+def qr_png(request: Request, tag_id: int, db: Session = Depends(get_db), _: User = Depends(require_perm("qr-tags"))):
 
     import qrcode
 
@@ -284,7 +314,27 @@ def qr_png(tag_id: int, db: Session = Depends(get_db), _: User = Depends(require
 
         raise HTTPException(status_code=404, detail="标签不存在")
 
-    img = qrcode.make(tag.qr_url, box_size=6, border=2)
+    # 二维码内容按当前请求地址编码：服务器地址更换后，新生成/重打的贴纸指向新地址
+
+    encode_url = f"{_request_base_url(request)}/qr/{tag.code}"
+
+    # 前端手动改地址后重打贴纸：url 查询参数覆盖（仅编码进二维码，服务端不发请求；协议白名单）
+
+    override = request.query_params.get("url", "").strip()
+
+    if override:
+
+        from urllib.parse import urlparse
+
+        p = urlparse(override)
+
+        if p.scheme.lower() not in ("http", "https") or not p.netloc:
+
+            raise HTTPException(status_code=400, detail="地址需以 http:// 或 https:// 开头")
+
+        encode_url = override
+
+    img = qrcode.make(encode_url, box_size=6, border=2)
 
     buf = io.BytesIO()
 
