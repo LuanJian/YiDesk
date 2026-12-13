@@ -36,11 +36,11 @@
 
     <el-card shadow="never">
 
-      <el-table :data="pagedTags" v-loading="loading" stripe>
+      <el-table :data="pagedTags" v-loading="loading" stripe class="qr-tag-table">
 
         <!-- 状态/类型前置，按 状态/类型/短码/名称/绑定信息/操作 排列 -->
 
-        <el-table-column label="状态" min-width="85">
+        <el-table-column label="状态" :min-width="isMobile ? 70 : 85">
 
           <template #default="{ row }">
 
@@ -50,7 +50,7 @@
 
         </el-table-column>
 
-        <el-table-column label="类型" min-width="110">
+        <el-table-column v-if="!isMobile" label="类型" min-width="110">
 
           <template #default="{ row }">
 
@@ -60,11 +60,11 @@
 
         </el-table-column>
 
-        <el-table-column prop="code" label="短码" min-width="95" show-overflow-tooltip class-name="col-sm-hide" />
+        <el-table-column v-if="!isMobile" prop="code" label="短码" min-width="95" show-overflow-tooltip class-name="col-sm-hide" />
 
-        <el-table-column prop="name" label="名称" min-width="240" show-overflow-tooltip />
+        <el-table-column prop="name" label="名称" :min-width="isMobile ? 110 : 240" show-overflow-tooltip />
 
-        <el-table-column label="绑定信息" min-width="260" show-overflow-tooltip class-name="col-sm-hide">
+        <el-table-column v-if="!isMobile" label="绑定信息" min-width="260" show-overflow-tooltip class-name="col-sm-hide">
 
           <template #default="{ row }">
 
@@ -96,7 +96,7 @@
 
         </el-table-column>
 
-        <el-table-column label="操作" width="240" fixed="right">
+        <el-table-column :width="isMobile ? 120 : 240" fixed="right">
 
           <template #default="{ row }">
 
@@ -104,7 +104,7 @@
 
             <el-button size="small" @click="openEditor(row)">编辑</el-button>
 
-            <el-button size="small" type="danger" plain @click="remove(row)">删除</el-button>
+            <el-button v-if="!isMobile" size="small" type="danger" plain @click="remove(row)">删除</el-button>
 
           </template>
 
@@ -290,6 +290,8 @@ import { getToken } from '@/api/http'
 const KINDS: Record<string, string> = { location: '位置码', device: '设备码', room: '会议室码', assignee: '指定派单码' }
 
 const kindTag: Record<string, string> = { location: 'primary', device: 'warning', assignee: 'danger', room: 'danger' }
+
+const isMobile = typeof window !== 'undefined' && window.matchMedia('(max-width: 768px)').matches
 
 const loading = ref(false)
 
@@ -658,5 +660,20 @@ function printQr() {
 /* 绑定信息列不换行（内容超宽时截断+tooltip） */
 
 .bnd { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: inline-block; max-width: 100%; }
+
+/* 移动端：标签表不强制 720px 最小宽；筛选行折行；弹窗收至屏宽 */
+@media (max-width: 768px) {
+
+.qr-tag-table :deep(.el-scrollbar__wrap) { overflow-x: hidden !important; }
+
+.filters { flex-wrap: wrap; }
+
+.filters > * { flex-shrink: 1; min-width: 0; }
+
+.filters :deep(.el-input), .filters :deep(.el-select) { width: auto !important; flex: 1 1 140px; }
+
+.el-dialog { max-width: calc(100vw - 24px) !important; }
+
+}
 
 </style>

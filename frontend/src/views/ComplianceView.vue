@@ -70,15 +70,15 @@
 
           <template #header><b>不合规清单</b></template>
 
-          <el-table :data="pagedNC" size="small" stripe max-height="420">
+          <el-table :data="pagedNC" size="small" stripe max-height="420" class="nc-table">
 
             <el-table-column prop="asset_tag" label="终端" min-width="110" />
 
-            <el-table-column prop="asset_name" label="名称" min-width="120" show-overflow-tooltip class-name="col-sm-hide" />
+            <el-table-column v-if="!isMobile" prop="asset_name" label="名称" min-width="120" show-overflow-tooltip class-name="col-sm-hide" />
 
-            <el-table-column prop="item_name" label="巡检项" min-width="170" show-overflow-tooltip />
+            <el-table-column prop="item_name" label="巡检项" :min-width="isMobile ? 130 : 170" show-overflow-tooltip />
 
-            <el-table-column label="严重度" min-width="75">
+            <el-table-column label="严重度" :min-width="isMobile ? 60 : 75">
 
               <template #default="{ row }">
 
@@ -88,9 +88,9 @@
 
             </el-table-column>
 
-            <el-table-column prop="detail" label="详情" min-width="360" show-overflow-tooltip class-name="col-sm-hide" />
+            <el-table-column v-if="!isMobile" prop="detail" label="详情" min-width="360" show-overflow-tooltip class-name="col-sm-hide" />
 
-            <el-table-column label="操作" width="95" fixed="right">
+            <el-table-column label="操作" :width="isMobile ? 90 : 95" fixed="right">
 
               <template #default="{ row }">
 
@@ -561,6 +561,16 @@ async function removeItem(row: any) {
 .c-line:last-child { margin-bottom: 0; }
 
 .c-name { flex-shrink: 0; width: 300px; display: flex; align-items: center; gap: 6px; overflow: hidden; font-size: 12px; }
+
+/* 移动端：不合规清单表不强制 720px 最小宽；巡检项合规率 .c-name 自适应；巡检项配置表同理 */
+@media (max-width: 768px) {
+
+.nc-table :deep(.el-scrollbar__wrap),
+.item-table :deep(.el-scrollbar__wrap) { overflow-x: hidden !important; }
+
+.c-name { width: min(300px, 40vw); }
+
+}
 
 .c-name .muted { white-space: nowrap; }
 

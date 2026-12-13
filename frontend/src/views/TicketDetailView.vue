@@ -1726,6 +1726,11 @@ function priorityType(p: string) {
 
   .actions .el-button { margin-bottom: 4px; }
 
+  /* 操作按钮网格一行 3 列在窄屏改 2 列，长文案按钮不再截断 */
+  .actions-grid { grid-template-columns: repeat(2, 1fr); }
+
+  .actions-grid .el-button { overflow: visible; text-overflow: unset; white-space: normal; }
+
 }
 
 </style>
