@@ -1,6 +1,6 @@
 # YiDesk 部署手册
 
-> 本文覆盖本机开发、生产部署（systemd / Docker / 飞牛 NAS）与钉钉/飞书/企业微信三平台接入。功能与配置说明见主 [README.md](../README.md)。
+> 本文覆盖本机开发、生产部署（systemd / Docker / 飞牛 NAS）与钉钉/飞书/企业微信三平台接入。功能总览见 [README.md](../README.md)，各功能配置见 [CONFIG.md](CONFIG.md)。
 
 ## 目录
 

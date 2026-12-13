@@ -23,7 +23,7 @@ jwt_secret: "please-change-me-to-a-long-random-string"
 jwt_expire_minutes: 720
 
 # 旧版全局安全密钥（已废弃）：密钥现按账号管理（系统设置→用户管理→密钥按钮自助生成），
-# 本项仅为旧配置迁移兼容保留，保持留空即可。详见 README「后台访问安全密钥」章节。
+# 本项仅为旧配置迁移兼容保留，保持留空即可。详见 docs/CONFIG.md「后台访问安全密钥」章节。
 gate_key: ""
 
 # 首次启动自动创建的管理员账号（登录后请立即修改密码）。
