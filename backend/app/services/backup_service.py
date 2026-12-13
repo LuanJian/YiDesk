@@ -186,6 +186,34 @@ def create_backup(db: Session, format: str, plan_name: str = "") -> dict:
 
     return {"filename": path.name, "size": path.stat().st_size, "format": format}
 
+def push_to_target(db: Session, target_id: int | None, filename: str) -> dict:
+
+    """将已产出的本地备份文件推送到指定远程目标（空目标返回空汇总）。"""
+
+    from sqlalchemy import select
+
+    from app.models.system import BackupTarget
+
+    from app.services import remote_backup
+
+    if not target_id:
+
+        return {"total": 0, "pushed": 0, "failed": 0, "results": []}
+
+    target = db.get(BackupTarget, target_id)
+
+    if not target or not target.enabled:
+
+        return {"total": 0, "pushed": 0, "failed": 0, "results": []}
+
+    data = (backup_dir() / filename).read_bytes()
+
+    summary = remote_backup.push_to_targets([target], filename, data)
+
+    db.commit()
+
+    return summary
+
 def _backup_sqlite(target: Path) -> Path:
 
     src_path = db_path()
@@ -528,6 +556,8 @@ def run_due_plans(db: Session) -> list[str]:
 
             removed = prune(plan.format, plan.name, plan.keep_last)
 
+            push = push_to_target(db, plan.target_id, info["filename"])
+
             plan.last_run_at = utcnow()
 
             plan.last_run_date = now_local.strftime("%Y-%m-%d")
@@ -536,7 +566,7 @@ def run_due_plans(db: Session) -> list[str]:
 
             db.commit()
 
-            logs.append(f"{plan.name}: {info['filename']}（清理 {removed} 份旧备份）")
+            logs.append(f"{plan.name}: {info['filename']}（清理 {removed} 份旧备份；远程推送 {push['pushed']}/{push['total']}）")
 
         except Exception as exc:  # noqa: BLE001 记录失败继续
 

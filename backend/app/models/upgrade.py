@@ -492,6 +492,28 @@ def ensure_columns() -> None:
 
             cursor.execute("ALTER TABLE network_devices ADD COLUMN expire_date VARCHAR(10)")
 
+    # backup_plans：远程推送目标关联
+
+    with engine.connect() as conn:
+
+        cursor = conn.connection.cursor()
+
+        cursor.execute("PRAGMA table_info(backup_plans)")
+
+        bp_cols = {row[1] for row in cursor.fetchall()}
+
+        cursor.close()
+
+    with engine.begin() as conn:
+
+        cursor = conn.connection.cursor()
+
+        if "target_id" not in bp_cols:
+
+            cursor.execute("ALTER TABLE backup_plans ADD COLUMN target_id INTEGER")
+
+        cursor.close()
+
     # network_devices：存量空编号回填——扫描现有 NET-* 取最大序号 +1，逐个补齐
 
     with engine.begin() as conn:

@@ -404,6 +404,9 @@ class BackupPlan(Base):
 
     keep_last: Mapped[int] = mapped_column(Integer, default=10)
 
+    # 远程推送目标（空 = 仅本地备份）；备份产出后按此目标推送
+    target_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
     enabled: Mapped[bool] = mapped_column(Boolean, default=True)
 
     last_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -434,6 +437,8 @@ class BackupPlan(Base):
 
             "keep_last": self.keep_last,
 
+            "target_id": self.target_id,
+
             "enabled": self.enabled,
 
             "last_run_at": iso_z(self.last_run_at),
@@ -441,6 +446,73 @@ class BackupPlan(Base):
             "last_run_date": self.last_run_date,
 
             "last_error": self.last_error,
+
+            "created_at": iso_z(self.created_at),
+
+        }
+
+class BackupTarget(Base):
+
+    """远程备份目标：FTPS / SMB 远端地址（均为加密传输），立即备份与定时计划均可推送。
+
+    凭据仅存服务端：FTPS/SMB 连接需明文口令，故存明文（与 SMTP/PushPlus 口径一致），
+    接口回显一律只给「已配置」布尔，绝不返回口令材料。数据库文件含敏感信息，需妥善保管。
+
+    """
+
+    __tablename__ = "backup_targets"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+
+    name: Mapped[str] = mapped_column(String(64))
+
+    protocol: Mapped[str] = mapped_column(String(16))  # ftp（FTPS）/ smb（SMB3），不提供明文 FTP
+
+    host: Mapped[str] = mapped_column(String(255))
+
+    port: Mapped[int | None] = mapped_column(Integer, nullable=True)  # 留空按协议默认（FTPS 21 / SMB 445）
+
+    encrypted: Mapped[bool] = mapped_column(Boolean, default=True)  # 恒为 True：仅支持加密传输；列保留以兼容旧库，投递时不读取
+
+    username: Mapped[str] = mapped_column(String(128))
+
+    password: Mapped[str] = mapped_column(String(256), default="")  # 仅存服务端，绝不回显
+
+    remote_path: Mapped[str] = mapped_column(String(255), default="/")  # 远端存放目录
+
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+
+    last_error: Mapped[str] = mapped_column(Text, default="")
+
+    last_push_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    def to_dict(self) -> dict:
+
+        return {
+
+            "id": self.id,
+
+            "name": self.name,
+
+            "protocol": self.protocol,
+
+            "host": self.host,
+
+            "port": self.port,
+
+            "username": self.username,
+
+            "password_set": bool(self.password),
+
+            "remote_path": self.remote_path,
+
+            "enabled": self.enabled,
+
+            "last_error": self.last_error,
+
+            "last_push_at": iso_z(self.last_push_at),
 
             "created_at": iso_z(self.created_at),
 

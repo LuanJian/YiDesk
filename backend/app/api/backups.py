@@ -1,6 +1,7 @@
 """数据备份与恢复 API（v2.5，仅管理员）。
 
-备份列表/立即备份/下载/删除、定时计划 CRUD、SQLite zip 恢复、JSON 上传导入。
+备份列表/立即备份/下载/删除、定时计划 CRUD、SQLite zip 恢复、JSON 上传导入、
+远程备份目标 CRUD 与连通性测试（FTPS / SMB3，产出后可按 target_id 推送）。
 
 危险操作（恢复/导入）需要确认口令，口令经配置（ITOPS_BACKUP_RECOVER_PASSWORD）下发，仅内存比对。
 
@@ -22,11 +23,11 @@ from app.core.deps import require_admin
 
 from app.models.database import get_db
 
-from app.models.system import BackupPlan
+from app.models.system import BackupPlan, BackupTarget
 
-from app.models.user import User
+from app.models.user import User, utcnow as _utcnow
 
-from app.services import backup_service
+from app.services import backup_service, remote_backup
 
 router = APIRouter()
 
@@ -58,11 +59,37 @@ def _validate_plan(b: dict) -> None:
 
         raise HTTPException(status_code=400, detail="monthly 需选择每月几号（1-28）")
 
+def _validate_target(b: dict) -> None:
+
+    b = b or {}
+
+    if b.get("protocol") not in ("ftp", "smb"):
+
+        raise HTTPException(status_code=400, detail="protocol 必须是 ftp/smb（均为加密传输：FTPS / SMB3）")
+
+    if not (b.get("host") or "").strip():
+
+        raise HTTPException(status_code=400, detail="请填写远端主机地址")
+
+    if not (b.get("username") or "").strip():
+
+        raise HTTPException(status_code=400, detail="请填写登录账号")
+
+    if b.get("port") is not None and not (1 <= int(b["port"]) <= 65535):
+
+        raise HTTPException(status_code=400, detail="端口须在 1-65535")
+
+    if b.get("protocol") == "smb" and not (b.get("remote_path") or "").strip().split("/")[0]:
+
+        raise HTTPException(status_code=400, detail="SMB 目标的 remote_path 首段需填共享名")
+
 @router.get("")
 
 def list_all(db: Session = Depends(get_db), _: User = Depends(require_admin)):
 
     plans = list(db.scalars(select(BackupPlan).order_by(BackupPlan.id)))
+
+    targets = list(db.scalars(select(BackupTarget).order_by(BackupTarget.id)))
 
     from app.services.backup_service import next_run_hint
 
@@ -77,6 +104,8 @@ def list_all(db: Session = Depends(get_db), _: User = Depends(require_admin)):
             for p in plans
 
         ],
+
+        "targets": [t.to_dict() for t in targets],
 
     }
 
@@ -102,11 +131,127 @@ def run_backup(
 
         info = backup_service.create_backup(db, fmt)
 
+        push = backup_service.push_to_target(db, (body or {}).get("target_id"), info["filename"])
+
     except ValueError as exc:
 
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-    return {"ok": True, **info}
+    return {"ok": True, **info, "push": push}
+
+# ---- 远程备份目标 CRUD（仅管理员，凭据仅存服务端、不回显） ----
+
+@router.post("/targets", status_code=201)
+
+def create_target(body: dict, db: Session = Depends(get_db), _: User = Depends(require_admin)):
+
+    _validate_target(body)
+
+    t = BackupTarget(
+
+        name=(body.get("name") or "未命名").strip()[:64],
+
+        protocol=body["protocol"],
+
+        host=body["host"].strip(),
+
+        port=body.get("port"),
+
+        username=body["username"].strip(),
+
+        password=body.get("password") or "",
+
+        remote_path=(body.get("remote_path") or "/").strip(),
+
+        enabled=body.get("enabled", True),
+
+    )
+
+    db.add(t)
+
+    db.commit()
+
+    db.refresh(t)
+
+    return t.to_dict()
+
+@router.patch("/targets/{target_id}")
+
+def update_target(target_id: int, body: dict, db: Session = Depends(get_db), _: User = Depends(require_admin)):
+
+    t = db.get(BackupTarget, target_id)
+
+    if not t:
+
+        raise HTTPException(status_code=404, detail="备份目标不存在")
+
+    merged = {**t.to_dict(), **(body or {})}
+
+    _validate_target(merged)
+
+    for f in ("name", "protocol", "host", "port", "username", "remote_path", "enabled"):
+
+        if (body or {}).get(f) is not None:
+
+            setattr(t, f, body[f])
+
+    if (body or {}).get("password"):
+
+        t.password = body["password"]  # 留空保留原口令
+
+    db.commit()
+
+    db.refresh(t)
+
+    return t.to_dict()
+
+@router.delete("/targets/{target_id}")
+
+def delete_target(target_id: int, db: Session = Depends(get_db), _: User = Depends(require_admin)):
+
+    t = db.get(BackupTarget, target_id)
+
+    if not t:
+
+        raise HTTPException(status_code=404, detail="备份目标不存在")
+
+    db.delete(t)
+
+    db.commit()
+
+    return {"ok": True}
+
+@router.post("/targets/{target_id}/test")
+
+def test_target(target_id: int, db: Session = Depends(get_db), _: User = Depends(require_admin)):
+
+    """连通性测试：推送一个临时探针文件，验证协议可达与凭据有效。"""
+
+    t = db.get(BackupTarget, target_id)
+
+    if not t:
+
+        raise HTTPException(status_code=404, detail="备份目标不存在")
+
+    try:
+
+        msg = remote_backup.test_target(t)
+
+    except ValueError as exc:
+
+        t.last_error = str(exc)[:500]
+
+        db.commit()
+
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    t.last_error = ""
+
+    t.last_push_at = _utcnow()
+
+    db.commit()
+
+    return {"ok": True, "message": msg}
 
 @router.get("/{filename}/download")
 
@@ -278,6 +423,8 @@ def create_plan(body: dict, db: Session = Depends(get_db), _: User = Depends(req
 
         keep_last=body.get("keep_last", 10),
 
+        target_id=body.get("target_id"),
+
         enabled=body.get("enabled", True),
 
     )
@@ -302,7 +449,7 @@ def update_plan(plan_id: int, body: dict, db: Session = Depends(get_db), _: User
 
     _validate_plan({**plan.to_dict(), **(body or {})})
 
-    for f in ("name", "format", "frequency", "time", "weekday", "month_day", "keep_last", "enabled"):
+    for f in ("name", "format", "frequency", "time", "weekday", "month_day", "keep_last", "target_id", "enabled"):
 
         if (body or {}).get(f) is not None:
 
@@ -350,6 +497,8 @@ def run_plan_now(plan_id: int, db: Session = Depends(get_db), _: User = Depends(
 
         backup_service.prune(plan.format, plan.name, plan.keep_last)
 
+        push = backup_service.push_to_target(db, plan.target_id, info["filename"])
+
         plan.last_run_at = utcnow()
 
         plan.last_run_date = datetime.now(backup_service.LOCAL_TZ).strftime("%Y-%m-%d")
@@ -362,4 +511,4 @@ def run_plan_now(plan_id: int, db: Session = Depends(get_db), _: User = Depends(
 
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-    return {"ok": True, **info}
+    return {"ok": True, **info, "push": push}

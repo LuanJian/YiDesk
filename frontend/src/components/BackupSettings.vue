@@ -24,6 +24,12 @@
 
         </el-radio-group>
 
+        <el-select v-model="runTargetId" clearable placeholder="备份到远端（可选）" style="width: 200px">
+
+          <el-option v-for="t in targets" :key="t.id" :label="`${t.name}（${t.protocol === 'smb' ? 'SMB' : 'FTPS'}）`" :value="t.id" />
+
+        </el-select>
+
         <el-button type="primary" :loading="running" @click="run">立即备份</el-button>
 
         <el-upload :show-file-list="false" :http-request="doImport" accept=".json,.zip" style="display: inline-block">
@@ -39,6 +45,82 @@
       </div>
 
       <div class="hint">上传恢复：.json 在线重建数据（无需重启）；.zip 覆盖整库与附件（需重启服务）。恢复/导入为覆盖式操作，请先立即备份当前数据。</div>
+
+    </el-card>
+
+    <!-- 远程备份目标（FTPS / SMB，均为加密传输） -->
+
+    <el-card shadow="never" class="block">
+
+      <template #header>
+
+        <div class="row" style="justify-content: space-between">
+
+          <b>远程备份目标</b>
+
+          <el-button type="primary" plain size="small" @click="openTarget(null)"><el-icon><Plus /></el-icon>&nbsp;新增目标</el-button>
+
+        </div>
+
+      </template>
+
+      <el-alert type="info" :closable="false" show-icon style="margin-bottom: 10px"
+
+        title="备份产出后可推送到远端：FTPS（TLS 加密）或 SMB3（Samba 共享，加密）。凭据仅存服务端、不回显；立即备份与定时计划均可选择推送目标。" />
+
+      <el-table :data="targets" size="small" stripe class="target-table">
+
+        <el-table-column label="状态" :min-width="isMobile ? 70 : 85">
+
+          <template #default="{ row }">
+
+            <el-tag :type="row.enabled ? 'success' : 'info'" size="small">{{ row.enabled ? '启用' : '停用' }}</el-tag>
+
+            <div v-if="row.last_error" class="hint" style="color: #f56c6c">{{ row.last_error }}</div>
+
+          </template>
+
+        </el-table-column>
+
+        <el-table-column prop="name" label="名称" :min-width="isMobile ? 100 : 120" />
+
+        <el-table-column label="协议" :min-width="isMobile ? 70 : 110">
+
+          <template #default="{ row }">
+
+            {{ row.protocol === 'smb' ? 'SMB' : 'FTPS' }}
+
+            <span class="muted">（{{ row.protocol === 'smb' ? 'SMB3' : 'TLS' }}）</span>
+
+          </template>
+
+        </el-table-column>
+
+        <el-table-column v-if="!isMobile" label="地址" min-width="150">
+
+          <template #default="{ row }">{{ row.host }}<span v-if="row.port">:{{ row.port }}</span></template>
+
+        </el-table-column>
+
+        <el-table-column v-if="!isMobile" prop="remote_path" label="远端路径" min-width="140" show-overflow-tooltip />
+
+        <el-table-column :width="isMobile ? 170 : 330" fixed="right">
+
+          <template #default="{ row }">
+
+            <el-button size="small" type="primary" plain @click="testTarget(row)">测试</el-button>
+
+            <el-button size="small" @click="openTarget(row)">编辑</el-button>
+
+            <el-button v-if="!isMobile" size="small" @click="toggleTarget(row)">{{ row.enabled ? '停用' : '启用' }}</el-button>
+
+            <el-button v-if="!isMobile" size="small" type="danger" plain @click="removeTarget(row)">删除</el-button>
+
+          </template>
+
+        </el-table-column>
+
+      </el-table>
 
     </el-card>
 
@@ -250,6 +332,18 @@
 
         </el-form-item>
 
+        <el-form-item label="备份到远端">
+
+          <el-select v-model="planForm.target_id" clearable placeholder="不推送（仅本地）" style="width: 220px">
+
+            <el-option v-for="t in targets" :key="t.id" :label="`${t.name}（${t.protocol === 'smb' ? 'SMB' : 'FTPS'}）`" :value="t.id" />
+
+          </el-select>
+
+          <div class="hint">产出后自动推送到所选远端目标</div>
+
+        </el-form-item>
+
         <el-form-item label="启用">
 
           <el-switch v-model="planForm.enabled" />
@@ -263,6 +357,85 @@
         <el-button @click="planVisible = false">取消</el-button>
 
         <el-button type="primary" @click="savePlan">保存</el-button>
+
+      </template>
+
+    </el-dialog>
+
+    <!-- 远程目标编辑 -->
+
+    <el-dialog v-model="targetVisible" :title="targetForm.id ? '编辑目标' : '新增备份目标'" width="520px">
+
+      <el-alert type="warning" :closable="false" show-icon style="margin-bottom: 12px"
+
+        title="凭据仅存服务端、保存后不回显。FTP 走 FTPS（TLS 加密），SMB 走 SMB3 加密共享。" />
+
+      <el-form label-width="90px">
+
+        <el-form-item label="名称" required>
+
+          <el-input v-model="targetForm.name" placeholder="如：NAS 每日备份" />
+
+        </el-form-item>
+
+        <el-form-item label="协议">
+
+          <el-radio-group v-model="targetForm.protocol">
+
+            <el-radio-button value="ftp">FTPS</el-radio-button>
+
+            <el-radio-button value="smb">SMB（Samba）</el-radio-button>
+
+          </el-radio-group>
+
+        </el-form-item>
+
+        <el-form-item label="主机" required>
+
+          <el-input v-model="targetForm.host" placeholder="如 10.0.0.5 或 nas.example.com" />
+
+        </el-form-item>
+
+        <el-form-item label="端口">
+
+          <el-input v-model="targetForm.port" placeholder="留空用默认（FTPS 21 / SMB 445）" />
+
+        </el-form-item>
+
+        <el-form-item label="账号" required>
+
+          <el-input v-model="targetForm.username" placeholder="登录账号" />
+
+        </el-form-item>
+
+        <el-form-item label="password">
+          <el-input v-model="targetForm.password" :placeholder="targetForm.password_set ? '留空保留原口令' : '请输入口令'" autocomplete="new-password" show-password />
+
+        </el-form-item>
+
+        <el-form-item label="远端路径">
+
+          <el-input v-model="targetForm.remote_path"
+
+            :placeholder="targetForm.protocol === 'smb' ? '首段为共享名，如 yidesk/daily' : '远端目录，如 /backups/daily'" />
+
+          <div class="hint">SMB：首段填共享名，其余为共享内目录；FTPS：填远端目录</div>
+
+        </el-form-item>
+
+        <el-form-item label="启用">
+
+          <el-switch v-model="targetForm.enabled" />
+
+        </el-form-item>
+
+      </el-form>
+
+      <template #footer>
+
+        <el-button @click="targetVisible = false">取消</el-button>
+
+        <el-button type="primary" @click="saveTarget">保存</el-button>
 
       </template>
 
@@ -286,7 +459,15 @@ const files = ref<any[]>([])
 
 const plans = ref<any[]>([])
 
+const targets = ref<any[]>([])
+
 const runFormat = ref('sqlite')
+
+const runTargetId = ref<number | null>(null)
+
+const targetVisible = ref(false)
+
+const targetForm = ref<any>({})
 
 const running = ref(false)
 
@@ -308,6 +489,8 @@ async function load() {
 
     plans.value = res.plans
 
+    targets.value = res.targets || []
+
   } catch (e: any) {
 
     ElMessage.error(e.message)
@@ -322,9 +505,21 @@ async function run() {
 
   try {
 
-    const res = await post('/api/admin/backups/run', { format: runFormat.value })
+    const res = await post('/api/admin/backups/run', { format: runFormat.value, target_id: runTargetId.value || null })
 
-    ElMessage.success(`备份完成：${res.filename}`)
+    let tip = `备份完成：${res.filename}`
+
+    if (res.push && res.push.total > 0) {
+
+      tip += `；远程推送 ${res.push.pushed}/${res.push.total}`
+
+      const failed = (res.push.results || []).filter((r: any) => !r.ok).map((r: any) => `${r.name}(${r.error})`)
+
+      if (failed.length) tip += `（失败：${failed.join('；')}）`
+
+    }
+
+    ElMessage.success(tip)
 
     await load()
 
@@ -516,13 +711,128 @@ async function removeFile(row: any) {
 
 }
 
+function openTarget(row: any) {
+
+  targetForm.value = row
+
+    ? { ...row, password: '' }  // 编辑时口令留空=保留原值
+
+    : { id: null, name: '', protocol: 'ftp', host: '', port: '', username: '', password: '', remote_path: '/', enabled: true }
+
+  targetVisible.value = true
+
+}
+
+
+async function saveTarget() {
+
+  const f = targetForm.value
+
+  if (!f.name.trim()) return ElMessage.warning('请填写名称')
+
+  if (!f.host.trim()) return ElMessage.warning('请填写远端主机')
+
+  if (!f.username.trim()) return ElMessage.warning('请填写登录账号')
+
+  if (!f.password && !f.password_set) return ElMessage.warning('请填写口令')
+
+  const payload: any = {
+
+    name: f.name.trim(), protocol: f.protocol, host: f.host.trim(),
+
+    username: f.username.trim(), remote_path: f.remote_path, enabled: f.enabled,
+
+  }
+
+  // 端口留空=用协议默认；非空转数字
+
+  if (f.port !== '' && f.port !== null && f.port !== undefined) payload.port = Number(f.port)
+
+  if (f.password) payload.password = f.password  // 留空不改口令
+
+  try {
+
+    if (f.id) await patch(`/api/admin/backups/targets/${f.id}`, payload)
+
+    else await post('/api/admin/backups/targets', payload)
+
+    ElMessage.success('已保存')
+
+    targetVisible.value = false
+
+    await load()
+
+  } catch (e: any) {
+
+    ElMessage.error(e.message)
+
+  }
+
+}
+
+
+async function toggleTarget(row: any) {
+
+  try {
+
+    await patch(`/api/admin/backups/targets/${row.id}`, { enabled: !row.enabled })
+
+    await load()
+
+  } catch (e: any) {
+
+    ElMessage.error(e.message)
+
+  }
+
+}
+
+
+async function removeTarget(row: any) {
+
+  await ElMessageBox.confirm(`确认删除备份目标「${row.name}」？已配置该目标的计划将不再推送。`, '删除确认', { type: 'warning' })
+
+  try {
+
+    await del(`/api/admin/backups/targets/${row.id}`)
+
+    await load()
+
+  } catch (e: any) {
+
+    ElMessage.error(e.message)
+
+  }
+
+}
+
+
+async function testTarget(row: any) {
+
+  try {
+
+    const res = await post(`/api/admin/backups/targets/${row.id}/test`)
+
+    ElMessage.success(res.message || '连通性测试通过')
+
+    await load()
+
+  } catch (e: any) {
+
+    ElMessage.error(e.message)
+
+  }
+
+}
+
+
 function openPlan(row: any) {
 
   planForm.value = row
 
     ? { ...row }
 
-    : { id: null, name: '', format: 'sqlite', frequency: 'daily', time: '02:00', weekday: null, month_day: null, keep_last: 10, enabled: true }
+    : { id: null, name: '', format: 'sqlite', frequency: 'daily', time: '02:00', weekday: null, month_day: null, keep_last: 10, target_id: null, enabled: true }
 
   planVisible.value = true
 
@@ -594,7 +904,15 @@ async function runPlan(row: any) {
 
     const res = await post(`/api/admin/backups/plans/${row.id}/run`)
 
-    ElMessage.success(`备份完成：${res.filename}`)
+    let tip = `备份完成：${res.filename}`
+
+    if (res.push && res.push.total > 0) {
+
+      tip += `；远程推送 ${res.push.pushed}/${res.push.total}`
+
+    }
+
+    ElMessage.success(tip)
 
     await load()
 
@@ -624,6 +942,8 @@ async function runPlan(row: any) {
 .plan-table :deep(.el-scrollbar__wrap) { overflow-x: hidden !important; }
 
 .file-table :deep(.el-scrollbar__wrap) { overflow-x: hidden !important; }
+
+.target-table :deep(.el-scrollbar__wrap) { overflow-x: hidden !important; }
 
 .el-dialog { max-width: calc(100vw - 24px) !important; }
 

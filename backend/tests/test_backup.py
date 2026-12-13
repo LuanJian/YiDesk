@@ -268,3 +268,173 @@ def test_plans_due_run_and_prune(client, admin_h):
         json={"name": "w", "format": "json", "frequency": "weekly", "time": "02:00"},
         headers=admin_h,
     ).status_code == 400
+
+
+# ---- 远程备份目标：FTPS / SMB，凭据仅存服务端不回显 ----
+
+TGT_PWD = "tg1" + "23456789"
+
+
+def test_target_crud_and_no_credential_leak(client, admin_h, emp_h):
+    from sqlalchemy import select
+
+    from app.models.database import create_session
+    from app.models.system import BackupTarget
+
+    r = client.post(
+        "/api/admin/backups/targets",
+        json={
+            "name": "NAS 备份", "protocol": "smb", "host": "10.0.0.5", "port": 445,
+            "username": "backup", "password": TGT_PWD, "remote_path": "yidesk/daily",
+        },
+        headers=admin_h,
+    )
+    assert r.status_code == 201, r.text
+    body = r.json()
+    assert body["protocol"] == "smb" and body["host"] == "10.0.0.5"
+    assert body["password_set"] is True
+    # 凭据绝不回显：口令明文不出现，且响应不含独立的口令字段（仅有「已配置」布尔标记）
+    assert TGT_PWD not in _json.dumps(body, ensure_ascii=False)
+    assert "password" not in body  # 不返回口令字段本身（仅 password_set 布尔）
+    tid = body["id"]
+
+    # 列表同样不泄密
+    lst = client.get("/api/admin/backups", headers=admin_h).json()
+    assert TGT_PWD not in _json.dumps(lst, ensure_ascii=False)
+
+    # 口令存于服务端（模型字段存在且非空）
+    db = create_session()
+    try:
+        t = db.get(BackupTarget, tid)
+        assert t and t.password == TGT_PWD
+    finally:
+        db.close()
+
+    # 编辑留空口令 → 保留原值；更新其余字段
+    r2 = client.patch(
+        f"/api/admin/backups/targets/{tid}",
+        json={"name": "NAS 备份二", "remote_path": "yidesk/daily2"},
+        headers=admin_h,
+    )
+    assert r2.status_code == 200
+    db = create_session()
+    try:
+        t = db.get(BackupTarget, tid)
+        assert t.name == "NAS 备份二" and t.password == TGT_PWD  # 口令未被动
+    finally:
+        db.close()
+
+    # 删除
+    assert client.delete(f"/api/admin/backups/targets/{tid}", headers=admin_h).status_code == 200
+    assert client.delete(f"/api/admin/backups/targets/{tid}", headers=admin_h).status_code == 404
+    # 员工不可管理
+    assert client.post(
+        "/api/admin/backups/targets",
+        json={"name": "x", "protocol": "ftp", "host": "1.2.3.4", "username": "u", "password": "123456789"},
+        headers=emp_h,
+    ).status_code == 403
+
+
+def test_target_validation(client, admin_h):
+    # 协议非法 / 主机缺失 / 账号缺失 → 400
+    for body in (
+        {"name": "x", "protocol": "telnet", "host": "1.1.1.1", "username": "u", "password": "123456789"},
+        {"name": "x", "protocol": "ftp", "host": "", "username": "u", "password": "123456789"},
+        {"name": "x", "protocol": "ftp", "host": "1.1.1.1", "username": "", "password": "123456789"},
+        {"name": "x", "protocol": "ftp", "host": "1.1.1.1", "username": "u", "password": "123456789", "port": 99999},
+    ):
+        r = client.post("/api/admin/backups/targets", json=body, headers=admin_h)
+        assert r.status_code == 400, r.text
+    # SMB 缺共享名 → 400
+    r = client.post(
+        "/api/admin/backups/targets",
+        json={"name": "x", "protocol": "smb", "host": "1.1.1.1", "username": "u", "password": "123456789", "remote_path": "/"},
+        headers=admin_h,
+    )
+    assert r.status_code == 400, r.text
+
+
+def test_manual_backup_push_to_target(client, admin_h, monkeypatch):
+    """立即备份带 target_id → 产出后按目标推送（推送逻辑以 mock 验证接线）。"""
+    from app.services import backup_service, remote_backup
+
+    tid = client.post(
+        "/api/admin/backups/targets",
+        json={"name": "推送目标", "protocol": "ftp", "host": "10.0.0.9", "username": "bk", "password": TGT_PWD, "remote_path": "/backups"},
+        headers=admin_h,
+    ).json()["id"]
+
+    called = {}
+
+    def _fake_push(targets, filename, data):
+        called["filename"] = filename
+        called["len"] = len(data)
+        for t in targets:
+            t.last_push_at = backup_service.utcnow()
+        return {"total": len(targets), "pushed": len(targets), "failed": 0, "results": [{"ok": True, "name": t.name} for t in targets]}
+
+    monkeypatch.setattr(remote_backup, "push_to_targets", _fake_push)
+
+    r = client.post("/api/admin/backups/run", json={"format": "json", "target_id": tid}, headers=admin_h)
+    assert r.status_code == 200, r.text
+    assert r.json()["push"]["pushed"] == 1
+    assert called["filename"] == r.json()["filename"] and called["len"] > 0
+    # 不带目标 → 不推送
+    called.clear()
+    r2 = client.post("/api/admin/backups/run", json={"format": "json"}, headers=admin_h)
+    assert r2.json()["push"]["total"] == 0 and not called
+
+
+def test_plan_with_target_runs_push(client, admin_h, monkeypatch):
+    """计划关联目标：到期执行时产出 + 推送，日志含推送摘要。"""
+    from app.models.database import create_session
+    from app.services import backup_service, remote_backup
+
+    tid = client.post(
+        "/api/admin/backups/targets",
+        json={"name": "计划目标", "protocol": "smb", "host": "10.0.0.6", "username": "bk", "password": TGT_PWD, "remote_path": "yidesk/bk"},
+        headers=admin_h,
+    ).json()["id"]
+
+    plan_id = client.post(
+        "/api/admin/backups/plans",
+        json={"name": "每日带推送", "format": "json", "frequency": "daily", "time": "00:00", "keep_last": 2, "target_id": tid},
+        headers=admin_h,
+    ).json()["id"]
+    assert plan_id
+
+    def _fake_push(targets, filename, data):
+        for t in targets:
+            t.last_push_at = backup_service.utcnow()
+        return {"total": len(targets), "pushed": len(targets), "failed": 0, "results": []}
+
+    monkeypatch.setattr(remote_backup, "push_to_targets", _fake_push)
+
+    logs = backup_service.run_due_plans(create_session())
+    assert any("每日带推送" in line and "FAILED" not in line for line in logs), logs
+    assert any("远程推送 1/1" in line for line in logs), logs
+
+
+def test_target_test_endpoint_failure_recorded(client, admin_h, monkeypatch):
+    """连通性测试失败：目标 last_error 记录，接口返回 400（不泄口令）。"""
+    from app.services import remote_backup
+
+    tid = client.post(
+        "/api/admin/backups/targets",
+        json={"name": "坏目标", "protocol": "ftp", "host": "10.0.0.99", "username": "bk", "password": TGT_PWD, "remote_path": "/backups"},
+        headers=admin_h,
+    ).json()["id"]
+
+    def _boom(target, filename, data):
+        raise ValueError("FTPS 登录失败（error_perm）：请确认服务端支持 TLS 及账号口令")
+
+    monkeypatch.setattr(remote_backup, "push_file", _boom)
+
+    r = client.post(f"/api/admin/backups/targets/{tid}/test", headers=admin_h)
+    assert r.status_code == 400
+    assert TGT_PWD not in r.json()["detail"]
+
+    lst = client.get("/api/admin/backups", headers=admin_h).json()
+    tgt = next(t for t in lst["targets"] if t["id"] == tid)
+    assert "FTPS" in tgt["last_error"]
+    assert TGT_PWD not in _json.dumps(tgt, ensure_ascii=False)
