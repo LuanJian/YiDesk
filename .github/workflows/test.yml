@@ -22,7 +22,23 @@ jobs:
       - name: Install
         run: pip install -r requirements.txt -r requirements-dev.txt
       - name: Pytest
-        run: pytest
+        # tee 保留完整日志供下一步取失败摘要；pipefail 让步骤结果跟随 pytest 的退出码
+        shell: bash
+        env:
+          # 失败摘要按此宽度截断，默认 80 列会把断言信息截掉
+          COLUMNS: "200"
+        run: pytest 2>&1 | tee pytest.log
+      - name: Failure summary
+        if: failure()
+        # 失败用例写进注解与任务摘要：公开仓库不登录也能看到挂了哪些用例
+        run: |
+          grep -E '^(FAILED|ERROR) ' pytest.log | sed -e 's/%/%25/g' -e 's/^/::error title=pytest::/' || true
+          {
+            echo '## Pytest 失败摘要'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          tail -n 100 pytest.log >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
 
   frontend:
     runs-on: ubuntu-latest

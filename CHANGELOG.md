@@ -302,6 +302,8 @@
 - **文档同步**：README 目录结构去掉已删除的 Audit 视图，补 `BackupTarget` / pushplus 渠道 / `rate_limit.py` / 演示数据脚本 / `docs`，并把「pydantic-settings」「唯一完整说明」两处过时描述改准；API 概览去掉已删除的 `/admin/audit/summary`，补会议管理、批量指派 / 关闭、通知偏好、软件目录与组织字典；路线图里程碑去掉内部版本号，待办与本文件「待开发计划」对齐；本文件目录与附录 3.6 去重
 - **冗余代码排查**：按语法树统计后端模块级函数 / 类 / 常量 / 类方法的引用，前端核对组件、模块与 TS 导出的引用关系——组件、模块、导出均有引用；删除 4 个全仓库无任何引用的模块级常量（`permissions.py` 的 `OPS_TYPES` / `OPS_TYPE_LABELS`、`models/ticket.py` 的 `CHANNELS`、`models/ledger.py` 的 `COMPLIANCE_RESULTS`），其余候选逐一核对均在用（接口经路由装饰器注册、pydantic 校验方法、为建表注册而导入的 `RateHit`）。组件内部未使用的局部变量不在本次排查范围
 - **移除误入库的插件标记文件**：`frontend/src/views/.v2c/plugin_root` 是 video2code 插件写在本机源码目录里的标记（内容为插件缓存路径），早于 `.gitignore` 的 `.v2c/` 规则入库，予以删除
+- **探活用例隔离主机端口**：`test_detect_all_persists_online` 假定 127.0.0.1 的 9100 / 631 / 80 / 443 / 22 端口无人监听，主机开着打印服务或 sshd 时探活判定为在线而失败（第六十二批记录过本机 631 端口致其失败）；`test_asset_detect` 连 TEST-NET 地址，并在本机代理劫持该地址时跳过。两处改为使用用例独占的「已绑定但不监听」回环端口（conftest 新增 `closed_loopback_port`），连接必然被拒绝，不依赖主机服务与外网，不再有跳过项
+- **持续集成按部署时区运行、失败可见**：后端任务设 `TZ=Asia/Shanghai`（应用按服务器本地时间计算业务时段，runner 默认 UTC 会让按本地时间构造时段的用例失败）；Pytest 失败时把失败用例写进注解与任务摘要，公开仓库不登录也能看到挂了哪些用例
 - **实测**：pytest 201 passed；前端构建通过
 
 ### 第七十六批（2026-12-13，数据备份支持远程目标：FTPS / SMB3）
