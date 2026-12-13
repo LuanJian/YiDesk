@@ -123,3 +123,68 @@
   box-sizing: border-box;
 }
 
+/* ---- 移动端硬阈值：输入框字号 / 触控热区 ----
+   背景：iOS 聚焦时输入框字号 < 16px 会自动放大整页且常不收回，导致表格
+   与布局错乱；触屏上可点热区需 ≥ 44×44px。仅作用于 ≤768px，桌面不受影响。 */
+@media (max-width: 768px) {
+
+  /* ① 输入类控件字号 ≥ 16px：原生 input/textarea/select 与 Element Plus
+     封装输入框的内部真实节点一并提升；视觉想显小用颜色与字重降级，
+     不靠缩小字号 */
+  input,
+  textarea,
+  select,
+  .el-input__inner,
+  .el-textarea__inner,
+  .el-select__input,
+  .el-date-editor input {
+    font-size: 16px !important;
+  }
+
+  /* ② 触控热区 ≥ 44×44px：图标本身可小，点击区域用 min-width/min-height 撑够 */
+  /* 按钮（默认/小号统一 ≥44px 高；纯图标按钮宽度撑足） */
+  .el-button {
+    min-height: 44px;
+  }
+  .el-button.is-icon-only {
+    min-width: 44px;
+  }
+  /* 分页上一页/下一页 */
+  .el-pagination .btn-prev,
+  .el-pagination .btn-next {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  /* 输入框清空按钮 / 密码图标按钮 */
+  .el-input__clear,
+  .el-input__password {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  /* 下拉箭头（el-select 内部真实节点） */
+  .el-select .caret-wrapper,
+  .el-select__caret {
+    min-width: 44px;
+  }
+
+  /* 弹窗 / 抽屉关闭 X */
+  .el-dialog__headerbtn,
+  .el-drawer__headerbtn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  /* 复选框 / 单选点击热区（label 区域撑大、垂直居中） */
+  .el-checkbox,
+  .el-radio {
+    min-height: 44px;
+    align-items: center;
+  }
+
+  /* 开关热区 */
+  .el-switch {
+    min-height: 44px;
+  }
+}
