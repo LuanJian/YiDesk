@@ -20,10 +20,6 @@ from app.core.deps import get_current_user
 
 from app.models.user import User
 
-OPS_TYPES = ("remote", "field", "other")
-
-OPS_TYPE_LABELS = {"remote": "远程运维", "field": "现场运维", "other": "其他"}
-
 # 全部权限键（矩阵之外不存在隐式权限）
 
 PERM_ALL = "assets.read assets.write licenses.read licenses.write devices.read devices.write compliance qr-tags analytics"

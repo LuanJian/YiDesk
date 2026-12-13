@@ -48,8 +48,6 @@ PRIORITIES = ["low", "medium", "high", "urgent"]
 
 PRIORITY_LABELS = {"low": "低", "medium": "中", "high": "高", "urgent": "紧急"}
 
-CHANNELS = ["web", "dingtalk", "feishu", "wecom"]
-
 # 动作 -> (from 状态集合, to 状态)
 
 ACTIONS = {

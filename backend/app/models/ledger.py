@@ -20,8 +20,6 @@ DEVICE_TYPES = ["交换机", "路由器", "无线 AP", "防火墙", "AC 控制�
 
 DEVICE_STATUS = ["在线", "失联", "停用", "备用"]
 
-COMPLIANCE_RESULTS = ["合规", "不合规", "未检"]
-
 class SoftwareLicense(Base):
 
     """软件许可：类型、席位、到期、成本；许可密钥仅管理员可见（列表脱敏）。"""
