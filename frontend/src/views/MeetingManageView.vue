@@ -228,7 +228,7 @@
 
           <div class="room-ops">
 
-            <el-button size="small" @click="openBookings(r)">预约</el-button>
+            <el-button size="small" @click="openBookings(r)">{{ isMobile ? '查看预约' : '预约' }}</el-button>
 
             <el-button v-if="isMobile" size="small" @click="openInspections(r)">检查结果</el-button>
 

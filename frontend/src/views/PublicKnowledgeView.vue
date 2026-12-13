@@ -8,7 +8,7 @@
 
         <el-icon :size="20" color="#2f6fed"><Opportunity /></el-icon>
 
-        <span>YiDesk · 常见问题</span>
+        <span><span class="brand-prefix">YiDesk · </span>常见问题</span>
 
       </div>
 
@@ -275,5 +275,13 @@ function openDetail(a: any) {
 .pre-wrap { white-space: pre-wrap; word-break: break-word; }
 
 .muted { color: #909399; font-size: 12px; }
+
+@media (max-width: 768px) {
+
+  .brand-prefix { display: none; }
+
+  .pub-topbar { padding: 0 10px; }
+
+}
 
 </style>

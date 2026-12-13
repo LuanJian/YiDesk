@@ -8,7 +8,7 @@
 
         <el-icon :size="20" color="#2f6fed"><Opportunity /></el-icon>
 
-        <span>YiDesk · 软件列表</span>
+        <span><span class="brand-prefix">YiDesk · </span>软件列表</span>
 
       </div>
 
@@ -32,7 +32,7 @@
 
         <div class="filters">
 
-          <el-input v-model="q" placeholder="搜索软件名称 / 描述" clearable style="width: 240px" />
+          <el-input v-if="!isMobile" v-model="q" placeholder="搜索软件名称 / 描述" clearable style="width: 240px" />
 
           <!-- 软件类型筛选下拉 -->
 
@@ -56,15 +56,15 @@
 
         <el-table :data="pagedSw" v-loading="loading" stripe>
 
-          <el-table-column prop="name" label="软件名称" min-width="150" show-overflow-tooltip>
+          <el-table-column prop="name" label="软件名称" :min-width="isMobile ? 96 : 150" show-overflow-tooltip>
 
             <template #default="{ row }"><b>{{ row.name }}</b></template>
 
           </el-table-column>
 
-          <el-table-column prop="category" label="软件类型" width="95" />
+          <el-table-column v-if="!isMobile" prop="category" label="软件类型" width="95" />
 
-          <el-table-column prop="license_type" label="授权类型" width="100">
+          <el-table-column v-if="!isMobile" prop="license_type" label="授权类型" width="100">
 
             <template #default="{ row }">
 
@@ -74,7 +74,7 @@
 
           </el-table-column>
 
-          <el-table-column label="适用部门" width="120" show-overflow-tooltip>
+          <el-table-column v-if="!isMobile" label="适用部门" width="120" show-overflow-tooltip>
 
             <template #default="{ row }">
 
@@ -88,7 +88,7 @@
 
           <!-- 描述列占最大宽度；超出折叠，点「查看更多」看完整介绍 -->
 
-          <el-table-column prop="description" label="软件描述" min-width="380">
+          <el-table-column prop="description" label="软件描述" :min-width="isMobile ? 120 : 380">
 
             <template #default="{ row }">
 
@@ -98,7 +98,7 @@
 
           </el-table-column>
 
-          <el-table-column label="操作" width="150" fixed="right">
+          <el-table-column v-if="!isMobile" label="操作" width="150" fixed="right">
 
             <template #default="{ row }">
 
@@ -258,6 +258,8 @@ import { ElMessage } from 'element-plus'
 import { get, post } from '@/api/http'
 
 const router = useRouter()
+
+const isMobile = typeof window !== 'undefined' && window.matchMedia('(max-width: 768px)').matches
 
 const items = ref<any[]>([])
 
@@ -464,6 +466,24 @@ async function goQuickTicket() {
   background: #fafbfc; border-radius: 8px; border: 1px solid #f0f2f5; font-size: 14px;
 
   white-space: pre-wrap; word-break: break-word;
+
+}
+
+@media (max-width: 768px) {
+
+  .brand-prefix { display: none; }
+
+  .pub-topbar { padding: 0 10px; }
+
+  .filter-card .filters { flex-wrap: nowrap; }
+
+  .filter-card .filters > * { flex-shrink: 1; min-width: 0; }
+
+  .filter-card :deep(.el-select) { width: auto !important; flex: 1 1 0; }
+
+  :deep(.el-table) { min-width: 0 !important; }
+
+  :deep(.el-scrollbar__wrap) { overflow-x: hidden !important; }
 
 }
 

@@ -462,7 +462,7 @@
 
           <div v-for="k in knowledgeSugs" :key="k.id" class="side-row">
 
-            <el-link type="primary" :underline="false" @click="$router.push('/knowledge')">{{ k.title }}</el-link>
+            <el-link type="primary" :underline="false" @click="$router.push({ path: '/knowledge', query: { id: k.id } })">{{ k.title }}</el-link>
 
             <el-tag size="small" effect="plain">{{ k.category }}</el-tag>
 

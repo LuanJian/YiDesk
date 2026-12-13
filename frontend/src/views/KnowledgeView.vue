@@ -42,7 +42,7 @@
 
     <el-row :gutter="14">
 
-      <el-col :span="9">
+      <el-col :span="9" class="kb-list">
 
         <el-card shadow="never">
 
@@ -91,7 +91,7 @@
 
       </el-col>
 
-      <el-col :span="15">
+      <el-col :span="15" class="kb-view">
 
         <el-card shadow="never" class="viewer">
 
@@ -285,7 +285,9 @@
 
 <script setup lang="ts">
 
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
+
+import { useRoute } from 'vue-router'
 
 import { ElMessage, ElMessageBox } from 'element-plus'
 
@@ -294,6 +296,11 @@ import { del, get, patch, post, upload } from '@/api/http'
 import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
+
+const route = useRoute()
+
+// 工单详情点进来时带文章 id；只在首次加载时打开这一篇，之后搜索不再被钉住
+const linkedId = ref<string | null>(null)
 
 const loading = ref(false)
 
@@ -405,7 +412,21 @@ function onPickImage(e: Event) {
 
 const tagsText = ref('')
 
-onMounted(load)
+onMounted(() => {
+
+  const id = route.query.id
+
+  linkedId.value = typeof id === 'string' && id ? id : null
+
+  void load()
+
+})
+
+watch(() => route.query.id, (id) => {
+
+  if (typeof id === 'string' && id) void select({ id })
+
+})
 
 async function load() {
 
@@ -425,7 +446,15 @@ async function load() {
 
     items.value = res.items
 
-    if (!current.value && items.value.length) await select(items.value[0])
+    if (linkedId.value) {
+
+      const id = linkedId.value
+
+      linkedId.value = null
+
+      await select({ id })
+
+    } else if (!current.value && items.value.length) await select(items.value[0])
 
   } catch (e: any) {
 
@@ -602,5 +631,16 @@ function fmtTime(s: string | null) {
 .pre-wrap { white-space: pre-wrap; word-break: break-word; }
 
 .muted { color: #909399; font-size: 12px; }
+
+/* 工单详情跳入：移动端只看这一篇，不占左侧列表和顶部搜索 */
+@media (max-width: 768px) {
+
+  .filter-card { display: none !important; }
+
+  .kb-list { display: none !important; }
+
+  .kb-view { max-width: 100% !important; flex: 0 0 100% !important; }
+
+}
 
 </style>
