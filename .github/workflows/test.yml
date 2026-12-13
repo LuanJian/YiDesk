@@ -7,6 +7,10 @@ on:
 jobs:
   backend:
     runs-on: ubuntu-latest
+    env:
+      # 应用把服务器本地时间当作业务时间（与 Dockerfile / compose 的 TZ 一致）；
+      # runner 默认 UTC，会让按本地时间构造时段的用例失败
+      TZ: Asia/Shanghai
     defaults:
       run:
         working-directory: backend
