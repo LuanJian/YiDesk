@@ -42,7 +42,7 @@ uvicorn app.main:app --host 127.0.0.1 --port 8300 --app-dir backend
 ```
 
 > [!IMPORTANT]
-> Create `config.yaml` before the first start. Without it the server still boots, but falls back to the example config shipped in the public repository, whose `jwt_secret` and initial password are known to everyone. Change at least: `jwt_secret` (a random long string, e.g. `python3 -c "import secrets; print(secrets.token_urlsafe(48))"`), `admin_password`, and — once deployed on a server — `public_base_url`. This quick start listens on `127.0.0.1` only; to let colleagues on the LAN connect, start with `--host 0.0.0.0` and point `public_base_url` at `http://<server-ip>:8300`.
+> Create `config.yaml` before the first start and change `jwt_secret`: if it still equals the public example value the server refuses to start (the example secret is known to everyone and can be used to forge admin tokens). Change at least: `jwt_secret` (a random long string, e.g. `python3 -c "import secrets; print(secrets.token_urlsafe(48))"`), `admin_password`, and — once deployed on a server — `public_base_url`. This quick start listens on `127.0.0.1` only; to let colleagues on the LAN connect, start with `--host 0.0.0.0` and point `public_base_url` at `http://<server-ip>:8300`.
 
 Open `http://127.0.0.1:8300` and sign in with the `admin_username` / `admin_password` you set (the setup wizard will prompt you to change the password on first login). Run uvicorn with a **single worker** — the IM long connections and scheduler jobs live inside the process.
 

@@ -219,7 +219,7 @@ uvicorn app.main:app --host 127.0.0.1 --port 8300 --app-dir backend
 ```
 
 > [!IMPORTANT]
-> 第 ① 步不能省。不创建 `config.yaml` 服务也能启动，但会回落到随仓库公开的示例配置，其中的 `jwt_secret` 和初始密码人人可见。至少改三项：
+> 第 ① 步不能省。不创建 `config.yaml`（或复制了却没改 `jwt_secret`）服务会拒绝启动——随仓库公开的示例密钥人人可见，凭它可伪造管理员令牌。至少改三项：
 >
 > - `jwt_secret`：随机长字符串，可用 `python3 -c "import secrets; print(secrets.token_urlsafe(48))"` 生成
 > - `admin_password`：自己的管理员密码

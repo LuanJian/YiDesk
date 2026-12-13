@@ -18,7 +18,7 @@ public_base_url: "http://127.0.0.1:8300"
 #   database_url: "mysql+pymysql://user:password@127.0.0.1:3306/itops_helpdesk?charset=utf8mb4"
 database_url: ""
 
-# JWT 密钥：务必改成随机长字符串（也可用环境变量 ITOPS_JWT_SECRET 覆盖）
+# JWT 密钥：务必改成随机长字符串（与示例值相同则拒绝启动；也可用环境变量 ITOPS_JWT_SECRET 覆盖）
 jwt_secret: "please-change-me-to-a-long-random-string"
 jwt_expire_minutes: 720
 
