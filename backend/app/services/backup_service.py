@@ -32,7 +32,7 @@ import shutil
 
 import zipfile
 
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from pathlib import Path
 
@@ -230,7 +230,7 @@ def _backup_sqlite(target: Path) -> Path:
 
 def _serialize_value(v):
 
-    if isinstance(v, datetime):
+    if isinstance(v, (datetime, date)):
 
         return v.isoformat()
 
@@ -346,7 +346,7 @@ def import_json(db: Session, data: dict, confirm: str) -> dict:
 
     mappers = {m.local_table.name: m.class_ for m in Base.registry.mappers if m.local_table is not None}
 
-    from datetime import datetime as _dt
+    from datetime import date as _date, datetime as _dt
 
     # 依赖序逆序清空，再正序重建；外键约束默认关闭（SQLite），顺序保证 MySQL 迁移同样安全。
 
@@ -380,9 +380,27 @@ def import_json(db: Session, data: dict, confirm: str) -> dict:
 
             continue
 
-        # 列类型还原：DateTime 列的 ISO 字符串 → datetime 对象
+        # 列类型还原：DateTime / Date 列的 ISO 字符串 → datetime / date 对象
 
-        dt_cols = {c.name for c in t.columns if c.type.python_type is _dt}
+        dt_cols, date_cols = set(), set()
+
+        for c in t.columns:
+
+            try:
+
+                py = c.type.python_type
+
+            except NotImplementedError:  # JSON 等无单一 Python 类型的列不做还原
+
+                continue
+
+            if py is _dt:
+
+                dt_cols.add(c.name)
+
+            elif py is _date:
+
+                date_cols.add(c.name)
 
         for row in rows:
 
@@ -390,9 +408,13 @@ def import_json(db: Session, data: dict, confirm: str) -> dict:
 
             for k, v in row.items():
 
-                if k in dt_cols and isinstance(v, str) and v:
+                if isinstance(v, str) and v and k in dt_cols:
 
                     v = _dt.fromisoformat(v.replace("Z", ""))
+
+                elif isinstance(v, str) and v and k in date_cols:
+
+                    v = _date.fromisoformat(v[:10])
 
                 clean[k] = v
 

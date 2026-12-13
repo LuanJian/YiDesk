@@ -95,6 +95,61 @@ def test_manual_backup_all_formats(client, admin_h, emp_h):
     assert client.get("/api/admin/backups", headers=emp_h).status_code == 403
 
 
+def test_json_backup_serializes_date_columns(client, admin_h):
+    """回归：许可表含 Date 列，JSON 备份须序列化 date，否则 /run 500。"""
+    from app.models.database import create_session
+    from app.models.ledger import SoftwareLicense
+    from app.services import backup_service
+
+    r = client.post(
+        "/api/licenses",
+        json={"name": "回归许可", "vendor": "V", "license_type": "订阅制",
+              "purchase_date": "2026-01-10", "expiry_date": "2027-01-10"},
+        headers=admin_h,
+    )
+    assert r.status_code == 201, r.text
+    lic_id = r.json()["id"]
+
+    # 立即备份 JSON：不得因 date 类型抛 500
+    r = client.post("/api/admin/backups/run", json={"format": "json"}, headers=admin_h)
+    assert r.status_code == 200, r.text
+    path = backup_service.backup_dir() / r.json()["filename"]
+    data = _json.loads(path.read_text(encoding="utf-8"))
+
+    # Date 列序列化为 ISO 字符串
+    rows = data["tables"].get("software_licenses", [])
+    hit = next((row for row in rows if row.get("id") == lic_id), None)
+    assert hit is not None, rows[:2]
+    assert hit["purchase_date"] == "2026-01-10"
+    assert hit["expiry_date"] == "2027-01-10"
+
+    # 同一份数据包经 import 整库还原：Date 列须还原为 date 对象（而非 ISO 字符串）
+    from datetime import date
+
+    db = create_session()
+    try:
+        db.delete(db.get(SoftwareLicense, lic_id))
+        db.commit()
+    finally:
+        db.close()
+
+    db = create_session()
+    try:
+        backup_service.import_json(db, data, "RECOVER")
+    finally:
+        db.close()
+
+    db = create_session()
+    try:
+        lic = db.get(SoftwareLicense, lic_id)
+        assert type(lic.purchase_date) is date and lic.purchase_date.isoformat() == "2026-01-10"
+        assert type(lic.expiry_date) is date and lic.expiry_date.isoformat() == "2027-01-10"
+        db.delete(lic)
+        db.commit()
+    finally:
+        db.close()
+
+
 def test_json_roundtrip_restore(client, admin_h, emp_h):
     """备份 JSON → 删单 → 恢复 → 工单原样回来（含事件与 ID）。"""
     from app.models.database import create_session
