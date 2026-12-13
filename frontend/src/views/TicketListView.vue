@@ -1385,7 +1385,7 @@ function priorityColor(p: string) {
 
 .person-link:hover { text-decoration: underline; }
 
-.pager { display: flex; justify-content: flex-end; margin-top: 12px; }
+.pager { margin-top: 0; }
 
 .muted { color: #909399; font-size: 12px; }
 

@@ -94,7 +94,6 @@
 
         layout="total, prev, pager, next"
 
-        style="margin-top: 12px; justify-content: center"
 
         @current-change="loadAudit(false)"
 

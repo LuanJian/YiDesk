@@ -114,3 +114,15 @@
     word-break: break-all;
   }
 }
+
+/* 分页统一：页码居中。白底让会议管理这类灰底页面上的上一页/下一页
+   与卡片内分页一致，不再是灰底上的白方块。 */
+.el-pagination {
+  width: 100%;
+  margin-top: 10px;
+  justify-content: center;
+  background: #fff;
+  border-radius: 8px;
+  box-sizing: border-box;
+}
+

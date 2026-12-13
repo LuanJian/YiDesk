@@ -278,7 +278,6 @@
 
       layout="total, prev, pager, next"
 
-      style="margin-top: 4px; justify-content: center"
 
     />
 

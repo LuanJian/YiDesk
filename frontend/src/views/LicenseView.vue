@@ -148,7 +148,6 @@
 
           layout="total, prev, pager, next"
 
-          style="margin-top: 10px; justify-content: center"
 
         />
 
@@ -350,7 +349,6 @@
 
           layout="total, prev, pager, next"
 
-          style="margin-top: 10px; justify-content: center"
 
         />
 
