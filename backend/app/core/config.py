@@ -345,6 +345,12 @@ class AppConfig(BaseModel):
 
     public_base_url: str = "http://127.0.0.1:8300"
 
+    # 备份恢复/导入的确认口令：仅存内存比对，不写入源码/错误文案。
+
+    # 留空时回退旧默认值 RECOVER；部署方经 config.yaml 或 ITOPS_BACKUP_RECOVER_PASSWORD 覆盖
+
+    backup_recover_confirm_password: str = ""
+
     database_url: str = ""  # 空则用 sqlite:///./data/helpdesk.db
 
     jwt_secret: str = "change-me-in-config-yaml"
@@ -464,6 +470,8 @@ def load_config() -> AppConfig:
         ("ITOPS_ADMIN_PASSWORD", "admin_password"),
 
         ("ITOPS_PUBLIC_BASE_URL", "public_base_url"),
+
+        ("ITOPS_BACKUP_RECOVER_PASSWORD", "backup_recover_confirm_password"),
 
     ]:
 

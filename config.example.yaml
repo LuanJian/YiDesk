@@ -33,6 +33,11 @@ admin_username: "admin"
 admin_password: "admin123"
 admin_name: "系统管理员"
 
+# 备份恢复/导入的确认口令（留空回退旧默认值 RECOVER）。
+# 口令仅存内存比对，不写入源码或错误文案；建议部署时改为强口令，
+# 也可用环境变量 ITOPS_BACKUP_RECOVER_PASSWORD 覆盖。
+backup_recover_confirm_password: ""
+
 # 工单分类（顺序即前端下拉顺序）
 categories: ["软件安装", "账号权限", "硬件设备", "打印设备", "网络故障", "其他问题"]
 

@@ -342,15 +342,15 @@ async function doImport(opt: any) {
 
   try {
 
-    await ElMessageBox.prompt(
+    // 确认口令由后端校验（配置下发，前端不写死字面量，避免与服务端配置不一致）
 
-      '恢复为覆盖式操作，将清空现有数据并以备份重建。输入 RECOVER 确认：',
+    const { value: confirm } = await ElMessageBox.prompt(
+
+      '恢复为覆盖式操作，将清空现有数据并以备份重建。输入确认口令：',
 
       '上传备份恢复', {
 
-        inputPlaceholder: 'RECOVER',
-
-        inputValidator: (v: string) => v.trim() === 'RECOVER' || '请输入 RECOVER',
+        inputPlaceholder: '确认口令',
 
         confirmButtonText: '恢复', cancelButtonText: '取消', type: 'warning',
 
@@ -372,7 +372,7 @@ async function doImport(opt: any) {
 
     fd.append('file', opt.file)
 
-    fd.append('confirm', 'RECOVER')
+    fd.append('confirm', confirm)
 
     const token = localStorage.getItem('itops_token') || ''
 
@@ -414,15 +414,15 @@ async function restore(row: any) {
 
   try {
 
-    await ElMessageBox.prompt(
+    // 确认口令由后端校验（配置下发，前端不写死字面量，避免与服务端配置不一致）
 
-      `从「${row.filename}」恢复为覆盖式操作，将清空现有数据。输入 RECOVER 确认：`,
+    const { value: confirm } = await ElMessageBox.prompt(
+
+      `从「${row.filename}」恢复为覆盖式操作，将清空现有数据。输入确认口令：`,
 
       '恢复备份', {
 
-        inputPlaceholder: 'RECOVER',
-
-        inputValidator: (v: string) => v.trim() === 'RECOVER' || '请输入 RECOVER',
+        inputPlaceholder: '确认口令',
 
         confirmButtonText: '恢复', cancelButtonText: '取消', type: 'warning',
 
@@ -438,7 +438,7 @@ async function restore(row: any) {
 
   try {
 
-    const res = await post(`/api/admin/backups/restore/${row.filename}`, { confirm: 'RECOVER' })
+    const res = await post(`/api/admin/backups/restore/${row.filename}`, { confirm })
 
     if (res.restart_required) {
 

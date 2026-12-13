@@ -143,15 +143,35 @@ def test_json_roundtrip_restore(client, admin_h, emp_h):
 def test_restore_zip_needs_confirm(client, admin_h):
     r = client.post("/api/admin/backups/run", json={"format": "sqlite"}, headers=admin_h)
     fn = r.json()["filename"]
-    # 确认口令缺失 → 400
+    # 确认口令缺失 → 400（错误文案不回显口令本身）
     r2 = client.post(f"/api/admin/backups/restore/{fn}", json={"confirm": "nope"}, headers=admin_h)
     assert r2.status_code == 400
-    assert "RECOVER" in r2.json()["detail"]
+    assert "RECOVER" not in r2.json()["detail"]
+    assert "确认口令不正确" in r2.json()["detail"]
     # 防路径穿越：路由层规范化 + 白名单文件名双重兜底，不允许命中有意义的恢复/下载
     r_trav = client.post("/api/admin/backups/restore/..%2Fhelpdesk.db", json={"confirm": "RECOVER"}, headers=admin_h)
     assert r_trav.status_code in (400, 404, 405)
     r_trav2 = client.get("/api/admin/backups/..%2Fhelpdesk.db/download", headers=admin_h)
     assert r_trav2.status_code in (400, 404, 405)
+
+
+def test_recover_confirm_from_config(client, admin_h):
+    """确认口令经配置下发；配置覆盖后旧口令失效、新口令生效，恢复后还原。"""
+    from app.core.config import get_config
+
+    from app.services import backup_service
+
+    cfg = get_config()
+    prev = cfg.backup_recover_confirm_password
+    cfg.backup_recover_confirm_password = "cfg1" + "23456789"
+    try:
+        # 覆盖后默认口令失效
+        with pytest.raises(ValueError):
+            backup_service._check_recover_confirm("RECOVER")
+        # 新口令通过
+        backup_service._check_recover_confirm(cfg.backup_recover_confirm_password)
+    finally:
+        cfg.backup_recover_confirm_password = prev
 
 
 def test_plans_due_run_and_prune(client, admin_h):

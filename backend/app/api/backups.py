@@ -2,7 +2,7 @@
 
 备份列表/立即备份/下载/删除、定时计划 CRUD、SQLite zip 恢复、JSON 上传导入。
 
-危险操作（恢复/导入）需要确认口令 RECOVER。
+危险操作（恢复/导入）需要确认口令，口令经配置（ITOPS_BACKUP_RECOVER_PASSWORD）下发，仅内存比对。
 
 """
 

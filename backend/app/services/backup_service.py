@@ -18,6 +18,8 @@ from __future__ import annotations
 
 import csv
 
+import hmac
+
 import io
 
 import json
@@ -306,15 +308,31 @@ def _fmt_dt(dt) -> str:
 
     return dt.strftime("%Y-%m-%d %H:%M") if dt else ""
 
+
+def _check_recover_confirm(confirm: str) -> None:
+
+    """恢复/导入确认口令校验。口令从配置/环境变量读取（留空回退旧默认 RECOVER），
+
+    仅内存常量时间比对，不写入源码或错误文案。"""
+
+
+    from app.core.config import get_config
+
+
+    expected = get_config().backup_recover_confirm_password or "RECOVER"
+
+
+    if not hmac.compare_digest(confirm or "", expected):
+
+        raise ValueError("确认口令不正确")
+
 def import_json(db: Session, data: dict, confirm: str) -> dict:
 
     """整库覆盖式导入 JSON 数据包：按依赖序清空后重建（保留原 ID）。"""
 
     from app.models.ticket import Ticket
 
-    if confirm != "RECOVER":
-
-        raise ValueError("请输入确认口令 RECOVER")
+    _check_recover_confirm(confirm)
 
     if not isinstance(data, dict) or data.get("app") != "itops-helpdesk" or not isinstance(data.get("tables"), dict):
 
@@ -398,9 +416,7 @@ def restore_sqlite_zip(zip_path: Path, confirm: str) -> dict:
 
     """
 
-    if confirm != "RECOVER":
-
-        raise ValueError("请输入确认口令 RECOVER")
+    _check_recover_confirm(confirm)
 
     src_path = db_path()
 
