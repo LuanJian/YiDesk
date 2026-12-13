@@ -1,4 +1,4 @@
-"""审计功能测试（v2.4.1）：改派必填原因与留痕、事件分类、汇总/明细端点。
+"""审计功能测试：改派必填原因与留痕、事件分类、明细端点。
 
 专用用户 au 前缀 + AU_测试 分类，测试后清理（含用户参与的工单）。
 """
@@ -105,7 +105,7 @@ def test_reassign_requires_reason(client, admin_headers, employee_headers, au_us
 
 
 def test_audit_summary_and_events(client, admin_headers, employee_headers, au_users):
-    """第四十批：summary 端点已删（前端只用 events 明细），断言全部走 events。"""
+    """summary 端点已删（前端只用 events 明细），断言全部走 events。"""
     t1 = client.post("/api/tickets", json={"title": "审计汇总-编辑", "category": CAT}, headers=employee_headers).json()
     client.patch(f"/api/tickets/{t1['id']}", json={"title": "审计汇总-编辑改"}, headers=admin_headers)  # 编辑
     client.post(f"/api/tickets/{t1['id']}/assign", json={"engineer_id": au_users["e1"]}, headers=admin_headers)  # 首派
@@ -132,14 +132,14 @@ def test_audit_summary_and_events(client, admin_headers, employee_headers, au_us
     assert client.get(f"/api/admin/audit/events?{_qs()}", headers=employee_headers).status_code == 403
 
 
-# ---- 数据导出范围与权限（v2.4.2 引入，v2.11 收紧为仅管理员） ----
+# ---- 数据导出范围与权限（收紧为仅管理员） ----
 
 def test_export_modes_and_permission(client, admin_headers, employee_headers, au_users):
     from datetime import date
 
     today = date.today().isoformat()
     client.post("/api/tickets", json={"title": "导出-员工今日单", "category": CAT}, headers=employee_headers).json()
-    # v2.11：非管理员无任何导出权限（员工/工程师一律 403，权限校验先于 mode 校验）
+    # 非管理员无任何导出权限（员工/工程师一律 403，权限校验先于 mode 校验）
     for hdrs in (employee_headers,):
         for m in ("day", "month", "year", "all", "week"):
             assert client.get(f"/api/export/tickets?mode={m}", headers=hdrs).status_code == 403

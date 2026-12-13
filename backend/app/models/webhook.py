@@ -1,4 +1,4 @@
-"""开放平台：Webhook 订阅与投递队列、只读 API Key（v2.2）。
+"""开放平台：Webhook 订阅与投递队列、只读 API Key。
 
 事件先落 webhook_deliveries 再投递（与 Outbox 同思路），失败自动重试；
 

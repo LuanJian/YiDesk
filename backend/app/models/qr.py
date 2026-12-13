@@ -42,7 +42,7 @@ class QrTag(Base):
 
     engineer_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)  # 指定派单码
 
-    room_id: Mapped[int | None] = mapped_column(ForeignKey("meeting_rooms.id"), nullable=True)  # v2.12 会议室码
+    room_id: Mapped[int | None] = mapped_column(ForeignKey("meeting_rooms.id"), nullable=True)  # 会议室码
 
     category: Mapped[str] = mapped_column(String(32), default="")  # 扫码建单默认分类（设备码建议选「打印设备」等）
 

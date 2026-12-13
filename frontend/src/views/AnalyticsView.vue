@@ -2,7 +2,7 @@
 
   <div>
 
-    <!-- 筛选栏（v2.12：粒度含周，日期框缩窄；原快捷范围页签移除） -->
+    <!-- 筛选栏（粒度含周，日期框缩窄；原快捷范围页签移除） -->
 
     <el-card shadow="never" class="filter-card">
 
@@ -48,7 +48,7 @@
 
         </el-select>
 
-        <!-- v2.12 处理人下拉移除：下方处理人构成/明细已有完整维度 -->
+        <!--  处理人下拉移除：下方处理人构成/明细已有完整维度 -->
 
         <el-select v-model="department" placeholder="全部部门" clearable filterable allow-create style="width: 140px" @change="load">
 
@@ -76,7 +76,7 @@
 
     </el-card>
 
-    <!-- 指标卡（v2.12 快照信息合并进卡片副行） -->
+    <!-- 指标卡（快照信息合并进卡片副行） -->
 
     <el-row :gutter="10" class="cards">
 
@@ -268,7 +268,7 @@
 
     </el-card>
 
-    <!-- v2.12 提单员工 Top10 / 部门汇总 左右拆分（表格预留 Top10 行高）；低分单移至下方占整行 -->
+    <!--  提单员工 Top10 / 部门汇总 左右拆分（表格预留 Top10 行高）；低分单移至下方占整行 -->
 
     <el-row :gutter="10">
 
@@ -430,7 +430,7 @@ const CARDS = [
 
 ]
 
-// v2.12 快照条合并：部分卡片副行展示全量口径信息（累计/状态分布/历史满意度）
+//  快照条合并：部分卡片副行展示全量口径信息（累计/状态分布/历史满意度）
 
 const cardSub = computed(() => {
 
@@ -776,7 +776,7 @@ async function exportMonthlyReport() {
 
 }
 
-/** v2.11 导出 CSV 仅管理员；download() 带 Authorization（window.open 无法带 token 会 401） */
+/**  导出 CSV 仅管理员；download() 带 Authorization（window.open 无法带 token 会 401） */
 
 async function exportCsv() {
 
@@ -932,7 +932,7 @@ onBeforeUnmount(() => {
 
 .status-tags { max-width: 420px; text-align: left; }
 
-/* v2.12 低分单占整行：两列栅格铺开 */
+/*  低分单占整行：两列栅格铺开 */
 
 .low-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px 24px; }
 

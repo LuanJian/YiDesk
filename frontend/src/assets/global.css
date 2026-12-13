@@ -1,18 +1,18 @@
-/* 全局适配样式（第四十批） */
+/* 全局适配样式 */
 
-/* A1/A2：移动端全部弹窗宽度不超屏（固定宽弹窗 max-width 94vw 兜底） */
+/* 移动端弹窗宽度不超屏 */
 @media (max-width: 768px) {
   /* 侧栏默认收起，弹窗不再预留左侧避让（曾用 padding-left: 64px 导致收起后整体右偏） */
   .el-dialog {
     max-width: calc(100vw - 24px) !important;
   }
-  /* C1 方案一：宽表格次要列移动端隐藏（列上标 col-sm-hide） */
+  /* 宽表格次要列移动端隐藏（列上标 col-sm-hide） */
   .col-sm-hide {
     display: none !important;
   }
 }
 
-/* ---- 第五十八批：移动端适配收口（实测五项问题修复） ---- */
+/* 移动端适配收口 */
 @media (max-width: 768px) {
   /* ① 筛选工具行允许折行：搜索框/下拉不再被压缩成单字块 */
   .toolbar,

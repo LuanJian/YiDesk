@@ -10,11 +10,11 @@ const router = createRouter({
 
     { path: '/login', name: 'login', component: () => import('@/views/LoginView.vue') },
 
-    // v2.11 实时大屏全屏显示：脱离管理台布局，无侧边栏/顶栏（仅管理员）
+    // 实时大屏全屏显示：脱离管理台布局，无侧边栏/顶栏（仅管理员）
 
     { path: '/screen', name: 'screen', component: () => import('@/views/ScreenView.vue'), meta: { title: '实时大屏', admin: true } },
 
-    // v2.11 扫码报修独立页：无侧边栏（员工/匿名扫码提交不需要管理台导航）
+    // 扫码报修独立页：无侧边栏（员工/匿名扫码提交不需要管理台导航）
 
     { path: '/qr/:code', name: 'qr-scan', component: () => import('@/views/QrView.vue'), meta: { title: '扫码报修', public: true } },
 
@@ -40,11 +40,11 @@ const router = createRouter({
 
         { path: 'analytics', name: 'analytics', component: () => import('@/views/AnalyticsView.vue'), meta: { title: '数据看板', staff: true } },
 
-        { path: 'dashboard', redirect: '/analytics' },  // 原统计看板已并入数据看板（v2.3 合并）
+        { path: 'dashboard', redirect: '/analytics' },  // 原统计看板已并入数据看板
 
         { path: 'knowledge', name: 'knowledge', component: () => import('@/views/KnowledgeView.vue'), meta: { title: '常见问题' } },
 
-        // v2.11 设备管理：资产管理 + 网络设备合并
+        // 设备管理：资产管理 + 网络设备合并
 
         { path: 'devices', name: 'devices', component: () => import('@/views/DeviceView.vue'), meta: { title: '设备管理', staff: true } },
 
@@ -78,7 +78,7 @@ router.beforeEach(async (to) => {
 
   if (auth.loading) await auth.fetchMe()
 
-  // v2.11 扫码报修页公开：未登录按匿名访客提交，不走登录拦截
+  // 扫码报修页公开：未登录按匿名访客提交，不走登录拦截
 
   if (to.path !== '/login' && !to.meta.public && !auth.user) return { path: '/login', query: { redirect: to.fullPath } }
 
@@ -98,7 +98,7 @@ router.afterEach((to) => {
 
 })
 
-// v2.12 兜底：懒加载 chunk 拉取失败（典型场景：服务已更新，旧页面内存路由表仍指向被删除的旧 chunk）
+//  兜底：懒加载 chunk 拉取失败（典型场景：服务已更新，旧页面内存路由表仍指向被删除的旧 chunk）
 
 // 导航会静默中止表现为「点击菜单无反应」——自动刷新一次加载新版本；每会话仅刷一次防死循环
 

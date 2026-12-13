@@ -151,7 +151,7 @@ def test_create_with_device_tag(client, admin_headers, employee_headers):
     t = r.json()
     assert t["asset_id"] == asset["id"]
     assert t["category"] == CAT_GEN
-    # v2.11 设备信息不再拼进描述（详情页由独立单元格展示），custom_fields.device 保留完整信息
+    # 设备信息不再拼进描述（详情页由独立单元格展示），custom_fields.device 保留完整信息
     assert t["description"] == "双面卡纸"
     cf = t["custom_fields"]["device"]
     assert cf["ip"] == "192.168.1.66" and cf["model"] == "惠普 P1108" and cf["name"] == "打印机"
@@ -295,7 +295,7 @@ def test_sticky_overload_fallback(client, admin_headers, employee_headers):
         db.close()
 
 
-# ---- v2.11 匿名扫码提交 ----
+# ----  匿名扫码提交 ----
 
 def test_anonymous_scan_page_and_submit(client, admin_headers):
     """未登录扫码：落地页匿名可访问、建单记到匿名用户名下；无码匿名建单 401；匿名合并成功。"""

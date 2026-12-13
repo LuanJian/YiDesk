@@ -16,7 +16,7 @@ from app.models.user import User, utcnow
 
 def _minutes(a, b) -> float | None:
 
-    """v2.12 接入工作日历：响应/解决时长剔除非工作时间（夜间/节假日不计入）。"""
+    """接入工作日历：响应/解决时长剔除非工作时间（夜间/节假日不计入）。"""
 
     if not a or not b:
 
@@ -54,7 +54,7 @@ def overview(db: Session) -> dict:
 
     stars = [r.stars for r in ratings]
 
-    # v2.7 实时大屏补充：今日新建/解决；v2.11 补充：本周工单（周一零点起）
+    # 实时大屏补充：今日新建/解决； 补充：本周工单（周一零点起）
 
     # 库内时间为 UTC，业务口径按公司时区（Asia/Shanghai）取日期，否则早 8 点前会错分昨天/今天
 
@@ -168,7 +168,7 @@ def trend(db: Session, days: int = 30) -> list[dict]:
 
             "resolved": resolved.get(d, 0),
 
-            "bad_rated": bad_rated.get(d, 0),  # v2.12 差评数
+            "bad_rated": bad_rated.get(d, 0),  # 差评数
 
         })
 

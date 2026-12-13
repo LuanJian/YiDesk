@@ -124,7 +124,7 @@ class DutyRule(Base):
 
 class KeywordRule(Base):
 
-    """关键词派单规则（v2.7）：标题/描述命中关键词 → 直派指定工程师或改判指定分类。
+    """关键词派单规则：标题/描述命中关键词 → 直派指定工程师或改判指定分类。
 
     priority 数值越小越先匹配；target_engineer_id 与 target_category 二选一。
 
@@ -182,7 +182,7 @@ class KeywordRule(Base):
 
 class DeptRoute(Base):
 
-    """组织架构路由（v2.7）：提单部门 → 工程师列表（部门内轮询/加权），优先于分类规则。"""
+    """组织架构路由：提单部门 → 工程师列表（部门内轮询/加权），优先于分类规则。"""
 
     __tablename__ = "dept_routes"
 
@@ -232,15 +232,15 @@ class TicketTemplate(Base):
 
     enabled: Mapped[bool] = mapped_column(Boolean, default=True)
 
-    # v2.2 审批节点：提交后需主管审批，通过才进入待受理
+    # 审批节点：提交后需主管审批，通过才进入待受理
 
     require_approval: Mapped[bool] = mapped_column(Boolean, default=False)
 
-    # v2.2 AD 联动：审批通过后触发的脚本名（限授权目录内 .ps1，由域内代理执行）
+    # AD 联动：审批通过后触发的脚本名（限授权目录内 .ps1，由域内代理执行）
 
     ad_script: Mapped[str] = mapped_column(String(128), default="")
 
-    # v2.7 预估处理时长（分钟）：长耗时隔离/打散依据；0 = 未设置
+    # 预估处理时长（分钟）：长耗时隔离/打散依据；0 = 未设置
 
     estimated_minutes: Mapped[int] = mapped_column(Integer, default=0)
 
@@ -270,7 +270,7 @@ class TicketTemplate(Base):
 
 class AdJob(Base):
 
-    """AD 联动任务（v2.2）：审批通过生成，域内代理机拉取执行并回传结果。"""
+    """AD 联动任务：审批通过生成，域内代理机拉取执行并回传结果。"""
 
     __tablename__ = "ad_jobs"
 
@@ -384,7 +384,7 @@ class OutboxMessage(Base):
 
 class BackupPlan(Base):
 
-    """备份定时计划（v2.5）：多条并存，按频率/时间自动产出备份文件并按 keep_last 轮换。"""
+    """备份定时计划：多条并存，按频率/时间自动产出备份文件并按 keep_last 轮换。"""
 
     __tablename__ = "backup_plans"
 

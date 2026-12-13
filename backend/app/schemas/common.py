@@ -44,7 +44,7 @@ class UserCreate(BaseModel):
 
     password: str = Field(default="", max_length=64)
 
-    # v2.4 岗位（仅 engineer 生效）
+    # 岗位（仅 engineer 生效）
 
     ops_type: str = "remote"
 
@@ -68,13 +68,13 @@ class UserUpdate(BaseModel):
 
     password: str | None = None  # 管理员重置
 
-    category_scope: list[str] | None = None  # v2.1 类目数据权限（空数组=全部）
+    category_scope: list[str] | None = None  # 类目数据权限（空数组=全部）
 
-    ops_type: str | None = None  # v2.4 岗位：remote/field/other
+    ops_type: str | None = None  # 岗位：remote/field/other
 
-    status: str | None = None  # v2.7 在岗状态：on_duty/leave
+    status: str | None = None  # 在岗状态：on_duty/leave
 
-    dept_admin: bool | None = None  # v2.8 部门管理员（员工）：可看本部门工单
+    dept_admin: bool | None = None  # 部门管理员（员工）：可看本部门工单
 
 # ---- Tickets ----
 
@@ -96,17 +96,17 @@ class TicketCreate(BaseModel):
 
     qr_code: str | None = None
 
-    # v2.0 提出者（代报修）：creator 是提交人，requester 是实际报修人
+    # 提出者（代报修）：creator 是提交人，requester 是实际报修人
 
     requester_id: int | None = None
 
-    # v2.8 优先级矩阵：影响范围 × 紧急程度（两者都填时自动计算 priority，覆盖手选值）
+    # 优先级矩阵：影响范围 × 紧急程度（两者都填时自动计算 priority，覆盖手选值）
 
     impact: str | None = None   # individual / department / company
 
     urgency: str | None = None  # low / normal / high / critical
 
-    # v2.12 软件安装申请：从软件目录选择，快照进 custom_fields（服务端校验，防伪造）
+    # 软件安装申请：从软件目录选择，快照进 custom_fields（服务端校验，防伪造）
 
     software_id: int | None = None
 
@@ -124,7 +124,7 @@ class TicketCreate(BaseModel):
 
 class TicketEditIn(BaseModel):
 
-    """v2.0 工单编辑：标题/描述/优先级（留空 = 不修改）。"""
+    """工单编辑：标题/描述/优先级（留空 = 不修改）。"""
 
     title: str | None = Field(default=None, min_length=2, max_length=200)
 
@@ -158,7 +158,7 @@ class TicketTransitionIn(BaseModel):
 
     note: str = ""
 
-    solution: str = ""  # v2.12 完结（确认已解决）时的解决方案（内部归档）
+    solution: str = ""  # 完结（确认已解决）时的解决方案（内部归档）
 
 class SlaSuspendIn(BaseModel):
 
@@ -170,7 +170,7 @@ class AssignIn(BaseModel):
 
     engineer_id: int | None = None  # 缺省 = 当前用户（接单）
 
-    reason: str = ""  # v2.4.1 改派必填原因（首派/自动派无需）
+    reason: str = ""  # 改派必填原因（首派/自动派无需）
 
 class BatchIdsIn(BaseModel):
 
@@ -198,13 +198,13 @@ class KnowledgeIn(BaseModel):
 
     content: str = ""  # 解决方法
 
-    problem: str = ""  # v2.12 问题描述
+    problem: str = ""  # 问题描述
 
     category: str = "常见问题"
 
     tags: list[str] = []
 
-    source: str = ""  # v2.11 信息来源（自述/官方文档/链接等）
+    source: str = ""  # 信息来源（自述/官方文档/链接等）
 
     public_visible: bool = False
 
@@ -230,7 +230,7 @@ class AssetIn(BaseModel):
 
     vendor: str = ""
 
-    driver_url: str = ""  # v2.12 驱动下载地址（打印机等设备）
+    driver_url: str = ""  # 驱动下载地址（打印机等设备）
 
     expire_date: str | None = None  # 到期日期 YYYY-MM-DD（维保/租期）
 
@@ -268,7 +268,7 @@ class TemplateFieldIn(BaseModel):
 
     required: bool = False
 
-    # v2.1 字段级联：{"field": "other_key", "in": ["值1"]} —— 参照字段值在 in 内才显示
+    # 字段级联：{"field": "other_key", "in": ["值1"]} —— 参照字段值在 in 内才显示
 
     visible_if: dict | None = None
 
@@ -284,17 +284,17 @@ class TemplateIn(BaseModel):
 
     enabled: bool = True
 
-    # v2.2 审批节点 + AD 联动
+    # 审批节点 + AD 联动
 
     require_approval: bool = False
 
     ad_script: str = ""
 
-    # v2.7 预估处理时长（分钟）：长耗时隔离/打散依据
+    # 预估处理时长（分钟）：长耗时隔离/打散依据
 
     estimated_minutes: int = Field(default=0, ge=0, le=24 * 60)
 
-# ---- 开放平台（v2.2） ----
+# ---- 开放平台 ----
 
 class WebhookIn(BaseModel):
 

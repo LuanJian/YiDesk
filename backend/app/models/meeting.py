@@ -1,4 +1,4 @@
-"""会议室预约管理（v2.12）：会议室、预约单、设备检查留痕。
+"""会议室预约管理：会议室、预约单、设备检查留痕。
 
 扫码链路：会议室码（qr_tags.kind=room）→ 扫码页看预约状态/设备说明 → 登录员工可预约；
 
@@ -60,7 +60,7 @@ class MeetingRoom(Base):
 
     equipment_list: Mapped[str] = mapped_column(Text, default="[]")
 
-    check_cycle_days: Mapped[int] = mapped_column(Integer, default=0)  # v2.12 兼容旧值：周期天数
+    check_cycle_days: Mapped[int] = mapped_column(Integer, default=0)  # 兼容旧值：周期天数
 
     # 巡检周期扩展——unit: day(每 N 天)/week(每 N 周)/session(每 N 场已结束预约)；value=N
 
@@ -154,7 +154,7 @@ class MeetingBooking(Base):
 
     status: Mapped[str] = mapped_column(String(16), default=STATUS_ACTIVE)
 
-    reminded: Mapped[bool] = mapped_column(Boolean, default=False)  # v2.12 开始前提醒已发送
+    reminded: Mapped[bool] = mapped_column(Boolean, default=False)  # 开始前提醒已发送
 
     # 到场签到时间（no-show 统计依据）——预约开始后扫码/页面点击签到，已结束未签到记为爽约
 

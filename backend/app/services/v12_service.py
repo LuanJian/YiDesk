@@ -1,4 +1,4 @@
-"""v1.2 服务集：智能分派、相似识别与合并、知识库推荐、每日日报。"""
+"""服务集：智能分派、相似识别与合并、知识库推荐、每日日报。"""
 
 from __future__ import annotations
 
@@ -46,7 +46,7 @@ def _duty_engineer_ids(db: Session) -> list[int]:
 
 def _rule_engineer_ids(db: Session, ticket: Ticket) -> list[int]:
 
-    """分类规则工程师（v2.7：组织架构路由优先——提单部门命中 DeptRoute 时以部门路由为准）。"""
+    """分类规则工程师：组织架构路由优先——提单部门命中 DeptRoute 时以部门路由为准。"""
 
     from zoneinfo import ZoneInfo  # noqa: F401 占位避免顶层循环导入
 
@@ -76,7 +76,7 @@ def _rule_engineer_ids(db: Session, ticket: Ticket) -> list[int]:
 
 def match_keyword_rule(db: Session, ticket: Ticket):
 
-    """关键词规则匹配（v2.7）：标题/描述命中启用规则关键词 → 按 priority 取最优先一条。"""
+    """关键词规则匹配：标题/描述命中启用规则关键词 → 按 priority 取最优先一条。"""
 
     rules = list(
 
@@ -102,7 +102,7 @@ def match_keyword_rule(db: Session, ticket: Ticket):
 
 def _long_task_ok(db: Session, engineer_id: int, ticket: Ticket) -> bool:
 
-    """长耗时隔离 + 打散（v2.7）。非长耗时工单恒通过。
+    """长耗时隔离 + 打散。非长耗时工单恒通过。
 
     - 隔离：该工程师名下有「未结且预估时长 ≥ long_task_minutes」的工单 → 暂出候选池
 
@@ -354,7 +354,7 @@ def _engineer_metrics(db: Session, engineer_ids: list[int], window_days: int) ->
 
 def _pick_weighted(db: Session, pool: set[int], open_counts: dict[int, int]) -> User | None:
 
-    """算法派单（v2.1）：池内样本充足的工程师按负载+绩效加权打分，取最高分。
+    """算法派单：池内样本充足的工程师按负载+绩效加权打分，取最高分。
 
     score = W_close*完结率 + W_speed*(1-归一化时长) + W_sat*(满意度/5)
 
@@ -384,7 +384,7 @@ def _pick_weighted(db: Session, pool: set[int], open_counts: dict[int, int]) -> 
 
     reopens = _norm({i: metrics[i]["reopen_rate"] for i in eligible})
 
-    # v2.8 SLA 紧迫度：处理人名下未结单的最小剩余解决时间（分钟，越少越紧急）
+    # SLA 紧迫度：处理人名下未结单的最小剩余解决时间（分钟，越少越紧急）
 
     now = datetime.now(ZoneInfo("Asia/Shanghai")).replace(tzinfo=None)
 
@@ -454,7 +454,7 @@ def _pick_weighted(db: Session, pool: set[int], open_counts: dict[int, int]) -> 
 
 def pick_assignee(db: Session, ticket: Ticket, ops_override: str | None = None) -> User | None:
 
-    """自动指派选人（v2.7 完整链路，ops_override=扫码单强制岗位覆盖分类映射）：
+    """自动指派选人（完整链路，ops_override=扫码单强制岗位覆盖分类映射）：
 
     候选池构建：分类规则/部门路由 ∪ 当日值班
 
@@ -480,7 +480,7 @@ def pick_assignee(db: Session, ticket: Ticket, ops_override: str | None = None) 
 
     pool = set(ids) | duty
 
-    # v2.1 类目数据权限 + v2.7 请假过滤
+    # 类目数据权限 +  请假过滤
 
     pool = {
 
@@ -504,7 +504,7 @@ def pick_assignee(db: Session, ticket: Ticket, ops_override: str | None = None) 
 
         return None
 
-    # v2.4 岗位路由：映射命中的分类只派对应岗位（池空回退不限岗位）
+    # 岗位路由：映射命中的分类只派对应岗位（池空回退不限岗位）
 
     # 扫码建单强制岗位（qr_ops_type）优先于分类映射
 
@@ -516,7 +516,7 @@ def pick_assignee(db: Session, ticket: Ticket, ops_override: str | None = None) 
 
         pool = scoped or pool
 
-    # v2.7 严格值班：非当班剔除（池空回退全量）
+    # 严格值班：非当班剔除（池空回退全量）
 
     if cfg.strict_duty and duty:
 
@@ -526,7 +526,7 @@ def pick_assignee(db: Session, ticket: Ticket, ops_override: str | None = None) 
 
             pool = on_duty_pool
 
-    # v2.7 长耗时隔离/打散：先筛出可用候选，全被隔离则回退不过滤（避免任务滞留）
+    # 长耗时隔离/打散：先筛出可用候选，全被隔离则回退不过滤（避免任务滞留）
 
     long_ok = {i for i in pool if _long_task_ok(db, i, ticket)}
 
@@ -764,7 +764,7 @@ def merge_ticket(db: Session, *, source: Ticket, target: Ticket, actor: User) ->
 
     if actor.role not in ("admin", "engineer"):
 
-        # v2.10 员工合并自己的重复扫码单：必须是两单的共同创建人，且目标单更早
+        # 员工合并自己的重复扫码单：必须是两单的共同创建人，且目标单更早
 
         if not (
 

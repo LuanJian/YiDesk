@@ -174,7 +174,7 @@ def _device_probe_job() -> None:
 
 def _meeting_reminder_job() -> None:
 
-    """v2.12 预约开始前 15 分钟推送预约人（每分钟扫描，reminded 标记防重发）。"""
+    """预约开始前 15 分钟推送预约人（每分钟扫描，reminded 标记防重发）。"""
 
     from datetime import datetime as _dt
 
@@ -370,7 +370,7 @@ def _inspection_due_job() -> None:
 
     """会议室定期巡检（每 6 小时扫描）。
 
-    v2.12：按天周期到期 → 提醒全部管理员。
+    按天周期到期 → 提醒全部管理员。
 
     扩展：①周期支持 day（每 N 天）/ week（每 N 周）/ session（每 N 场已结束预约）
 
@@ -722,7 +722,7 @@ def start() -> None:
 
     scheduler.add_job(_license_alert_job, "cron", hour=9, minute=30, id="license_alert", max_instances=1, coalesce=True)
 
-    # v2.12 会议室：预约开始提醒（每分钟）+ 巡检超期扫描（每 6 小时）
+    # 会议室：预约开始提醒（每分钟）+ 巡检超期扫描（每 6 小时）
 
     scheduler.add_job(_meeting_reminder_job, "interval", minutes=1, id="meeting_reminder", max_instances=1, coalesce=True)
 

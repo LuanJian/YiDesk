@@ -1,4 +1,4 @@
-"""资产操作记录（v2.7 资产全生命周期）：领用/归还/回收/维修/报废等动作留痕。"""
+"""资产操作记录（资产全生命周期）：领用/归还/回收/维修/报废等动作留痕。"""
 
 from __future__ import annotations
 
@@ -32,7 +32,7 @@ ACTIONS = {
 
     "update": "信息变更",
 
-    "part_change": "部件变更",  # v2.12 维修拆装部件留痕
+    "part_change": "部件变更",  # 维修拆装部件留痕
 
 }
 
@@ -48,7 +48,7 @@ class AssetEvent(Base):
 
     note: Mapped[str] = mapped_column(Text, default="")
 
-    parts: Mapped[str] = mapped_column(Text, default="")  # v2.12 维修拆装部件 JSON [{name, sn, direction, note}]
+    parts: Mapped[str] = mapped_column(Text, default="")  # 维修拆装部件 JSON [{name, sn, direction, note}]
 
     operator_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
 

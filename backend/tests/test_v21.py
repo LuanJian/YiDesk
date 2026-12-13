@@ -1,4 +1,4 @@
-"""v2.1 功能测试：算法派单（加权打分+样本门槛+模式开关）、字段级联（visible_if+必填后端校验）、类目数据权限（三重过滤）。
+"""功能测试：算法派单（加权打分+样本门槛+模式开关）、字段级联（visible_if+必填后端校验）、类目数据权限（三重过滤）。
 
 专用分类 V21_* 与 v21 前缀用户，测试后清理；值班表/派单配置在用例内临时修改并恢复。
 test_v21 按字母序在 test_v11/test_v12 之后执行，可安全临时改动当日值班规则。
@@ -69,7 +69,7 @@ def _create(client, headers: dict, title: str, category: str = CAT, **kw) -> dic
     return r.json()
 
 
-# ---- 算法派单（v2.1） ----
+# ---- 算法派单 ----
 
 def _seed_resolved(assignee_id: int, hours: float, stars: int, n: int) -> None:
     """直接落库 n 张已解决单：固定解决时长与满意度，构成绩效样本。"""
@@ -186,7 +186,7 @@ def test_round_robin_mode_unchanged(client, admin_headers, employee_headers):
         cfg.mode, cfg.sticky_same_category, cfg.auto_assign = saved
 
 
-# ---- 字段级联（v2.1） ----
+# ---- 字段级联 ----
 
 def _mk_template(client, admin_headers) -> None:
     r = client.post(
@@ -241,7 +241,7 @@ def test_visible_if_and_required_validation(client, admin_headers, employee_head
     assert r4.status_code == 201, r4.text
 
 
-# ---- 类目数据权限（v2.1） ----
+# ---- 类目数据权限 ----
 
 def test_category_scope_triple_filter(client, admin_headers, employee_headers):
     from app.core.config import get_config

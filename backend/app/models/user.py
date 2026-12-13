@@ -48,19 +48,19 @@ class User(Base):
 
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
 
-    # v2.1 类目数据权限：JSON 字符串数组，空 = 全部分类可见（仅约束工程师）
+    # 类目数据权限：JSON 字符串数组，空 = 全部分类可见（仅约束工程师）
 
     category_scope: Mapped[str | None] = mapped_column(String(512), nullable=True)
 
-    # v2.4 岗位（仅 engineer 生效）：remote 远程运维 / field 现场运维 / other 综合处理
+    # 岗位（仅 engineer 生效）：remote 远程运维 / field 现场运维 / other 综合处理
 
     ops_type: Mapped[str] = mapped_column(String(16), default="remote")
 
-    # v2.7 在岗状态：on_duty 在岗 / leave 请假（请假者从所有分派候选池剔除）
+    # 在岗状态：on_duty 在岗 / leave 请假（请假者从所有分派候选池剔除）
 
     status: Mapped[str] = mapped_column(String(16), default="on_duty")
 
-    # v2.8 部门管理员：可查看本部门全部工单（creator 部门 = 自己部门）
+    # 部门管理员：可查看本部门全部工单（creator 部门 = 自己部门）
 
     dept_admin: Mapped[bool] = mapped_column(Boolean, default=False)
 

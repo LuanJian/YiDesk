@@ -1,4 +1,4 @@
-"""会议室预约管理测试（v2.12）：会议室 CRUD、预约冲突校验、取消权限、检查留痕、会议室码扫码数据。"""
+"""会议室预约管理测试：会议室 CRUD、预约冲突校验、取消权限、检查留痕、会议室码扫码数据。"""
 from __future__ import annotations
 
 from datetime import date, timedelta
@@ -188,7 +188,7 @@ def test_maintenance_blocks_booking(client, admin_headers, employee_headers):
 
 
 def test_end_booking_early(client, admin_headers, employee_headers):
-    """v2.12 提前结束：进行中的预约可把结束时间改为当前时刻释放会议室；仅预约人/管理员。"""
+    """提前结束：进行中的预约可把结束时间改为当前时刻释放会议室；仅预约人/管理员。"""
     room = _mk_room(client, admin_headers, "提前结束测试室")
     emp = _emp_login(client)
     today = date.today().isoformat()
@@ -248,7 +248,7 @@ def test_inspection_flow(client, admin_headers, engineer_headers, employee_heade
     # 校验：未知检查项 / 非法结果值
     assert client.post(_join("/api/meetings/rooms", room["id"]) + "/inspections", json={"results": {"bad_key": "ok"}}, headers=admin_headers).status_code == 400
     assert client.post(_join("/api/meetings/rooms", room["id"]) + "/inspections", json={"results": {"cables": "好"}}, headers=admin_headers).status_code == 400
-    # 第二十七批+：员工无权填报；工程师已开放（现场检查填报）
+    # 员工无权填报；工程师已开放（现场检查填报）
     assert client.post(_join("/api/meetings/rooms", room["id"]) + "/inspections", json={"results": {}}, headers=employee_headers).status_code == 403
     assert client.post(_join("/api/meetings/rooms", room["id"]) + "/inspections", json={"results": {}}, headers=engineer_headers).status_code in (200, 201)
 
@@ -358,7 +358,7 @@ def test_room_qr_scan_data(client, admin_headers, employee_headers):
 
 
 def test_recurring_bookings_and_stats(client, admin_headers, employee_headers):
-    """v2.12 周期性预约（冲突跳过汇报）+ 会议室使用率统计。"""
+    """周期性预约（冲突跳过汇报）+ 会议室使用率统计。"""
     room_a = _mk_room(client, admin_headers, "周期 A")
     emp = _emp_login(client)
     d, s, e = _future_slot()
@@ -392,7 +392,7 @@ def test_recurring_bookings_and_stats(client, admin_headers, employee_headers):
 
 
 def test_available_rooms_and_asset_parts(client, admin_headers, employee_headers):
-    """v2.12 扫码冲突推荐：available 接口排除已约/维修中房间；维修部件留痕溯源。"""
+    """扫码冲突推荐：available 接口排除已约/维修中房间；维修部件留痕溯源。"""
     from datetime import timedelta as _td
 
     from sqlalchemy import select as _select
@@ -449,7 +449,7 @@ def test_available_rooms_and_asset_parts(client, admin_headers, employee_headers
 
 
 def test_org_tags_and_software_source_link(client, admin_headers, employee_headers):
-    """v2.12 组织字典：CRUD、seed、来源结构化校验、部门筛选联动。"""
+    """组织字典：CRUD、seed、来源结构化校验、部门筛选联动。"""
     from app.models.database import create_session
     from app.models.org import OrgTag
     from app.models.user import User
@@ -512,7 +512,7 @@ def test_org_tags_and_software_source_link(client, admin_headers, employee_heade
 
 
 def test_software_request_in_ticket(client, admin_headers, employee_headers):
-    """v2.12 软件安装申请闭环：员工建单从软件目录选择 → 快照进工单；目录登录即可读。"""
+    """软件安装申请闭环：员工建单从软件目录选择 → 快照进工单；目录登录即可读。"""
     sw = client.post(
         "/api/softwares",
         json={"name": "MT-BP 平板投屏", "category": "办公软件", "license_type": "免费商用", "description": "会议室投屏工具", "source_type": "软件官网", "source_url": "https://mt.example.com"},
@@ -573,7 +573,7 @@ def _cleanup_ticket(tid: int) -> None:
 
 
 def test_finish_by_engineer_and_comment_edit(client, admin_headers, employee_headers):
-    """v2.12 工程师完结（finish）：直接 processing→resolved、solution 追加式；评论编辑与已修改标记。"""
+    """工程师完结（finish）：直接 processing→resolved、solution 追加式；评论编辑与已修改标记。"""
     # 工程师处理中 → 直接完结（不经过待确认）
     r = client.post("/api/tickets", json={"title": "完结测试-处理中", "description": "x", "category": "其他问题"}, headers=employee_headers)
     tid = r.json()["id"]
@@ -606,7 +606,7 @@ def test_finish_by_engineer_and_comment_edit(client, admin_headers, employee_hea
 
 
 def test_finish_feedback_required(client, admin_headers, employee_headers):
-    """v2.12 完结留痕分级（finish 动作）：耗时 >1h 两项必填；30min~1h 反馈必填；<30min 均选填；方案追加式。"""
+    """完结留痕分级（finish 动作）：耗时 >1h 两项必填；30min~1h 反馈必填；<30min 均选填；方案追加式。"""
 
     def _accept(tid):
         client.post("/api/tickets/" + str(tid) + "/transition", json={"action": "accept"}, headers=admin_headers)

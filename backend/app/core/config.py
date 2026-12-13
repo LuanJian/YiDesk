@@ -169,7 +169,7 @@ class SlaConfig(BaseModel):
 
 class DispatchWeightConfig(BaseModel):
 
-    """算法派单打分权重（v2.1）：score = 加权和，越大越优先。"""
+    """算法派单打分权重：score = 加权和，越大越优先。"""
 
     close: float = 3.0    # 完结率（解决且未被重开 / 已完结）
 
@@ -183,7 +183,7 @@ class DispatchWeightConfig(BaseModel):
 
     reopen: float = 1.0   # 重开率（惩罚项）
 
-    sla_urgent: float = 1.0  # SLA 紧迫度（惩罚项：名下最紧急单的剩余时间越少扣越多，v2.8）
+    sla_urgent: float = 1.0  # SLA 紧迫度（惩罚项：名下最紧急单的剩余时间越少扣越多）
 
 class DispatchConfig(BaseModel):
 
@@ -193,7 +193,7 @@ class DispatchConfig(BaseModel):
 
     max_open: int = 8  # 工程师未结工单上限：粘性选中的人超载则回退轮询
 
-    # v2.1 算法派单：round_robin 轮询（默认，行为同 v2.0）| weighted 按负载+绩效加权打分
+    # 算法派单：round_robin 轮询（默认）| weighted 按负载+绩效加权打分
 
     mode: str = "round_robin"
 
@@ -203,7 +203,7 @@ class DispatchConfig(BaseModel):
 
     min_samples: int = 5    # 样本少于该值的工程师不参与加权（退回轮询，防冷启动偏差）
 
-    # v2.4 分派按岗位路由：分类 → 岗位（remote/field）；映射未覆盖的分类不限制岗位。
+    # 分派按岗位路由：分类 → 岗位（remote/field）；映射未覆盖的分类不限制岗位。
 
     # 岗位过滤后池为空时回退不过滤（避免无对应岗位人员时死锁）
 
@@ -237,7 +237,7 @@ class DispatchConfig(BaseModel):
 
     deferred_minutes: int = 15
 
-    # v2.7 派单引擎 v2：
+    # 派单引擎 v2：
 
     #   long_task_minutes —— 预估时长 ≥ 该值的工单视为长耗时（隔离/打散依据）
 
@@ -297,13 +297,13 @@ class AlertsConfig(BaseModel):
 
 class WebhookConfig(BaseModel):
 
-    """开放平台 Webhook（v2.2）：默认仅 https 且拒绝内网地址（SSRF 防护）。"""
+    """开放平台 Webhook：默认仅 https 且拒绝内网地址（SSRF 防护）。"""
 
     allow_private_network: bool = False  # 内网对接（ITSM/CRM 多在内网）时开启
 
 class AdIntegrationConfig(BaseModel):
 
-    """AD 域操作联动（v2.2）：任务由域内代理机（AdJobRunner.ps1）拉取执行。"""
+    """AD 域操作联动：任务由域内代理机（AdJobRunner.ps1）拉取执行。"""
 
     enabled: bool = False
 
@@ -313,7 +313,7 @@ class AdIntegrationConfig(BaseModel):
 
 class PriorityMatrixConfig(BaseModel):
 
-    """优先级矩阵（v2.8）：影响范围 × 紧急程度 → 自动计算优先级，避免提交人主观拔高。"""
+    """优先级矩阵：影响范围 × 紧急程度 → 自动计算优先级，避免提交人主观拔高。"""
 
     company: dict[str, str] = Field(
 
@@ -335,7 +335,7 @@ class PriorityMatrixConfig(BaseModel):
 
 class AdAuthConfig(BaseModel):
 
-    """PC 端 AD 域认证（v2.10）：本地账密验证失败时回退 LDAP 域验证，成功自动建号。"""
+    """PC 端 AD 域认证：本地账密验证失败时回退 LDAP 域验证，成功自动建号。"""
 
     enabled: bool = False
 

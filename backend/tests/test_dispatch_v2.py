@@ -1,4 +1,4 @@
-"""派单引擎 v2 测试（v2.7）：关键词直派/改判/回退、预估时长隔离打散、严格值班、请假过滤、部门路由、公海认领、登录限流。
+"""派单引擎测试：关键词直派/改判/回退、预估时长隔离打散、严格值班、请假过滤、部门路由、公海认领、登录限流。
 
 专用用户 dv 前缀 + DV_* 分类；值班表/派单配置用例内临时修改并恢复。
 """
@@ -323,7 +323,7 @@ def test_pool_claim_and_login_rate_limit(client, admin_h, emp_h, es_users):
 
 
 def test_employee_merge_own_duplicates(client, admin_h, emp_h, es_users):
-    """v2.10 合并提醒：员工 15 分钟内重复扫码单可自行合并到原单（后端权限放开）。"""
+    """合并提醒：员工 15 分钟内重复扫码单可自行合并到原单（后端权限放开）。"""
     t_old = client.post("/api/tickets", json={"title": "重复-原单", "category": CAT}, headers=emp_h).json()
     t_new = client.post("/api/tickets", json={"title": "重复-新单", "category": CAT}, headers=emp_h).json()
     # 其他人的单不能被该员工合并（API 层 403）
@@ -338,7 +338,7 @@ def test_employee_merge_own_duplicates(client, admin_h, emp_h, es_users):
 
 
 def test_engineer_category_rules_sync(client, admin_h, emp_h, es_users):
-    """v2.11 分类分派规则·工程师视角：选人勾分类 → 同步 DispatchRule（勾选启用/取消移出/池空删规则）。"""
+    """分类分派规则·工程师视角：选人勾分类 → 同步 DispatchRule（勾选启用/取消移出/池空删规则）。"""
     from sqlalchemy import select as _select
 
     from app.models.database import create_session

@@ -1,4 +1,4 @@
-"""数据看板聚合服务（v2.3）：日期区间 + 日/月/年粒度的工单分析。
+"""数据看板聚合服务：日期区间 + 日/月/年粒度的工单分析。
 
 沿用「Python 内存聚合」模式（内网数据量小）；口径：
 
@@ -190,7 +190,7 @@ def _avg(values: list[float]) -> float | None:
 
 def _resolve_minutes(t: Ticket) -> float | None:
 
-    """v2.12 接入工作日历：解决时长剔除非工作时间，再减 SLA 挂起时长。"""
+    """接入工作日历：解决时长剔除非工作时间，再减 SLA 挂起时长。"""
 
     if not t.resolved_at or not t.created_at:
 
@@ -262,7 +262,7 @@ def dashboard(
 
             tickets = [t for t in tickets if t.creator and t.creator.department == department]
 
-        # v2.1 类目数据权限：工程师只能看授权类目范围
+        # 类目数据权限：工程师只能看授权类目范围
 
         return [t for t in tickets if _scope_ok(user, t.category)]
 

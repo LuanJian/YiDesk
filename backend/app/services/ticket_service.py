@@ -96,7 +96,7 @@ def get_sla_minutes(db: Session, priority: str) -> tuple[int, int]:
 
 def validate_custom_fields(db: Session, category: str, custom_fields: dict) -> None:
 
-    """v2.1 模板字段校验：可见性级联 + 必填（后端强制，防绕过前端）。
+    """模板字段校验：可见性级联 + 必填（后端强制，防绕过前端）。
 
     隐藏字段带了值 → 400；可见的必填字段为空 → 400。无模板的分类跳过。
 
@@ -190,7 +190,7 @@ def create_ticket(
 
         raise TransitionError("无效的优先级")
 
-    # v2.8 优先级矩阵：影响范围 × 紧急程度 → 自动计算优先级（覆盖手选值，防主观拔高）
+    # 优先级矩阵：影响范围 × 紧急程度 → 自动计算优先级（覆盖手选值，防主观拔高）
 
     if impact and urgency:
 
@@ -204,7 +204,7 @@ def create_ticket(
 
             priority = computed
 
-    # v2.1 模板字段校验：级联可见性 + 必填（防绕过前端）；
+    # 模板字段校验：级联可见性 + 必填（防绕过前端）；
 
     # IM 等无结构化表单的渠道传 validate_fields=False（无法填自定义字段，不做必填拦截）
 
@@ -212,7 +212,7 @@ def create_ticket(
 
         validate_custom_fields(db, category or "其他", custom_fields or {})
 
-    # v2.0 提出者：代报修时记录实际报修人（自己报自己 = 不设）
+    # 提出者：代报修时记录实际报修人（自己报自己 = 不设）
 
     requester: User | None = None
 
@@ -256,7 +256,7 @@ def create_ticket(
 
     resp_m, res_m = get_sla_minutes(db, t.priority)
 
-    # v2.2 审批节点：模板开启审批时先挂起在「待审批」，SLA 自审批通过起算
+    # 审批节点：模板开启审批时先挂起在「待审批」，SLA 自审批通过起算
 
     from app.models.system import TicketTemplate
 
@@ -280,7 +280,7 @@ def create_ticket(
 
         t.status = STATUS_APPROVAL
 
-    # v2.7 预估时长快照（模板配置，长耗时隔离/打散依据）
+    # 预估时长快照（模板配置，长耗时隔离/打散依据）
 
     t.estimated_minutes = max(0, tpl.estimated_minutes or 0) if tpl else 0
 
@@ -360,7 +360,7 @@ def create_ticket(
 
 def _emit_webhook(db: Session, event: str, ticket: Ticket) -> None:
 
-    """v2.2 Webhook 事件出口：失败不影响主流程。"""
+    """Webhook 事件出口：失败不影响主流程。"""
 
     try:
 
@@ -392,7 +392,7 @@ def edit_ticket(
 
 ) -> Ticket:
 
-    """v2.0 工单编辑：员工可在受理前改自己的单，工程师/管理员随时可改未结单。
+    """工单编辑：员工可在受理前改自己的单，工程师/管理员随时可改未结单。
 
     逐字段留痕；优先级变化按新优先级重算 SLA 时限（从当前时刻起）。
 
@@ -464,7 +464,7 @@ def edit_ticket(
 
     return ticket
 
-# ---- SLA 挂起 / 解挂（v2.0） ----
+# ---- SLA 挂起 / 解挂 ----
 
 def suspend_sla(db: Session, *, ticket: Ticket, actor: User, note: str = "") -> TicketEvent:
 
@@ -590,7 +590,7 @@ def resume_sla(db: Session, *, ticket: Ticket, actor: User) -> TicketEvent:
 
     return ev
 
-# ---- 工单关注（v2.0） ----
+# ---- 工单关注 ----
 
 def follow_ticket(db: Session, *, ticket: Ticket, actor: User) -> None:
 
@@ -664,7 +664,7 @@ def _check_permission(action: str, ticket: Ticket, actor: User) -> None:
 
     if action == "close":
 
-        # v2.11：关闭工单仅限发起人或管理员（工程师无主动关单权限）
+        # 关闭工单仅限发起人或管理员（工程师无主动关单权限）
 
         if not (is_creator or actor.role == "admin"):
 
@@ -676,7 +676,7 @@ def _check_permission(action: str, ticket: Ticket, actor: User) -> None:
 
     if action == "finish":
 
-        # v2.12 工程师直接完结：处理完问题一次性归档解决方案并反馈提交人
+        # 工程师直接完结：处理完问题一次性归档解决方案并反馈提交人
 
         if not staff:
 
@@ -738,7 +738,7 @@ def apply_transition(
 
     elif action in ("finish", "confirm_resolved"):
 
-        # v2.12 完结留痕：解决方案**追加式归档**（管理员/工程师只能在已有内容上补充【补充】段，
+        # 完结留痕：解决方案**追加式归档**（管理员/工程师只能在已有内容上补充【补充】段，
 
         # 不能改写他人/前次内容）；反馈处理结果写入事件展示给提交人并随通知发送。
 
@@ -772,7 +772,7 @@ def apply_transition(
 
     elif action == "approve":
 
-        # v2.2 审批通过：SLA 从此刻起算；按模板配置触发 AD 联动任务
+        # 审批通过：SLA 从此刻起算；按模板配置触发 AD 联动任务
 
         from app.services.business_time import add_business_minutes
 
@@ -934,7 +934,7 @@ def assign_ticket(
 
     if is_reassign and not reason.strip():
 
-        # v2.4.1 改派必填原因（留痕审计）
+        # 改派必填原因（留痕审计）
 
         raise TransitionError("改派必须填写原因，便于审计追溯")
 
@@ -946,7 +946,7 @@ def assign_ticket(
 
     if is_reassign:
 
-        ticket.transferred = True  # v2.9 转交标记（改派/认领）
+        ticket.transferred = True  # 转交标记（改派/认领）
 
     if ticket.status == STATUS_PENDING:
 
@@ -1034,7 +1034,7 @@ def _assignee_queue_ahead(db: Session, ticket: Ticket) -> int | None:
 
 def escalate_ticket(db: Session, *, ticket: Ticket, actor: User) -> dict:
 
-    """员工加急（v2.6）：标记加急 + 推送处理人；处理人排队 >2 单时广播其他工程师可转办。
+    """员工加急：标记加急 + 推送处理人；处理人排队 >2 单时广播其他工程师可转办。
 
     与催单共用 30 分钟频控（同一 URGE 事件序列）；未指派工单直接广播认领。
 
@@ -1082,7 +1082,7 @@ def escalate_ticket(db: Session, *, ticket: Ticket, actor: User) -> dict:
 
             raise TransitionError("已加急过，请稍后再试（30 分钟内仅一次）")
 
-    # v2.12 统一加急逻辑：30 分钟内仅催当前工程师；超过 30 分钟广播其他工程师协助；
+    # 统一加急逻辑：30 分钟内仅催当前工程师；超过 30 分钟广播其他工程师协助；
 
     # 未指派直接广播认领（不再按处理人排队数判断）。
 
@@ -1126,7 +1126,7 @@ def escalate_ticket(db: Session, *, ticket: Ticket, actor: User) -> dict:
 
 def urgent_queue_visible(db: Session, ticket: Ticket) -> bool:
 
-    """加急单是否对其他工程师可见可转办（v2.12）：超 30 分钟未解决或未指派即可见。"""
+    """加急单是否对其他工程师可见可转办：超 30 分钟未解决或未指派即可见。"""
 
     if not ticket.urgent or not ticket.is_open:
 
@@ -1422,7 +1422,7 @@ def _open_low_score_followup(db: Session, ticket: Ticket, rater: User, stars: in
 
 def my_accessible_ticket(db: Session, ticket_id: int, user: User) -> Ticket | None:
 
-    """工单可见性：员工看自己/被代报的；部门管理员（v2.8）可看本部门；工程师按类目权限过滤；管理员全量。"""
+    """工单可见性：员工看自己/被代报的；部门管理员可看本部门；工程师按类目权限过滤；管理员全量。"""
 
     t = db.get(Ticket, ticket_id)
 
@@ -1438,7 +1438,7 @@ def my_accessible_ticket(db: Session, ticket_id: int, user: User) -> Ticket | No
 
         return t
 
-    # v2.8 部门管理员（员工）：本部门工单可见
+    # 部门管理员（员工）：本部门工单可见
 
     if user.role == "employee" and user.dept_admin and user.department:
 

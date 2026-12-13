@@ -44,7 +44,7 @@ def list_assets(
 
     category: str | None = None,
 
-    categories: str | None = None,  # v2.12 设备管理页签过滤：逗号分隔多值，如 电脑,显示器
+    categories: str | None = None,  # 设备管理页签过滤：逗号分隔多值，如 电脑,显示器
 
     db: Session = Depends(get_db),
 
@@ -256,7 +256,7 @@ def recover_asset(
 
 ):
 
-    """资产回收（v2.4，现场运维）：清空使用人 → 状态改闲置 → 备注与操作记录留痕。"""
+    """资产回收（现场运维）：清空使用人 → 状态改闲置 → 备注与操作记录留痕。"""
 
     from app.models.user import utcnow
 
@@ -342,7 +342,7 @@ class ActionIn(BaseModel):
 
     owner_id: int | None = None
 
-    parts: list[dict] = []  # v2.12 维修拆装部件 [{name, sn, direction: add|remove, note}]
+    parts: list[dict] = []  # 维修拆装部件 [{name, sn, direction: add|remove, note}]
 
 ACTION_EFFECTS = {
 
@@ -372,7 +372,7 @@ def asset_action(
 
 ):
 
-    """资产生命周期动作（v2.7）：领用/归还/送修/修复完成/报废/备注，全部留痕。"""
+    """资产生命周期动作：领用/归还/送修/修复完成/报废/备注，全部留痕。"""
 
     from app.models.asset_event import AssetEvent as _AE
 
@@ -402,7 +402,7 @@ def asset_action(
 
         a.owner_id = None
 
-    # v2.12 维修拆装部件留痕：parts 里每条 {name, sn, direction: add|remove, note}
+    # 维修拆装部件留痕：parts 里每条 {name, sn, direction: add|remove, note}
 
     parts = [p for p in body.parts if isinstance(p, dict) and str(p.get("name", "")).strip()]
 

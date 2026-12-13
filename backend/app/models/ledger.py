@@ -322,11 +322,11 @@ class ComplianceRecord(Base):
 
 class SoftwareItem(Base):
 
-    """v2.11 软件列表：公司允许安装的软件目录（软件管理页），供工程师确认装软范围。
+    """软件列表：公司允许安装的软件目录（软件管理页），供工程师确认装软范围。
 
     授权类型：完全免费 / 部分免费 / 开源软件 / 免费商用；
 
-    来源分三类（软件官网/项目地址/三方网站）+ 可点击跳转的 URL（v2.12 结构化）。
+    来源分三类（软件官网/项目地址/三方网站）+ 可点击跳转的 URL（结构化）。
 
     """
 
@@ -350,9 +350,9 @@ class SoftwareItem(Base):
 
     positions: Mapped[str] = mapped_column(String(256), default="")  # 适用岗位（逗号分隔，空=全部）
 
-    source_type: Mapped[str] = mapped_column(String(16), default="软件官网")  # v2.12 来源类型
+    source_type: Mapped[str] = mapped_column(String(16), default="软件官网")  # 来源类型
 
-    source_url: Mapped[str] = mapped_column(String(512), default="")  # v2.12 来源地址（扫码可点击跳转）
+    source_url: Mapped[str] = mapped_column(String(512), default="")  # 来源地址（扫码可点击跳转）
 
     enabled: Mapped[bool] = mapped_column(Boolean, default=True)
 

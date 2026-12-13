@@ -1,4 +1,4 @@
-"""开放平台 API（v2.2）：
+"""开放平台 API：
 
 - /api/webhooks：Webhook 订阅管理（admin）+ 投递记录 + 测试投递
 

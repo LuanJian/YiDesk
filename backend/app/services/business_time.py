@@ -1,6 +1,6 @@
 """工作日历 SLA 计算。
 
-work_hours.enabled=false（默认）→ 7x24 自然时间，行为与 v1.1 一致；
+work_hours.enabled=false（默认）→ 7x24 自然时间，行为与  一致；
 
 enabled=true → SLA 时限按工作时间推进（跳过非工作日与下班时段）。
 

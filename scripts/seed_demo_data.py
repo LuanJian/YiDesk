@@ -1,4 +1,4 @@
-"""演示数据生成（第三十八批+）：各功能页面 25+ 条覆盖数据，便于浏览测试。
+"""演示数据生成：各功能页面 25+ 条覆盖数据，便于浏览测试。
 
 用法：cd backend && ./.venv/bin/python ../scripts/seed_demo_data.py
 幂等性：按「演示数据」特征编号（DEMO- 前缀 / T38 已用编号）跳过已存在项，可重复执行。
@@ -31,7 +31,7 @@ init_engine(get_config().resolved_database_url())
 from app.models.database import get_engine  # noqa: E402
 from app.models.upgrade import ensure_columns  # noqa: E402
 
-ensure_columns()  # 第三十九批：equipment_list/check_cycle_unit/value 等新列补齐后再造数
+ensure_columns()  # 新列（equipment_list 等）补齐后再造数
 
 from app.models.asset_event import AssetEvent  # noqa: E402
 from app.models.knowledge import Asset, KnowledgeArticle  # noqa: E402
@@ -273,7 +273,7 @@ def main() -> None:
         else:
             print("加急/匿名单：已存在，跳过")
 
-        # ---- 5. 资产 25 台（第四十一批：品牌/型号分列） ----
+        # ---- 5. 资产 25 台（品牌/型号分列） ----
         if db.query(Asset).filter(Asset.asset_tag.like("DEMO-%")).count() == 0:
             today = (now_utc() + timedelta(hours=SH_TZ_HOURS)).date()
             asset_spec = []
@@ -316,7 +316,7 @@ def main() -> None:
                     owner_id=secrets.choice(new_staff).id if st == "在用" else None,
                     note=note, expire_date=exp, expire_warned=False,
                     model=model, vendor=vendor,
-                    # 第四十一批：最近检测时间（模拟此前在线检测过）
+                    # 最近检测时间（模拟此前在线检测过）
                     last_checked_at=now_utc() - timedelta(days=_ri(0, 14), hours=_ri(0, 12)) if st != "报废" else None,
                 )
                 db.add(a)
@@ -343,7 +343,7 @@ def main() -> None:
                 nd_spec.append((f"DEMO-AC-{i:02d}", "AC 控制器", "锐捷", f"WS-{6008 + i}", f"10.253.0.{i}", "在线" if i == 1 else "停用", "机房", 22))
             for name, dtype, vendor, model, ip, st, loc, port in nd_spec:
                 checked = now_utc() - timedelta(hours=_ri(1, 10))
-                # 第四十一批：资产编号（与名称一致，DEMO-SW-01 等）与保修到期日（部分设备 90/150/365 天后）
+                # 资产编号（与名称一致，DEMO-SW-01 等）与保修到期日（部分设备 90/150/365 天后）
                 nd_exp = (today + timedelta(days=secrets.choice([90, 150, 365, 420]))).isoformat() if _ri(0, 9999) / 10000 < 0.4 else None
                 db.add(NetworkDevice(
                     name=name, device_type=dtype, vendor=vendor, model=model, ip=ip,
@@ -672,7 +672,7 @@ def main() -> None:
         else:
             print("合规巡检：演示数据已存在，跳过")
 
-        # ---- 16. 第三十九批补充：会议室设备列表 + 巡检周期单位 + 全时段全部门预约 ----
+        # ---- 16. 补充：会议室设备列表 + 巡检周期单位 + 全时段全部门预约 ----
         import json as _json
 
         if db.query(MeetingRoom).filter(MeetingRoom.equipment_list == "[]").count() > 0 or db.query(MeetingBooking).filter(MeetingBooking.title.like("【演示39】%")).count() == 0:
@@ -727,9 +727,9 @@ def main() -> None:
                     created_at=now_utc() - timedelta(days=1),
                 ))
             db.commit()
-            print(f"第三十九批预约：历史 +{n39} 条（全时段/全部门）+ 未来 12 条")
+            print(f"预约历史 +{n39} 条（全时段/全部门）+ 未来 12 条")
         else:
-            print("第三十九批补充：已存在，跳过")
+            print("补充项已存在，跳过")
 
         # ---- 汇总 ----
         counts = {

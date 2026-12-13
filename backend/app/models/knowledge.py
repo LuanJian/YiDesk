@@ -26,11 +26,11 @@ class KnowledgeArticle(Base):
 
     category: Mapped[str] = mapped_column(String(32), default="常见问题")
 
-    problem: Mapped[str] = mapped_column(Text, default="")  # v2.12 问题描述（详细说明问题现象）
+    problem: Mapped[str] = mapped_column(Text, default="")  # 问题描述（详细说明问题现象）
 
     tags: Mapped[str] = mapped_column(String(200), default="")  # 逗号分隔
 
-    source: Mapped[str] = mapped_column(String(256), default="")  # v2.11 信息来源：自述/官方文档/链接/内部 Wiki 等
+    source: Mapped[str] = mapped_column(String(256), default="")  # 信息来源：自述/官方文档/链接/内部 Wiki 等
 
     # 匿名可见——勾选后未登录员工可在登录页「常见问题」公开页看到该文章
 
@@ -110,7 +110,7 @@ class Asset(Base):
 
     vendor: Mapped[str] = mapped_column(String(64), default="")
 
-    driver_url: Mapped[str] = mapped_column(String(512), default="")  # v2.12 驱动下载地址
+    driver_url: Mapped[str] = mapped_column(String(512), default="")  # 驱动下载地址
 
     # 资产到期（维保/租期等）YYYY-MM-DD；expire_warned 防重复提醒，改期时由服务层重置
 
@@ -130,7 +130,7 @@ class Asset(Base):
 
     owner: Mapped[User | None] = relationship(lazy="joined")
 
-    # v2.7 资产操作记录（全生命周期留痕）：随资产删除级联清理
+    # 资产操作记录（全生命周期留痕）：随资产删除级联清理
 
     events: Mapped[list["AssetEvent"]] = relationship(
 

@@ -8,7 +8,7 @@
 
         <el-input v-model="userQ" placeholder="搜索用户" clearable style="width: 200px" @keyup.enter="loadUsers" @clear="loadUsers" />
 
-        <!-- v2.12 新增筛选：角色 / 岗位 / 部门 -->
+        <!--  新增筛选：角色 / 岗位 / 部门 -->
 
         <el-select v-model="userFilter.role" placeholder="全部角色" clearable style="width: 140px" @change="loadUsers">
 
@@ -46,7 +46,7 @@
 
       <el-table :data="pagedUsers" v-loading="userLoading" stripe size="small" class="settings-table">
 
-        <!-- v2.12 列顺序：账户状态 → 账户 → 姓名 → 角色 → 部门 → 岗位 → IM绑定 → 操作 -->
+        <!--  列顺序：账户状态 → 账户 → 姓名 → 角色 → 部门 → 岗位 → IM绑定 → 操作 -->
 
         <el-table-column label="账户状态" width="90" fixed="left">
 
@@ -446,7 +446,7 @@
 
     </el-tab-pane>
 
-    <!-- 数据备份（v2.5） -->
+    <!-- 数据备份 -->
 
     <el-tab-pane label="数据备份" name="backup" lazy>
 
@@ -544,7 +544,7 @@
 
       <OpenPlatformSettings />
 
-      <!-- 邮件推送配置（v2.10） -->
+      <!-- 邮件推送配置 -->
 
       <el-divider style="margin: 16px 0" />
 
@@ -815,7 +815,7 @@
 
         </el-select>
 
-        <div class="hint">限定该工程师可见/可派单的工单类目，留空不限制（v2.1）</div>
+        <div class="hint">限定该工程师可见/可派单的工单类目，留空不限制</div>
 
       </el-form-item>
 
@@ -865,7 +865,7 @@ const isMobile = typeof window !== 'undefined' && window.matchMedia('(max-width:
 
 import OrgSettings from '@/components/OrgSettings.vue'
 
-// v2.12 部门字典联动：用户编辑部门改为下拉（选项来自「部门与岗位」字典），新部门保存后自动沉淀
+//  部门字典联动：用户编辑部门改为下拉（选项来自「部门与岗位」字典），新部门保存后自动沉淀
 
 const orgDepts = ref<string[]>([])
 
@@ -1101,7 +1101,7 @@ async function copyGate(text: string) {
 
 }
 
-// ---- 邮件推送配置（v2.10） ----
+// ---- 邮件推送配置 ----
 
 const mailForm = reactive<any>({ enabled: false, smtp_host: '', smtp_port: 465, username: '', password: '', use_tls: true, from_addr: '', has_password: false })
 

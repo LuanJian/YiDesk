@@ -248,7 +248,7 @@ def test_submitters_and_satisfaction(client, admin_headers):
 
 
 def test_week_granularity(client, admin_headers):
-    """v2.12 周粒度：ISO 周分桶（2026-Wxx），区间环比正常返回。"""
+    """周粒度：ISO 周分桶（2026-Wxx），区间环比正常返回。"""
     qs = "start=2026-01-01&end=2026-12-31&granularity=week"
     r = client.get(f"/api/analytics/dashboard?{qs}", headers=admin_headers)
     assert r.status_code == 200, r.text

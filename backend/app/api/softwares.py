@@ -1,8 +1,8 @@
-"""软件列表 API（v2.11 软件管理页）：公司允许安装的软件目录。
+"""软件列表 API（软件管理页）：公司允许安装的软件目录。
 
 登录即可读（员工建单申请安装软件时需选择）；管理员维护。
 
-v2.12 来源结构化：source_type（软件官网/项目地址/三方网站）+ source_url（点击新标签页打开）；
+ 来源结构化：source_type（软件官网/项目地址/三方网站）+ source_url（点击新标签页打开）；
 
 支持按适用部门/适用岗位筛选（留空=全部部门的软件同样命中）。
 
@@ -104,9 +104,9 @@ def list_softwares(
 
     license_type: str | None = None,
 
-    dept: str | None = None,  # v2.12 适用部门筛选
+    dept: str | None = None,  # 适用部门筛选
 
-    position: str | None = None,  # v2.12 适用岗位筛选
+    position: str | None = None,  # 适用岗位筛选
 
     db: Session = Depends(get_db),
 

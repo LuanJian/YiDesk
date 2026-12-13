@@ -610,7 +610,7 @@ async function changePwd() {
 
   background: #1d2535; display: flex; flex-direction: column; transition: width 0.3s;
 
-  /* v2.12 修复：下拉 popper/loading 残留遮罩会覆盖侧边栏导致无法点击，置顶保证可交互 */
+  /*  修复：下拉 popper/loading 残留遮罩会覆盖侧边栏导致无法点击，置顶保证可交互 */
 
   position: relative; z-index: 3001;
 

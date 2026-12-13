@@ -1,4 +1,4 @@
-"""会议室预约管理 API（v2.12）。
+"""会议室预约管理 API。
 
 - 会议室 CRUD：管理员
 
@@ -64,7 +64,7 @@ class RoomIn(BaseModel):
 
     equipment_list: list[RoomEquipmentIn] = []
 
-    check_cycle_days: int = Field(default=0, ge=0, le=365)  # v2.12 兼容旧字段（周期天数）
+    check_cycle_days: int = Field(default=0, ge=0, le=365)  # 兼容旧字段（周期天数）
 
     # 巡检周期扩展——unit day/week/session + value（每 N 天/周/场次）
 
@@ -160,7 +160,7 @@ def _room_dict(db: Session, room: MeetingRoom) -> dict:
 
     d["latest_inspection"] = latest.to_dict() if latest else None
 
-    # v2.12 巡检周期超期信息（天）；扩展 unit：day/week/session
+    # 巡检周期超期信息（天）；扩展 unit：day/week/session
 
     d["check_cycle_days"] = room.check_cycle_days
 
@@ -468,7 +468,7 @@ def available_rooms(
 
 ):
 
-    """查询某天某时段空闲的会议室（v2.12 扫码预约冲突时推荐其他可约会议室）。"""
+    """查询某天某时段空闲的会议室（扫码预约冲突时推荐其他可约会议室）。"""
 
     try:
 
@@ -600,7 +600,7 @@ def _booking_core(db: Session, user: User, *, room_id: int, d: date_type, start:
 
     db.refresh(booking)
 
-    # v2.12 并发兜底：预检（读）不互斥，两请求可同时通过；插入后复查，
+    # 并发兜底：预检（读）不互斥，两请求可同时通过；插入后复查，
 
     # 同室同时段多条则保留最早一条、回滚其余
 
@@ -684,7 +684,7 @@ class RecurringIn(BaseModel):
 
 def create_recurring_bookings(body: RecurringIn, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
 
-    """周期性会议预约（v2.12）：从开始日期起每周同时段创建 weeks 场；冲突场次自动跳过并汇报。"""
+    """周期性会议预约：从开始日期起每周同时段创建 weeks 场；冲突场次自动跳过并汇报。"""
 
     try:
 
@@ -738,7 +738,7 @@ def create_recurring_bookings(body: RecurringIn, db: Session = Depends(get_db), 
 
 def meeting_stats(days: int = Query(default=30, ge=7, le=90), db: Session = Depends(get_db), _: User = Depends(require_staff)):
 
-    """会议室使用率统计（v2.12，仅管理员）：近 N 天按工作时段 08:00-20:00 折算占用率。"""
+    """会议室使用率统计（仅管理员）：近 N 天按工作时段 08:00-20:00 折算占用率。"""
 
     from datetime import datetime as _dt
 
@@ -824,7 +824,7 @@ def meeting_stats(days: int = Query(default=30, ge=7, le=90), db: Session = Depe
 
     rows.sort(key=lambda x: -x["hours_30"])
 
-    # v2.12 高峰时段（近 N 天预约按开始小时分布）与各部门使用频次
+    # 高峰时段（近 N 天预约按开始小时分布）与各部门使用频次
 
     hour_dist: dict[int, int] = defaultdict(int)
 
@@ -948,7 +948,7 @@ def cancel_booking(booking_id: int, db: Session = Depends(get_db), user: User = 
 
 def end_booking_early(booking_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
 
-    """提前结束：进行中的预约把结束时间改为当前时刻，立即释放会议室（v2.12 预约人扫码可操作）。"""
+    """提前结束：进行中的预约把结束时间改为当前时刻，立即释放会议室（预约人扫码可操作）。"""
 
     from datetime import datetime as _dt
 

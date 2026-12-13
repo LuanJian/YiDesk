@@ -1,4 +1,4 @@
-"""v1.2 功能测试：智能分派、值班表、相似/合并、知识推荐、工作日历。"""
+"""功能测试：智能分派、值班表、相似/合并、知识推荐、工作日历。"""
 from __future__ import annotations
 
 from datetime import datetime, timedelta
@@ -99,7 +99,7 @@ def test_similar_and_merge(client, admin_headers, employee_headers):
     similar = client.get(f"/api/tickets/{t2['id']}/similar", headers=employee_headers).json()["items"]
     assert any(s["id"] == t1["id"] for s in similar), "标题相似应被识别"
 
-    # v2.10 员工可合并「自己的重复单」（新→旧）；方向反了（旧→新，非重复场景）仍被拒
+    # 员工可合并「自己的重复单」（新→旧）；方向反了（旧→新，非重复场景）仍被拒
     assert (
         client.post(f"/api/tickets/{t1['id']}/merge", json={"target_id": t2["id"]}, headers=employee_headers).status_code
         == 403

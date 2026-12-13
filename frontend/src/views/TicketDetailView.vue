@@ -74,7 +74,7 @@
 
             <el-descriptions-item label="创建时间"><span class="nowrap">{{ fmtTime(ticket.created_at) }}</span></el-descriptions-item>
 
-            <!-- v2.12 响应/解决时限拆分独立单元格，并展示实际响应/解决时间 -->
+            <!--  响应/解决时限拆分独立单元格，并展示实际响应/解决时间 -->
 
             <el-descriptions-item label="响应时限">
 
@@ -106,7 +106,7 @@
 
             <el-descriptions-item v-if="ticket.custom_fields?.location" label="扫码位置">{{ ticket.custom_fields.location }}</el-descriptions-item>
 
-            <!-- v2.11 设备码信息拆分独立单元格：设备 / 位置 / IP 分行展示 -->
+            <!--  设备码信息拆分独立单元格：设备 / 位置 / IP 分行展示 -->
 
             <el-descriptions-item v-if="ticket.custom_fields?.device" label="扫码设备">{{ deviceText(ticket.custom_fields.device) }}</el-descriptions-item>
 
@@ -114,7 +114,7 @@
 
             <el-descriptions-item v-if="ticket.custom_fields?.device?.ip" label="设备 IP">{{ ticket.custom_fields.device.ip }}</el-descriptions-item>
 
-            <!-- v2.12 软件安装申请：快照展示软件名/授权类型/来源（闭环：申请→工单→安装） -->
+            <!--  软件安装申请：快照展示软件名/授权类型/来源（闭环：申请→工单→安装） -->
 
             <el-descriptions-item v-if="ticket.custom_fields?.software_list?.length" label="申请安装软件">
 
@@ -172,7 +172,7 @@
 
           </el-descriptions>
 
-          <!-- 附件（v2.9 移入上方框架，问题描述之后） -->
+          <!-- 附件（移入上方框架，问题描述之后） -->
 
           <el-card shadow="never" class="inner-card">
 
@@ -352,7 +352,7 @@
 
       <el-col :span="8">
 
-        <!-- v2.12 操作区移至右列顶部（评论沟通上方），全宽按钮便于触达 -->
+        <!--  操作区移至右列顶部（评论沟通上方），全宽按钮便于触达 -->
 
         <el-card shadow="never" class="block op-card">
 
@@ -520,7 +520,7 @@
 
     </el-dialog>
 
-    <!-- v2.12 完结弹窗（finish=工程师完结 / confirm_resolved=提交人确认），按耗时决定必填 -->
+    <!--  完结弹窗（finish=工程师完结 / confirm_resolved=提交人确认），按耗时决定必填 -->
 
     <el-dialog v-model="confirmVisible" :title="confirmAction === 'finish' ? '完结工单' : '确认已解决'" width="560px">
 
@@ -586,7 +586,7 @@
 
     </el-dialog>
 
-    <!-- v2.12 评论编辑弹窗 -->
+    <!--  评论编辑弹窗 -->
 
     <el-dialog v-model="editCommentVisible" title="编辑评论" width="520px">
 
@@ -642,7 +642,7 @@
 
     </el-dialog>
 
-    <!-- 编辑工单（v2.0） -->
+    <!-- 编辑工单 -->
 
     <el-dialog v-model="editVisible" title="编辑工单" width="560px">
 
@@ -688,7 +688,7 @@
 
     </el-dialog>
 
-    <!-- 搜索合并（v2.0）：按关键词/工单号找目标单 -->
+    <!-- 搜索合并：按关键词/工单号找目标单 -->
 
     <el-dialog v-model="mergeSearchVisible" title="搜索并合并工单" width="640px">
 
@@ -764,7 +764,7 @@ const commenting = ref(false)
 
 const commentEvents = computed(() => (ticket.value?.events || []).filter((e: any) => e.type === 'comment'))
 
-// v2.12 完结工单弹窗：解决方案（内部归档）+ 反馈处理结果（展示给提交人）
+//  完结工单弹窗：解决方案（内部归档）+ 反馈处理结果（展示给提交人）
 
 const confirmVisible = ref(false)
 
@@ -792,7 +792,7 @@ const sinkVisible = ref(false)
 
 const sinkForm = reactive<any>({ title: '', content: '', category: '常见问题' })
 
-// v2.0：编辑 / 关注 / SLA 挂起 / 搜索合并
+// 编辑 / 关注 / SLA 挂起 / 搜索合并
 
 const PRIORITY: Record<string, string> = { low: '低', medium: '中', high: '高', urgent: '紧急' }
 
@@ -1040,7 +1040,7 @@ const canUrge = computed(
 
 const canAssign = computed(() => auth.isStaff && isOpen.value)
 
-// ---- v2.12 完结工单弹窗（finish=工程师完结 / confirm_resolved=提交人确认）：耗时决定必填项 ----
+// ----  完结工单弹窗（finish=工程师完结 / confirm_resolved=提交人确认）：耗时决定必填项 ----
 
 const confirmAction = ref<'finish' | 'confirm_resolved'>('finish')
 
@@ -1084,7 +1084,7 @@ async function submitConfirm() {
 
 }
 
-// ---- v2.12 评论编辑（作者/管理员），编辑后时间线标注「已修改」 ----
+// ----  评论编辑（作者/管理员），编辑后时间线标注「已修改」 ----
 
 const editCommentVisible = ref(false)
 
@@ -1256,7 +1256,7 @@ async function doTransition(action: string, note: string, solution = '') {
 
 }
 
-/** v2.12 接单广场：未指派工单在详情页一键认领到自己名下 */
+/**  接单广场：未指派工单在详情页一键认领到自己名下 */
 
 async function claimTicket() {
 
@@ -1366,7 +1366,7 @@ async function submitAssign() {
 
   if (!assignEngineerId.value) return ElMessage.warning('请选择工程师')
 
-  // v2.4.1 改派（已有处理人且换成别人）必填原因
+  // 改派（已有处理人且换成别人）必填原因
 
   const reassign = !!ticket.value.assignee && ticket.value.assignee.id !== assignEngineerId.value
 

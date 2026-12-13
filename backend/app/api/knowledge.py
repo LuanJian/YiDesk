@@ -30,7 +30,7 @@ def list_articles(
 
     category: str | None = None,
 
-    sort: str = "updated",  # updated（默认）/ heat（按关联工单数热度降序，v2.9）
+    sort: str = "updated",  # updated（默认）/ heat（按关联工单数热度降序）
 
     db: Session = Depends(get_db),
 
@@ -68,7 +68,7 @@ def list_articles(
 
     if sort == "heat":
 
-        # v2.9 热度：与历史工单标题匹配的工单数量（文章标题/标签词命中工单标题计 1 次）
+        # 热度：与历史工单标题匹配的工单数量（文章标题/标签词命中工单标题计 1 次）
 
         from app.models.ticket import Ticket
 

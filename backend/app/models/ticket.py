@@ -26,7 +26,7 @@ STATUS_RESOLVED = "resolved"        # 已解决
 
 STATUS_CLOSED = "closed"            # 已关闭
 
-STATUS_APPROVAL = "pending_approval"  # v2.2 待审批（模板开启审批节点，主管通过后才受理）
+STATUS_APPROVAL = "pending_approval"  # 待审批（模板开启审批节点，主管通过后才受理）
 
 STATUS_LABELS = {
 
@@ -62,7 +62,7 @@ ACTIONS = {
 
     "confirm_resolved": {STATUS_CONFIRM: STATUS_RESOLVED},         # 发起人确认解决
 
-    # v2.12 工程师直接完结：处理完问题一次性填解决方案（内部归档）与反馈处理结果
+    # 工程师直接完结：处理完问题一次性填解决方案（内部归档）与反馈处理结果
 
     "finish": {STATUS_PROCESSING: STATUS_RESOLVED, STATUS_CONFIRM: STATUS_RESOLVED},
 
@@ -70,7 +70,7 @@ ACTIONS = {
 
     "reopen": {STATUS_CLOSED: STATUS_PROCESSING, STATUS_RESOLVED: STATUS_PROCESSING},  # 重开
 
-    # v2.2 审批节点
+    # 审批节点
 
     "approve": {STATUS_APPROVAL: STATUS_PENDING},   # 主管审批通过 → 进入待受理（SLA 从此刻起算）
 
@@ -100,13 +100,13 @@ class Ticket(Base):
 
     assignee_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
 
-    # v2.0 提出者（代报修）：creator 是提交人，requester 是实际报修人
+    # 提出者（代报修）：creator 是提交人，requester 是实际报修人
 
     requester_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
 
     asset_id: Mapped[int | None] = mapped_column(ForeignKey("assets.id"), nullable=True)
 
-    # v1.2：模板自定义字段（JSON 对象）与合并目标
+    # 模板自定义字段（JSON 对象）与合并目标
 
     custom_fields: Mapped[str] = mapped_column(Text, default="{}")
 
@@ -136,7 +136,7 @@ class Ticket(Base):
 
     sla_escalated: Mapped[bool] = mapped_column(Boolean, default=False)
 
-    # v2.0 SLA 挂起：挂起时快照剩余分钟，解挂时按工作日历顺延重算
+    # SLA 挂起：挂起时快照剩余分钟，解挂时按工作日历顺延重算
 
     sla_suspended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
@@ -144,19 +144,19 @@ class Ticket(Base):
 
     sla_resolve_remaining: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
-    sla_suspended_total: Mapped[int] = mapped_column(Integer, default=0)  # 累计挂起分钟（v2.1 统计用）
+    sla_suspended_total: Mapped[int] = mapped_column(Integer, default=0)  # 累计挂起分钟（统计用）
 
-    # v2.6 加急：员工扫码页一键加急；处理人队列 >2 单时对其他工程师可见可转办
+    # 加急：员工扫码页一键加急；处理人队列 >2 单时对其他工程师可见可转办
 
     urgent: Mapped[bool] = mapped_column(Boolean, default=False)
 
     urgent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
-    # v2.7 预估处理时长（建单时从模板快照）：长耗时隔离/打散依据
+    # 预估处理时长（建单时从模板快照）：长耗时隔离/打散依据
 
     estimated_minutes: Mapped[int] = mapped_column(Integer, default=0)
 
-    # v2.9 转交标记：工单曾被改派/认领到当前处理人名下（「转交工单」筛选依据）
+    # 转交标记：工单曾被改派/认领到当前处理人名下（「转交工单」筛选依据）
 
     transferred: Mapped[bool] = mapped_column(Boolean, default=False)
 
@@ -322,7 +322,7 @@ class TicketEvent(Base):
 
     content: Mapped[str] = mapped_column(Text, default="")
 
-    edited: Mapped[bool] = mapped_column(Boolean, default=False)  # v2.12 评论编辑标记
+    edited: Mapped[bool] = mapped_column(Boolean, default=False)  # 评论编辑标记
 
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
@@ -354,7 +354,7 @@ class TicketEvent(Base):
 
 class TicketFollower(Base):
 
-    """v2.0 工单关注：工程师/主管跟单，状态变更与评论时收到通知。"""
+    """工单关注：工程师/主管跟单，状态变更与评论时收到通知。"""
 
     __tablename__ = "ticket_followers"
 

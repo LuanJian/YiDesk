@@ -1,4 +1,4 @@
-"""派单引擎 v2 API（v2.7，仅管理员）：关键词规则库 + 组织架构路由 + 部门/严格值班配置。"""
+"""派单引擎 API（仅管理员）：关键词规则库 + 组织架构路由 + 部门/严格值班配置。"""
 
 from __future__ import annotations
 
@@ -170,7 +170,7 @@ def delete_keyword_rule(rule_id: int, db: Session = Depends(get_db), _: User = D
 
     return {"ok": True}
 
-# ---- 分类分派规则·工程师视角（v2.11）：选工程师勾选其负责的分类，同步到底层 DispatchRule ----
+# ---- 分类分派规则·工程师视角：选工程师勾选其负责的分类，同步到底层 DispatchRule ----
 
 class EngineerCategoriesIn(BaseModel):
 

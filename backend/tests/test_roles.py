@@ -1,4 +1,4 @@
-"""岗位权限分级测试（v2.4）：权限矩阵 403 矩阵、me.perms、资产回收、分派岗位路由。
+"""岗位权限分级测试：权限矩阵 403 矩阵、me.perms、资产回收、分派岗位路由。
 
 专用用户 role 前缀 + RO_测试 分类，测试后清理；分派配置用例内临时修改并恢复。
 """
@@ -121,7 +121,7 @@ def test_me_perms_matrix(client, admin_headers, users):
     me_admin = client.get("/api/auth/me", headers=admin_headers).json()
 
     assert me_remote["ops_type"] == "remote"
-    # v2.11：全部工程师可管理资产、查看软件许可与网络设备
+    # 全部工程师可管理资产、查看软件许可与网络设备
     assert "licenses.read" in me_remote["perms"] and "assets.write" in me_remote["perms"]
     assert "assets.write" in me_field["perms"] and "licenses.read" in me_field["perms"]
     assert {"assets.read", "assets.write", "licenses.read", "devices.read", "analytics"} <= set(me_other["perms"])
@@ -130,7 +130,7 @@ def test_me_perms_matrix(client, admin_headers, users):
 
 
 def test_matrix_403_enforcement(client, admin_headers, users):
-    # 资产写：v2.11 起三类岗位都可管理
+    # 资产写： 起三类岗位都可管理
     a = client.post(
         "/api/assets",
         json={"asset_tag": "RO-PC-1", "name": "矩阵测试电脑", "category": "电脑"},
@@ -145,7 +145,7 @@ def test_matrix_403_enforcement(client, admin_headers, users):
     assert client.get("/api/assets", headers=_h(client, "roleRemote")).status_code == 200
     assert client.get("/api/assets", headers=_h(client, "roleOther")).status_code == 200
 
-    # 许可：v2.11 起全部工程师只读可看
+    # 许可： 起全部工程师只读可看
     assert client.get("/api/licenses", headers=_h(client, "roleRemote")).status_code == 200
     assert client.get("/api/licenses", headers=_h(client, "roleField")).status_code == 200
     # 设备：全部工程师只读、写仍限现场
@@ -243,7 +243,7 @@ def test_dispatch_ops_type_routing(client, admin_headers, employee_headers):
 
 
 def test_qr_ticket_ops_override(client, admin_headers, employee_headers):
-    """第二十七批+：扫码建单（位置码）强制岗位 qr_ops_type=field，覆盖分类映射（软件安装→remote）。"""
+    """扫码建单（位置码）强制岗位 qr_ops_type=field，覆盖分类映射（软件安装→remote）。"""
     from app.core.config import get_config
 
     r = client.post("/api/users", json={"username": "roleQrF", "name": "扫码现场员", "role": "engineer", "ops_type": "field", "password": "roleQr12345"}, headers=admin_headers)
@@ -269,7 +269,7 @@ def test_qr_ticket_ops_override(client, admin_headers, employee_headers):
 
 
 def test_scope_blocks_assign_but_self_claim(client, admin_headers, employee_headers):
-    """第二十七批+：类目权限语义——他人指派超范围 400，工程师自行转入（认领）不受限。"""
+    """类目权限语义——他人指派超范围 400，工程师自行转入（认领）不受限。"""
     # scope 仅「网络故障」的工程师
     r = client.post("/api/users", json={"username": "scopeNet", "name": "类目权限员", "role": "engineer", "ops_type": "other", "password": "scopeN12345"}, headers=admin_headers)
     assert r.status_code in (200, 201), r.text
@@ -292,7 +292,7 @@ def test_scope_blocks_assign_but_self_claim(client, admin_headers, employee_head
 
 
 def test_deferred_assign_flow(client, admin_headers, employee_headers):
-    """第二十七批+：「其他问题」延迟分派——建单不指派；超时扫描按负载/顺序分配。"""
+    """「其他问题」延迟分派——建单不指派；超时扫描按负载/顺序分配。"""
     from datetime import datetime as _dt, timedelta as _td
 
     from app.core.config import get_config
@@ -354,7 +354,7 @@ def test_deferred_assign_flow(client, admin_headers, employee_headers):
 
 
 def test_merged_source_sla_skipped(client, admin_headers, employee_headers):
-    """第二十九批：合并源单 SLA 随主工单承载——扫描跳过源单（无超时预警/升级噪音）。"""
+    """合并源单 SLA 随主工单承载——扫描跳过源单（无超时预警/升级噪音）。"""
     from datetime import datetime as _dt, timedelta as _td
 
     from app.models.database import create_session
@@ -423,7 +423,7 @@ def test_merged_source_sla_skipped(client, admin_headers, employee_headers):
 
 
 def test_engineer_freeze_flow(client, admin_headers, employee_headers):
-    """第二十八批+：工程师连续 3 次密码错误 → 自动冻结（仅管理员解冻）。"""
+    """工程师连续 3 次密码错误 → 自动冻结（仅管理员解冻）。"""
     r = client.post("/api/users", json={"username": "frzEng", "name": "冻结验收员", "role": "engineer", "password": FRZ_PWD}, headers=admin_headers)
     assert r.status_code in (200, 201), r.text
     e_id = r.json()["id"]

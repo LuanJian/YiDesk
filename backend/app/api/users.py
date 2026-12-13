@@ -26,7 +26,7 @@ router = APIRouter()
 
 def list_users(role: str | None = None, q: str | None = None, db: Session = Depends(get_db), _: User = Depends(require_staff)):
 
-    # v2.12 排序：管理员/工程师置顶，员工靠后（同级别按 id）
+    # 排序：管理员/工程师置顶，员工靠后（同级别按 id）
 
     # 系统内部账号（__anonymous__ 匿名扫码用户）不进用户管理列表
 
@@ -56,7 +56,7 @@ def list_users(role: str | None = None, q: str | None = None, db: Session = Depe
 
 def user_directory(q: str | None = None, db: Session = Depends(get_db), _: User = Depends(get_current_user)):
 
-    """全员通讯录（v2.0 代报修用）：仅返回 id/姓名/部门，全员可查。"""
+    """全员通讯录（代报修用）：仅返回 id/姓名/部门，全员可查。"""
 
     stmt = select(User).where(User.is_active.is_(True), User.username != "__anonymous__").order_by(User.name)
 

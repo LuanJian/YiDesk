@@ -55,7 +55,7 @@ def get_current_user(request: Request, db: Session = Depends(get_db)) -> User:
 
 def get_optional_user(request: Request, db: Session = Depends(get_db)) -> User | None:
 
-    """v2.11 扫码匿名提交：返回当前登录用户或 None（未认证不报错）。"""
+    """扫码匿名提交：返回当前登录用户或 None（未认证不报错）。"""
 
     auth = request.headers.get("Authorization", "")
 

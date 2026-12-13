@@ -14,7 +14,7 @@
 
     <template v-else-if="info">
 
-      <!-- ============ 会议室码分支（v2.12）：预约状态 / 设备说明 / 检查填报 ============ -->
+      <!-- ============ 会议室码分支：预约状态 / 设备说明 / 检查填报 ============ -->
 
       <template v-if="info.kind === 'room'">
 
@@ -116,7 +116,7 @@
 
               <span class="bk-booker">{{ b.booker?.name || '-' }}</span>
 
-              <!-- v2.12 预约人/管理员扫码可取消未开始的预约、提前结束进行中的会议 -->
+              <!--  预约人/管理员扫码可取消未开始的预约、提前结束进行中的会议 -->
 
               <template v-if="authed && (is_admin || b.booker?.id === me?.id)">
 
@@ -176,7 +176,7 @@
 
             </el-form-item>
 
-            <!-- v2.12 周期性预约：每周同一时段连建 N 场，冲突场次自动跳过 -->
+            <!--  周期性预约：每周同一时段连建 N 场，冲突场次自动跳过 -->
 
             <el-form-item label="重复">
 
@@ -442,7 +442,7 @@
 
           </el-form-item>
 
-          <!-- 审计补齐：扫码页软件安装申请与管理台对齐（数据源用公开软件目录，匿名/登录均可读） -->
+          <!-- 扫码页软件安装申请与管理台对齐（公开软件目录，匿名/登录均可读） -->
 
           <el-form-item v-if="form.category === '软件安装' && softwareCatalog.length" label="申请软件">
 
@@ -730,7 +730,7 @@ function fetchKbHits() {
 
 watch(() => [form.title, form.description], () => { fetchKbHits() })
 
-// v2.12 匿名跟进查询
+//  匿名跟进查询
 
 const trackForm = reactive({ no: '', code: '' })
 
@@ -760,7 +760,7 @@ async function trackTicket() {
 
 }
 
-// v2.11 匿名扫码：authed = 已登录；未登录的浏览器/微信访客按匿名提交（IM 容器内仍尝试免登）
+//  匿名扫码：authed = 已登录；未登录的浏览器/微信访客按匿名提交（IM 容器内仍尝试免登）
 
 const authed = computed(() => !!info.value?.authenticated)
 
@@ -778,7 +778,7 @@ const ticketListTitle = computed(() => {
 
 const showCreator = computed(() => info.value?.kind === 'device' || !authed.value)
 
-// ---- v2.12 会议室预约与检查 ----
+// ----  会议室预约与检查 ----
 
 const me = ref<any>(null)
 
@@ -804,7 +804,7 @@ async function submitBooking() {
 
     if ((bkForm.weeks || 1) > 1) {
 
-      // v2.12 周期性预约：每周同时段连建 N 场，冲突场次自动跳过
+      // 周期性预约：每周同时段连建 N 场，冲突场次自动跳过
 
       const res = await post('/api/meetings/bookings/recurring', {
 
@@ -850,7 +850,7 @@ async function submitBooking() {
 
   } catch (e: any) {
 
-    // v2.12 时段冲突（已约满）→ 列举其他可约会议室，一键切换预约
+    // 时段冲突（已约满）→ 列举其他可约会议室，一键切换预约
 
     if ((e.message || '').includes('冲突')) {
 
@@ -1138,7 +1138,7 @@ async function escalate(t: any) {
 
 onMounted(async () => {
 
-  // v2.11 匿名扫码：浏览器/微信未登录 → 匿名提交，不再强制跳登录页；
+  // 匿名扫码：浏览器/微信未登录 → 匿名提交，不再强制跳登录页；
 
   // IM 容器（钉钉/飞书/企微）内仍自动免登获取员工身份
 
@@ -1174,7 +1174,7 @@ async function load() {
 
     if (info.value.kind === 'room') {
 
-      // v2.12 会议室码：登录用户拉取个人信息（取消自己的预约用）；初始化检查表单
+      // 会议室码：登录用户拉取个人信息（取消自己的预约用）；初始化检查表单
 
       if (info.value.authenticated) {
 
@@ -1218,7 +1218,7 @@ async function load() {
 
     if (info.value.default_category) form.category = info.value.default_category
 
-    // v2.11 分类直接来自扫码页数据接口（匿名也能拿到），不再依赖 admin 接口
+    // 分类直接来自扫码页数据接口（匿名也能拿到），不再依赖 admin 接口
 
     if (info.value.categories?.length) categories.value = info.value.categories
 
@@ -1226,7 +1226,7 @@ async function load() {
 
   } catch (e: any) {
 
-    // v2.12 离线兜底：网络不可达时给出明确指引（区别于二维码无效）
+    // 离线兜底：网络不可达时给出明确指引（区别于二维码无效）
 
     if (e.status === 0 || (e.message || '').indexOf('网络') !== -1) {
 
@@ -1280,7 +1280,7 @@ async function onCategoryChange(category: string) {
 
 }
 
-// v2.1 字段级联：visible_if 指定的参照字段值在 in 列表内才显示
+//  字段级联：visible_if 指定的参照字段值在 in 列表内才显示
 
 function fieldVisible(f: any): boolean {
 
@@ -1378,7 +1378,7 @@ async function submit() {
 
     form.software_outside = ''
 
-    // v2.10 合并提醒：15 分钟内多次扫码提交 → 提示合并到原工单（在原单上追加修改）或保留新建
+    // 合并提醒：15 分钟内多次扫码提交 → 提示合并到原工单（在原单上追加修改）或保留新建
 
     if (t.recent_ticket) {
 
@@ -1484,7 +1484,7 @@ function goDetail(id: number) {
 
 .loading { padding: 40px; }
 
-/* v2.12 会议室 */
+/*  会议室 */
 
 .pre-wrap { white-space: pre-wrap; line-height: 1.8; color: #303133; font-size: 14px; }
 

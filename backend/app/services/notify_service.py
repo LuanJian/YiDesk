@@ -164,7 +164,7 @@ def notify_ticket_created(db: Session, ticket: Ticket, actor: User) -> None:
 
 def notify_transition(db: Session, ticket: Ticket, event_desc: str) -> None:
 
-    """状态变更：通知发起人（处理人是操作者时）与处理人；关注者同样订阅（v2.0）。"""
+    """状态变更：通知发起人（处理人是操作者时）与处理人；关注者同样订阅。"""
 
     title = f"工单 {ticket.no}｜{STATUS_LABELS.get(ticket.status, ticket.status)}"
 

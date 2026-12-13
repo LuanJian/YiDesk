@@ -168,7 +168,7 @@
 
         </el-table-column>
 
-        <el-table-column label="显示条件（v2.1 级联）" min-width="190">
+        <el-table-column label="显示条件（级联）" min-width="190">
 
           <template #default="{ row }">
 

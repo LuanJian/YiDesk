@@ -68,7 +68,7 @@ def test_knowledge_crud(client, admin_headers, engineer_headers, employee_header
     assert r.status_code == 200 and r.json()["total"] >= 1
 
     r = client.get(f"/api/knowledge/{aid}", headers=employee_headers)
-    assert r.status_code == 200  # v2.12 浏览计数已移除
+    assert r.status_code == 200  # 浏览计数已移除
 
     r = client.patch(f"/api/knowledge/{aid}", json={"title": "VPN 连接指南(新)", "content": "更新", "tags": [], "category": "网络"}, headers=engineer_headers)
     assert r.status_code == 200
@@ -80,7 +80,7 @@ def test_knowledge_crud(client, admin_headers, engineer_headers, employee_header
 
 
 def test_asset_crud(client, admin_headers, engineer_headers, employee_headers):
-    # v2.4 岗位分级：资产写操作属现场运维职责（eng1 默认远程岗），此处用管理员执行
+    # 岗位分级：资产写操作属现场运维职责（工程师默认远程岗），此处用管理员执行
     r = client.post(
         "/api/assets",
         json={"asset_tag": "PC-0001", "name": "行政部台式机", "category": "电脑", "location": "2F-201", "status": "在用"},
@@ -95,7 +95,7 @@ def test_asset_crud(client, admin_headers, engineer_headers, employee_headers):
 
     r = client.patch(f"/api/assets/{aid}", json={"asset_tag": "PC-0001", "name": "行政部台式机", "category": "电脑", "location": "3F", "status": "维修中", "owner_id": None, "note": ""}, headers=admin_headers)
     assert r.status_code == 200 and r.json()["status"] == "维修中"
-    # v2.11 岗位矩阵调整：全部工程师可管理资产（远程岗也可写）；员工仍不可写
+    # 岗位矩阵调整：全部工程师可管理资产（远程岗也可写）；员工仍不可写
     r = client.post("/api/assets", json={"asset_tag": "PC-X", "name": "x"}, headers=engineer_headers)
     assert r.status_code == 201
     assert client.delete(f"/api/assets/{r.json()['id']}", headers=admin_headers).status_code == 200  # 用后即清
@@ -119,7 +119,7 @@ def test_asset_crud(client, admin_headers, engineer_headers, employee_headers):
 
 
 def test_stats_timezone_shanghai(client, admin_headers):
-    """v2.12 修复：统计口径按 Asia/Shanghai——UTC 傍晚的单（上海次日凌晨）应计入「今日新建」。
+    """修复：统计口径按 Asia/Shanghai——UTC 傍晚的单（上海次日凌晨）应计入「今日新建」。
 
     修复前 today/week 按 UTC date 计算，上海早 8 点前会把昨晚的单错分到昨天。
     """

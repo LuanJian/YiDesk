@@ -1,4 +1,4 @@
-# IT 运维工单台 Docker Compose（v2.7 工程运维项）
+# IT 运维工单台 Docker Compose
 # 用法：
 #   1) 先构建前端：cd frontend && npm install && npm run build
 #   2) 准备配置：cp config.example.yaml config.yaml && vi config.yaml

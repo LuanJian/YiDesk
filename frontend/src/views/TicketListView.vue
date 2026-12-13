@@ -10,7 +10,7 @@
 
         <el-radio-button value="open" class="status-tab-item">等待处理</el-radio-button>
 
-        <!-- v2.12 自建工单仅管理员/工程师：用于记录员工口头求助但未走工单的补充场景 -->
+        <!--  自建工单仅管理员/工程师：用于记录员工口头求助但未走工单的补充场景 -->
 
         <el-radio-button v-if="auth.isStaff" value="mine" class="status-tab-item">自建工单</el-radio-button>
 
@@ -84,7 +84,7 @@
 
         </el-dropdown>
 
-        <!-- v2.11 导出仅管理员；更名「导出工单」 -->
+        <!--  导出仅管理员；更名「导出工单」 -->
 
         <el-button v-if="auth.isAdmin" class="filter-action" plain :loading="exporting" @click="exportVisible = true">
 
@@ -120,7 +120,7 @@
 
     </el-card>
 
-    <!-- 导出弹窗（v2.11 仅管理员）：日/月/年/全部 -->
+    <!-- 导出弹窗（仅管理员）：日/月/年/全部 -->
 
     <el-dialog v-model="exportVisible" title="导出工单" width="440px">
 
@@ -314,7 +314,7 @@
 
         <el-table-column prop="title" label="问题概述" :min-width="isMobile ? 96 : 420" show-overflow-tooltip class-name="col-title" />
 
-        <!-- v2.12 认领/转办操作统一在工单详情页执行，列表不再放操作列 -->
+        <!--  认领/转办操作统一在工单详情页执行，列表不再放操作列 -->
 
         <el-table-column v-if="!isMobile && !hiddenCols.includes('created')" label="创建时间" min-width="160">
 
@@ -422,7 +422,7 @@
 
         </el-form-item>
 
-        <!-- v2.12 软件安装申请：分类选「软件安装」时可从软件目录选择，形成申请→安装闭环；
+        <!--  软件安装申请：分类选「软件安装」时可从软件目录选择，形成申请→安装闭环；
 
              增强：可按 名称/类型/部门 检索，支持「列表外软件」手输 -->
 
@@ -476,7 +476,7 @@
 
         </el-form-item>
 
-        <!-- 模板自定义字段（v2.1 支持 visible_if 级联显隐） -->
+        <!-- 模板自定义字段（支持 visible_if 级联显隐） -->
 
         <el-form-item
 
@@ -642,7 +642,7 @@ const assets = ref<any[]>([])
 
 const query = reactive<any>({ q: '', status: '', category: '', priority: '', page: 1, page_size: 20, creator_id: null as number | null, assignee_id: null as number | null })
 
-// v2.11 页签：工单管理(仅管理员，默认) / 等待处理 / 自建工单 / 转交工单 / 完结工单 / 接单广场
+//  页签：工单管理(仅管理员，默认) / 等待处理 / 自建工单 / 转交工单 / 完结工单 / 接单广场
 // 移动端管理员不显示「工单管理」页签，默认进入「等待处理」；桌面端保持默认 manage
 
 const isMobile = typeof window !== 'undefined' && window.matchMedia('(max-width: 768px)').matches
@@ -807,7 +807,7 @@ async function confirmBatchClose() {
 
 }
 
-// v2.7 列字段设置：localStorage 偏好
+//  列字段设置：localStorage 偏好
 
 const OPTIONAL_COLUMNS = [
 
@@ -823,7 +823,7 @@ const OPTIONAL_COLUMNS = [
 
 ]
 
-// v2.12 分类列默认隐藏：老用户 localStorage 无 v2 标记时应用新默认（一次性迁移）
+//  分类列默认隐藏：老用户 localStorage 无 v2 标记时应用新默认（一次性迁移）
 
 const HIDDEN_DEFAULT = '[\"created\",\"category\"]'
 
@@ -851,7 +851,7 @@ function persistCols() {
 
 }
 
-// v2.11 处理人列只在工单管理页签存在，列设置里也仅该页签提供此开关
+//  处理人列只在工单管理页签存在，列设置里也仅该页签提供此开关
 
 const visibleOptionalColumns = computed(() =>
 
@@ -903,7 +903,7 @@ const templateFields = ref<any[]>([])
 
 const directory = ref<any[]>([])
 
-// v2.12 软件目录（分类选「软件安装」时供员工选择申请安装）
+//  软件目录（分类选「软件安装」时供员工选择申请安装）
 
 const softwareCatalog = ref<any[]>([])
 
@@ -919,7 +919,7 @@ async function searchDirectory(q: string) {
 
 }
 
-// v2.1 字段级联：visible_if 指定的参照字段值在 in 列表内才显示
+//  字段级联：visible_if 指定的参照字段值在 in 列表内才显示
 
 function fieldVisible(f: any): boolean {
 
@@ -957,7 +957,7 @@ async function onCategoryChange(category: string) {
 
   if (!category) return
 
-  // v2.12 软件安装分类：拉取软件目录供选择
+  // 软件安装分类：拉取软件目录供选择
 
   if (category === '软件安装' && !softwareCatalog.value.length) {
 
@@ -1205,7 +1205,7 @@ async function load(opts?: { silent?: boolean }) {
 
     if (tab.value === 'pool') {
 
-      // v2.11 接单广场：超过 30 分钟仍未分配的工单，工程师可一键转给自己
+      // 接单广场：超过 30 分钟仍未分配的工单，工程师可一键转给自己
 
       params.set('pool', 'true')
 

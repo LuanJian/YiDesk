@@ -4,7 +4,7 @@
 
 建单自动填充/指定派单逻辑在 POST /tickets 里（见 api/tickets.py）。
 
-v2.12 新增会议室码：扫码看预约状态/设备说明，管理员扫码可填报设备检查。
+ 新增会议室码：扫码看预约状态/设备说明，管理员扫码可填报设备检查。
 
 """
 
@@ -58,7 +58,7 @@ class QrTagIn(BaseModel):
 
     engineer_id: int | None = None
 
-    room_id: int | None = None  # v2.12 会议室码：关联会议室
+    room_id: int | None = None  # 会议室码：关联会议室
 
     category: str = ""  # 扫码建单默认分类（留空用提交值）
 
@@ -356,9 +356,9 @@ def qr_png(request: Request, tag_id: int, db: Session = Depends(get_db), _: User
 
 def qr_code_data(code: str, db: Session = Depends(get_db), user: User | None = Depends(get_optional_user)):
 
-    """扫码落地页数据（v2.11 支持匿名访问）：标签信息 + 此码未结工单 + 建单分类。
+    """扫码落地页数据（支持匿名访问）：标签信息 + 此码未结工单 + 建单分类。
 
-    v2.12 会议室码分支：会议室信息 + 未来预约 + 设备使用说明 + 维修公告 + 最近检查（管理员另可填报）。
+     会议室码分支：会议室信息 + 未来预约 + 设备使用说明 + 维修公告 + 最近检查（管理员另可填报）。
 
     """
 

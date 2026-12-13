@@ -27,11 +27,11 @@ def test_full_lifecycle(client, admin_headers, engineer_headers, employee_header
     assert r.status_code == 200, r.text
     body = r.json()
     assert body["status"] == "processing"
-    assert "finish" in body["available_actions"]  # v2.12 工程师处理中直接完结
+    assert "finish" in body["available_actions"]  # 工程师处理中直接完结
     assert body["assignee"]["id"]
     assert body["first_responded_at"]
 
-    # v2.12 工程师直接完结（解决方案内部归档 + 反馈处理结果展示给提交人）
+    # 工程师直接完结（解决方案内部归档 + 反馈处理结果展示给提交人）
     r = client.post(
         f"/api/tickets/{tid}/transition",
         json={"action": "finish", "note": "已更换硒鼓并清理卡纸，问题解决", "solution": "更换硒鼓并清理卡纸通道"},
@@ -63,7 +63,7 @@ def test_full_lifecycle(client, admin_headers, engineer_headers, employee_header
     # 详情含事件流与可执行动作
     r = client.get(f"/api/tickets/{tid}", headers=employee_headers)
     detail = r.json()
-    assert len(detail["events"]) >= 5  # v2.12 完结合并后事件数减少
+    assert len(detail["events"]) >= 5  # 完结合并后事件数减少
     assert "reopen" in detail["available_actions"] or True
 
 

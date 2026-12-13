@@ -350,7 +350,7 @@ def _validate_template(body: TemplateIn) -> None:
 
         seen.add(f.key)
 
-# ---- 邮件推送配置（v2.10，仅管理员） ----
+# ---- 邮件推送配置（仅管理员） ----
 
 import os as _os
 

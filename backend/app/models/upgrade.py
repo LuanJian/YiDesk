@@ -64,7 +64,7 @@ def ensure_columns() -> None:
 
         return
 
-    # ---- tickets：v2.0 提出者 + SLA 挂起快照 ----
+    # ---- tickets： 提出者 + SLA 挂起快照 ----
 
     with engine.connect() as conn:
 
@@ -118,7 +118,7 @@ def ensure_columns() -> None:
 
         cursor.close()
 
-    # ---- users：v2.1 类目数据权限 ----
+    # ---- users： 类目数据权限 ----
 
     with engine.connect() as conn:
 
@@ -166,7 +166,7 @@ def ensure_columns() -> None:
 
         cursor.close()
 
-    # ---- ticket_templates：v2.2 审批节点 + AD 联动 ----
+    # ---- ticket_templates： 审批节点 + AD 联动 ----
 
     with engine.connect() as conn:
 
@@ -196,7 +196,7 @@ def ensure_columns() -> None:
 
         cursor.close()
 
-    # ---- assets：v1.3 型号与 IP ----
+    # ---- assets： 型号与 IP ----
 
     with engine.connect() as conn:
 
@@ -222,7 +222,7 @@ def ensure_columns() -> None:
 
         cursor.close()
 
-    # ---- knowledge_articles：v2.11 信息来源 ----
+    # ---- knowledge_articles： 信息来源 ----
 
     with engine.connect() as conn:
 
@@ -246,7 +246,7 @@ def ensure_columns() -> None:
 
             cursor.execute("ALTER TABLE knowledge_articles ADD COLUMN public_visible BOOLEAN NOT NULL DEFAULT 0")
 
-        # v2.12 移除浏览计数（前端已不展示，纯死代码）+ 新增问题描述字段
+        # 移除浏览计数（前端已不展示，纯死代码）+ 新增问题描述字段
 
         if kb_cols and "problem" not in kb_cols:
 
@@ -258,7 +258,7 @@ def ensure_columns() -> None:
 
         cursor.close()
 
-    # assets：v2.12 驱动下载地址 + 到期日期
+    # assets： 驱动下载地址 + 到期日期
 
     with engine.connect() as conn:
 
@@ -292,7 +292,7 @@ def ensure_columns() -> None:
 
         cursor.close()
 
-    # ---- meeting_rooms / meeting_bookings：v2.12 巡检周期与提醒标记 ----
+    # ---- meeting_rooms / meeting_bookings： 巡检周期与提醒标记 ----
 
     with engine.connect() as conn:
 
@@ -338,7 +338,7 @@ def ensure_columns() -> None:
 
         cursor.close()
 
-    # ---- qr_tags：v2.12 会议室码 ----
+    # ---- qr_tags： 会议室码 ----
 
     with engine.connect() as conn:
 
@@ -360,7 +360,7 @@ def ensure_columns() -> None:
 
         cursor.close()
 
-    # ---- asset_events：v2.12 维修拆装部件留痕 ----
+    # ---- asset_events： 维修拆装部件留痕 ----
 
     with engine.connect() as conn:
 
@@ -382,7 +382,7 @@ def ensure_columns() -> None:
 
         cursor.close()
 
-    # ---- software_items：v2.12 来源结构化（类型 + URL） ----
+    # ---- software_items： 来源结构化（类型 + URL） ----
 
     with engine.connect() as conn:
 
@@ -408,7 +408,7 @@ def ensure_columns() -> None:
 
                 cursor.execute("ALTER TABLE software_items ADD COLUMN source_url VARCHAR(512) NOT NULL DEFAULT ''")
 
-            # v2.12 移除旧版自由文本来源（被 source_type/source_url 结构化替代）
+            # 移除旧版自由文本来源（被 source_type/source_url 结构化替代）
 
             if "source" in sw_cols:
 
@@ -416,7 +416,7 @@ def ensure_columns() -> None:
 
         cursor.close()
 
-    # ---- ticket_events：v2.12 评论编辑标记 ----
+    # ---- ticket_events： 评论编辑标记 ----
 
     with engine.connect() as conn:
 

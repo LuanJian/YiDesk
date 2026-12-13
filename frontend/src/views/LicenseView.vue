@@ -2,11 +2,11 @@
 
   <div>
 
-    <!-- v2.11 软件列表：软件许可台账 + 允许安装的软件目录 -->
+    <!--  软件列表：软件许可台账 + 允许安装的软件目录 -->
 
     <el-tabs v-model="activeTab" class="sw-tabs">
 
-      <!-- ===== 软件列表（v2.12 默认页签：允许安装的软件目录） ===== -->
+      <!-- ===== 软件列表（默认页签：允许安装的软件目录） ===== -->
 
       <el-tab-pane label="软件列表" name="software">
 
@@ -48,7 +48,7 @@
 
             </el-select>
 
-            <!-- v2.12 适用部门/岗位筛选（未限定部门/岗位的软件同样命中） -->
+            <!--  适用部门/岗位筛选（未限定部门/岗位的软件同样命中） -->
 
             <el-select v-model="swQuery.dept" placeholder="适用部门" clearable filterable style="width: 140px" @change="loadSoftwares">
 
@@ -74,7 +74,7 @@
 
           <el-table :data="pagedSw" v-loading="swLoading" stripe>
 
-            <!-- v2.12 列序：状态 → 软件名称 → 类型 → 授权类型 → 来源 → 描述（最大宽度） → 操作 -->
+            <!--  列序：状态 → 软件名称 → 类型 → 授权类型 → 来源 → 描述（最大宽度） → 操作 -->
 
             <el-table-column label="状态" width="70">
 
@@ -442,7 +442,7 @@ const licenseTag: Record<string, string> = { 完全免费: 'success', 部分免�
 
 const sourceTag: Record<string, string> = { 软件官网: 'success', 项目地址: 'primary', 三方网站: 'warning' }
 
-const activeTab = ref<'license' | 'software'>('software') // v2.12 默认显示软件列表
+const activeTab = ref<'license' | 'software'>('software') // 默认显示软件列表
 
 const statColors = ['#2f6fed', '#e6a23c', '#67c23a', '#f56c6c']
 
@@ -586,7 +586,7 @@ async function remove(row: any) {
 
 }
 
-// ---- 软件列表（v2.12 默认页签，带统计卡；部门/岗位筛选） ----
+// ---- 软件列表（默认页签，带统计卡；部门/岗位筛选） ----
 
 const swLoading = ref(false)
 
@@ -668,7 +668,7 @@ async function saveSw() {
 
     else await post('/api/softwares', { ...swForm, positions: undefined })
 
-    // v2.12 新增的部门/岗位标签自动沉淀进组织字典（系统设置可管理）
+    // 新增的部门/岗位标签自动沉淀进组织字典（系统设置可管理）
 
     const knownD = new Set(swDeptOptions.value)
 

@@ -1,4 +1,4 @@
-"""数据看板 API（v2.3，staff）：日期区间 + 日/月/年粒度聚合 + CSV 导出。"""
+"""数据看板 API（staff）：日期区间 + 日/月/年粒度聚合 + CSV 导出。"""
 
 from __future__ import annotations
 
@@ -90,7 +90,7 @@ def analytics_export(
 
 ):
 
-    """导出 CSV（UTF-8 BOM，v2.11 起仅管理员）：sheet=engineers 处理人明细 | hot_issues 高频问题 | submitters 提单方。"""
+    """导出 CSV（UTF-8 BOM， 起仅管理员）：sheet=engineers 处理人明细 | hot_issues 高频问题 | submitters 提单方。"""
 
     data = analytics_service.dashboard(db, user=user, **params)
 

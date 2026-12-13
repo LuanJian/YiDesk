@@ -34,11 +34,11 @@ def init_engine(database_url: str) -> None:
 
             database_url,
 
-            # v2.12 高峰并发：写锁等待 30s（默认 5s 在工单提交高峰+扫描任务并存时易抛 database is locked）
+            # 高峰并发：写锁等待 30s（默认 5s 在工单提交高峰+扫描任务并存时易抛 database is locked）
 
             connect_args={"check_same_thread": False, "timeout": 30},
 
-            # 连接池（v2.12 500 并发压测后显式化）：池内 20 + 溢出 30 = 峰值 50 连接；
+            # 连接池（500 并发压测后显式化）：池内 20 + 溢出 30 = 峰值 50 连接；
 
             # 连接回收 1 小时，借出等待 30 秒
 
@@ -52,7 +52,7 @@ def init_engine(database_url: str) -> None:
 
         )
 
-        # SQLite 外键开关 + WAL 模式（v2.12 高峰并发：WAL 读写不互斥、写吞吐提升，
+        # SQLite 外键开关 + WAL 模式（高峰并发：WAL 读写不互斥、写吞吐提升，
 
         # 500 并发建单压测下默认回滚日志模式会出现连接超时）
 
@@ -72,7 +72,7 @@ def init_engine(database_url: str) -> None:
 
     else:
 
-        # v2.12 MySQL 连接池：池内 20 + 溢出 30 = 峰值 50 连接；
+        # MySQL 连接池：池内 20 + 溢出 30 = 峰值 50 连接；
 
         # pool_recycle 3600s 防 MySQL wait_timeout 断连（需小于 MySQL 侧 wait_timeout）；
 

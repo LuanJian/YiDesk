@@ -613,7 +613,7 @@
 
     </el-dialog>
 
-    <!-- v2.12 会议室预约二维码弹窗 -->
+    <!--  会议室预约二维码弹窗 -->
 
     <el-dialog v-model="qrVisible" :title="`预约二维码 · ${qrCurrent?.room?.name || ''}`" width="420px">
 
@@ -669,7 +669,7 @@ const form = reactive<any>({})
 
 const roomStats = ref<any>({ days: 30, items: [] })
 
-// v2.12 会议室二维码：查找该会议室的会议室码标签
+//  会议室二维码：查找该会议室的会议室码标签
 
 const roomTags = ref<any[]>([])
 
@@ -855,7 +855,7 @@ async function load() {
 
   }
 
-  // v2.12 使用率统计
+  // 使用率统计
 
   try {
 
@@ -865,7 +865,7 @@ async function load() {
 
 }
 
-/** v2.12 巡检是否超期；兼容 day/week/session 三种周期单位 */
+/**  巡检是否超期；兼容 day/week/session 三种周期单位 */
 
 function inspectionOverdue(r: any) {
 

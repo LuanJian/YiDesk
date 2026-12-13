@@ -175,7 +175,7 @@
 
         </el-form-item>
 
-        <!-- v2.12 会议室码：扫码进入会议室预约页 -->
+        <!--  会议室码：扫码进入会议室预约页 -->
 
         <el-form-item v-if="editorForm.kind === 'room'" label="关联会议室" required>
 

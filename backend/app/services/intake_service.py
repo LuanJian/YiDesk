@@ -204,7 +204,7 @@ def handle_inbound(db: Session, draft: InboundDraft) -> None:
 
         return
 
-    # v2.7 群内工单进度查询：发「查 GD-20261112-0001」返回该单进度（发起人/被代报/IT 侧可查）
+    # 群内工单进度查询：发「查 GD-20261112-0001」返回该单进度（发起人/被代报/IT 侧可查）
 
     # 兼容新编号（A-D 级别前缀）与旧编号（GD- 前缀）
 

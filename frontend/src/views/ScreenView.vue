@@ -8,7 +8,7 @@
 
       <span class="screen-time">{{ nowText }}</span>
 
-      <!-- v2.11 自定义刷新间隔 -->
+      <!--  自定义刷新间隔 -->
 
       <span class="refresh-box">
 
@@ -30,7 +30,7 @@
 
     </div>
 
-    <!-- v2.12 布局：左侧工单列表全高；右侧上方指标卡两行、下方柱状图 -->
+    <!--  布局：左侧工单列表全高；右侧上方指标卡两行、下方柱状图 -->
 
     <div class="panels">
 
@@ -110,7 +110,7 @@ const recentTickets = ref<any[]>([])
 
 const urgentCount = ref(0)
 
-// v2.12 默认 3 分钟刷新；仅接受合法选项值，历史旧值一律回默认
+//  默认 3 分钟刷新；仅接受合法选项值，历史旧值一律回默认
 
 const _VALID_REFRESH = [10, 15, 30, 60, 120, 180]
 
@@ -124,7 +124,7 @@ let timer: number | null = null
 
 const cards = computed(() => [
 
-  // v2.11 第一行：本周工单（周一起）/ 当前未结 / 今日新建 / 今日解决
+  // 第一行：本周工单（周一起）/ 当前未结 / 今日新建 / 今日解决
 
   { label: '本周工单', value: ov.value.week_created, color: '#e8eefc' },
 
@@ -176,7 +176,7 @@ function renderTrend() {
 
       { name: '解决', type: 'bar', data: t.map((x: any) => x.resolved), itemStyle: { color: '#67c23a' }, barMaxWidth: 26 },
 
-      // v2.12 差评（≤2 星按解决日归桶）
+      // 差评（≤2 星按解决日归桶）
 
       { name: '差评', type: 'bar', data: t.map((x: any) => x.bad_rated || 0), itemStyle: { color: '#f56c6c' }, barMaxWidth: 26 },
 
@@ -198,7 +198,7 @@ async function load() {
 
     trend.value = t
 
-    // v2.11 左侧工单列表：混合展示；改排序——未完结按时间倒序在上方，已完成沉底按完结时间倒序
+    // 左侧工单列表：混合展示；改排序——未完结按时间倒序在上方，已完成沉底按完结时间倒序
 
     const list = await get('/api/tickets?page_size=60')
 
@@ -268,7 +268,7 @@ onBeforeUnmount(() => {
 
 <style scoped>
 
-/* v2.11 全屏单页：铺满视口、无留白、无页面滚动（小屏媒体查询除外） */
+/*  全屏单页：铺满视口、无留白、无页面滚动（小屏媒体查询除外） */
 
 .screen {
 

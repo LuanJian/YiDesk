@@ -221,7 +221,7 @@ def test_agent_report_flow(client, admin_headers, engineer_headers):
     finally:
         db.close()
 
-    # v2.4 岗位分级后合规整改属现场职责：把 eng1 临时调为现场运维再走整改/手工登记
+    # 岗位分级后合规整改属现场职责：把 eng1 临时调为现场运维再走整改/手工登记
     eng1_id = client.get("/api/auth/me", headers=engineer_headers).json()["id"]
     client.patch(f"/api/users/{eng1_id}", json={"ops_type": "field"}, headers=admin_headers)
     r = client.post(

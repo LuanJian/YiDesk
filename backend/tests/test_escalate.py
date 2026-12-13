@@ -1,4 +1,4 @@
-"""加急与转办测试（v2.6）：扫码页加急推送、排队阈值广播、一键转办认领、加急池可见性。
+"""加急与转办测试：扫码页加急推送、排队阈值广播、一键转办认领、加急池可见性。
 
 专用用户 es 前缀 + ES_测试 分类；通知目标用 monkeypatch 捕获，不发真实消息。
 """
@@ -153,7 +153,7 @@ def test_escalate_low_queue_no_broadcast(client, admin_h, es_users, monkeypatch)
 
 
 def test_escalate_high_queue_broadcast_and_claim(client, admin_h, es_users, monkeypatch):
-    """v2.12 加急统一：超 30 分钟未解决 → 广播其他工程师；加急池可见；一键转办清除加急并通知发起人。
+    """加急统一：超 30 分钟未解决 → 广播其他工程师；加急池可见；一键转办清除加急并通知发起人。
 
     （旧逻辑按处理人排队 >2 广播，已改为按耗时驱动。）
     """

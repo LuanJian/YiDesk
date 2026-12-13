@@ -24,7 +24,7 @@ class QrError(Exception):
 
         self.message = message
 
-ANON_USERNAME = "__anonymous__"  # v2.11 扫码匿名提交的载体用户
+ANON_USERNAME = "__anonymous__"  # 扫码匿名提交的载体用户
 
 def get_or_create_anonymous_user(db: Session) -> User:
 
@@ -110,7 +110,7 @@ def build_overrides(db: Session, tag: QrTag, *, category: str, description: str,
 
     """标签 → 建单参数覆盖：默认分类/资产/custom_fields 记录来源。
 
-    v2.11：设备信息不再拼进描述（详情页由「扫码设备/设备位置/设备 IP」独立单元格展示，避免重复拥挤）；
+    设备信息不再拼进描述（详情页由「扫码设备/设备位置/设备 IP」独立单元格展示，避免重复拥挤）；
 
     位置码/指定码的位置仍追加到描述尾部（无独立设备上下文）。
 

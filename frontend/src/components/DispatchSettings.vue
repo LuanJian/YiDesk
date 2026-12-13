@@ -8,7 +8,7 @@
 
       :title="`智能分派${info.dispatch_auto_assign ? '已开启' : '未开启'}（config.yaml: dispatch.auto_assign），建单时按「分类规则 → 值班表」顺序自动指派工程师`" />
 
-    <!-- 分类分派规则（v2.11 工程师视角：选人 → 勾分类） -->
+    <!-- 分类分派规则（工程师视角：选人 → 勾分类） -->
 
     <h4>分类分派规则（选择工程师，勾选其负责的分类；勾选后该工程师进入此分类的轮询池）</h4>
 
@@ -92,7 +92,7 @@
 
     <el-divider />
 
-    <!-- 关键词派单规则（v2.7） -->
+    <!-- 关键词派单规则 -->
 
     <h4>关键词派单规则（标题/描述命中 → 直派工程师或改判分类，优先于分类规则）</h4>
 
@@ -172,7 +172,7 @@
 
     <el-divider />
 
-    <!-- 组织架构路由（v2.7） -->
+    <!-- 组织架构路由 -->
 
     <h4>组织架构路由（提单部门 → 工程师池，优先于分类规则）</h4>
 
@@ -286,7 +286,7 @@ const deptRoutes = ref<any[]>([])
 
 const orgDepts = ref<string[]>([])
 
-// ---- 分类分派规则·工程师视角（v2.11） ----
+// ---- 分类分派规则·工程师视角 ----
 
 const pickedEngineer = ref<number | null>(null)
 
@@ -382,7 +382,7 @@ onMounted(async () => {
 
 })
 
-// ---- 关键词规则（v2.7） ----
+// ---- 关键词规则 ----
 
 async function loadKeyword() {
 
@@ -436,7 +436,7 @@ async function removeKeyword(row: any) {
 
 }
 
-// ---- 组织架构路由（v2.7） ----
+// ---- 组织架构路由 ----
 
 async function loadDeptRoute() {
 

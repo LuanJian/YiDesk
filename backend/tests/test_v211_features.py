@@ -1,4 +1,4 @@
-"""v2.11 第二批功能测试：工程师视角分类分派、接单广场、关单权限、搜索发起人、软件列表、信息来源、在线检测、本周工单。
+"""功能测试：工程师视角分类分派、接单广场、关单权限、搜索发起人、软件列表、信息来源、在线检测、本周工单。
 
 专用分类 V11B_*；auto_assign 用例内临时关闭并恢复。
 """
@@ -42,13 +42,13 @@ def _disable_auto_assign():
     return cfg, old
 
 
-# ---- 工程师无主动关单权限（v2.11） ----
+# ---- 工程师无主动关单权限 ----
 
 def test_engineer_cannot_close(client, admin_headers, engineer_headers, employee_headers):
     t = client.post("/api/tickets", json={"title": "关单权限验证", "category": CAT}, headers=employee_headers).json()
     tid = t["id"]
     client.post(f"/api/tickets/{tid}/transition", json={"action": "accept"}, headers=engineer_headers)
-    # v2.12 工程师直接完结（不再单独提交方案等确认）
+    # 工程师直接完结（不再单独提交方案等确认）
     client.post(f"/api/tickets/{tid}/transition", json={"action": "finish", "solution": "已修复", "note": "已修复并验证"}, headers=engineer_headers)
     assert client.get(f"/api/tickets/{tid}", headers=employee_headers).json()["status"] == "resolved"
     # 工程师主动关闭 → 拒绝
@@ -63,7 +63,7 @@ def test_engineer_cannot_close(client, admin_headers, engineer_headers, employee
     assert "close" not in d["available_actions"]
 
 
-# ---- 接单广场：超过 30 分钟未分配（v2.11） ----
+# ---- 接单广场：超过 30 分钟未分配 ----
 
 def test_pool_square_30_minutes(client, admin_headers, engineer_headers, employee_headers):
     cfg, old = _disable_auto_assign()
@@ -99,7 +99,7 @@ def test_pool_square_30_minutes(client, admin_headers, engineer_headers, employe
         cfg.auto_assign = old
 
 
-# ---- 搜索覆盖发起人（v2.11） ----
+# ---- 搜索覆盖发起人 ----
 
 def test_search_by_creator(client, admin_headers, employee_headers):
     client.post("/api/tickets", json={"title": "搜索发起人样本", "category": CAT}, headers=employee_headers).json()
@@ -110,7 +110,7 @@ def test_search_by_creator(client, admin_headers, employee_headers):
     assert not any(x["title"] == "搜索发起人样本" for x in r2["items"])
 
 
-# ---- 软件列表（v2.11 软件管理） ----
+# ---- 软件列表（软件管理） ----
 
 def test_software_items_crud(client, admin_headers, engineer_headers, employee_headers):
     body = {
@@ -128,7 +128,7 @@ def test_software_items_crud(client, admin_headers, engineer_headers, employee_h
     # 名称去重
     assert client.post("/api/softwares", json=body, headers=admin_headers).status_code == 400
 
-    # 工程师可读（确认装软范围）；v2.12 起员工登录也可读（建单申请安装软件时选择）
+    # 工程师可读（确认装软范围）； 起员工登录也可读（建单申请安装软件时选择）
     r = client.get("/api/softwares?q=V11B", headers=engineer_headers)
     assert r.status_code == 200 and r.json()["total"] == 1
     assert client.get("/api/softwares", headers=employee_headers).status_code == 200
@@ -139,7 +139,7 @@ def test_software_items_crud(client, admin_headers, engineer_headers, employee_h
     assert client.delete(f"/api/softwares/{sid}", headers=admin_headers).status_code == 200
 
 
-# ---- 常见问题信息来源（v2.11） ----
+# ---- 常见问题信息来源 ----
 
 def test_knowledge_source(client, admin_headers):
     r = client.post(
@@ -155,7 +155,7 @@ def test_knowledge_source(client, admin_headers):
     client.delete(f"/api/knowledge/{aid}", headers=admin_headers)
 
 
-# ---- 资产在线检测（v2.11 设备管理） ----
+# ---- 资产在线检测（设备管理） ----
 
 def _testnet_reachable() -> bool:
     """本机代理（TUN 模式）会劫持 RFC5737 TEST-NET 地址导致 TCP 连接「成功」，此时离线断言不可靠。"""
@@ -187,7 +187,7 @@ def test_asset_detect(client, admin_headers):
     client.delete(f"/api/assets/{b['id']}", headers=admin_headers)
 
 
-# ---- 大屏本周工单（v2.11） ----
+# ---- 大屏本周工单 ----
 
 def test_overview_week_created(client, admin_headers, employee_headers):
     client.post("/api/tickets", json={"title": "本周样本", "category": CAT}, headers=employee_headers).json()

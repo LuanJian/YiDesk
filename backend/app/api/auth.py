@@ -38,7 +38,7 @@ from app.services.platform_auth import (
 
 router = APIRouter()
 
-# ---- 登录限流（v2.7）：按用户名+来源 IP 计失败次数，连错 5 次锁 15 分钟 ----
+# ---- 登录限流：按用户名+来源 IP 计失败次数，连错 5 次锁 15 分钟 ----
 
 _LOGIN_MAX_FAILS = 5
 
@@ -235,7 +235,7 @@ def login(body: LoginIn, request: Request, db: Session = Depends(get_db)):
 
     if not user or not user.is_active or not verify_password(body.password, user.password_hash):
 
-        # v2.10 AD 域认证回退：本地账密不符时，若启用 AD 域则尝试域验证并自动建号
+        # AD 域认证回退：本地账密不符时，若启用 AD 域则尝试域验证并自动建号
 
         ad_user = _try_ad_login(db, body.username.strip(), body.password)
 
@@ -341,7 +341,7 @@ def _check_gate(user: User, body_key: str | None, request: Request) -> None:
 
 def _try_ad_login(db: Session, username: str, password: str) -> User | None:
 
-    """v2.10 AD 域认证：LDAP 绑定验证域账密，成功后按域账号自动建号（employee）。
+    """AD 域认证：LDAP 绑定验证域账密，成功后按域账号自动建号（employee）。
 
     仅在本地账密验证失败且 ad_auth.enabled 时触发；域验证失败一律返回 None
 

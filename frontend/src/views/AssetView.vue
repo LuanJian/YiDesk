@@ -299,7 +299,7 @@
 
     </el-dialog>
 
-    <!-- 生命周期历史（v2.7） -->
+    <!-- 生命周期历史 -->
 
     <el-drawer v-model="histVisible" :title="`生命周期 · ${histAsset?.asset_tag || ''} ${histAsset?.name || ''}`" size="420px">
 
@@ -341,7 +341,7 @@
 
           <span v-if="e.note" class="muted">（{{ e.note }}）</span>
 
-          <!-- v2.12 维修拆装部件明细（溯源：加装的硬盘/内存等） -->
+          <!--  维修拆装部件明细（溯源：加装的硬盘/内存等） -->
 
           <div v-if="e.parts?.length" class="part-list">
 
@@ -367,7 +367,7 @@
 
     </el-drawer>
 
-    <!-- v2.12 维修拆装部件登记弹窗（送修/修复完成时） -->
+    <!--  维修拆装部件登记弹窗（送修/修复完成时） -->
 
     <el-dialog v-model="partDialogVisible" :title="pendingAction === 'repair' ? '送修登记（含拆装部件溯源）' : '修复完成登记（含更换部件）'" width="680px" append-to-body>
 
@@ -431,7 +431,7 @@ import { del, get, patch, post } from '@/api/http'
 
 import { useAuthStore } from '@/stores/auth'
 
-// v2.12 设备管理页签过滤：onlyCategories 限定展示类别（办公电脑/打印机），defaultCategory 为登记默认类型
+//  设备管理页签过滤：onlyCategories 限定展示类别（办公电脑/打印机），defaultCategory 为登记默认类型
 
 const props = defineProps<{ onlyCategories?: string[]; defaultCategory?: string }>()
 
@@ -451,7 +451,7 @@ const assetPage = ref(1)
 
 const pagedItems = computed(() => items.value.slice((assetPage.value - 1) * 20, assetPage.value * 20))
 
-// v2.12 设备管理：顶部统计卡（与网络设备页签样式一致），基于当前页签筛选结果统计
+//  设备管理：顶部统计卡（与网络设备页签样式一致），基于当前页签筛选结果统计
 
 const statCards = computed(() => [
 
@@ -545,7 +545,7 @@ async function load() {
 
     if (typeFilter.value) params.set('category', typeFilter.value)
 
-    // v2.12 页签分类过滤（多值逗号分隔）
+    // 页签分类过滤（多值逗号分隔）
 
     if (props.onlyCategories?.length) params.set('categories', props.onlyCategories.join(','))
 
@@ -719,7 +719,7 @@ async function loadHistory(id: number) {
 
 }
 
-/** v2.12 维修拆装部件登记：送修/修复完成时可记录加装的硬盘/内存等与拆卸的部件（SN 级溯源） */
+/**  维修拆装部件登记：送修/修复完成时可记录加装的硬盘/内存等与拆卸的部件（SN 级溯源） */
 
 const partsForm = ref<any[]>([])
 

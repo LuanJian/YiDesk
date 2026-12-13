@@ -1,4 +1,4 @@
-"""第三十八批回归：资产到期提醒、设备状态变更推送、智能分类建议、分类专属选项改名。"""
+"""资产到期提醒、设备状态变更推送、智能分类建议、分类专属选项改名。"""
 from __future__ import annotations
 
 from datetime import datetime, timedelta
@@ -131,7 +131,7 @@ def encodeURIComponent(s: str) -> str:
 
 
 def test_assignee_qr_beats_deferred(client, admin_headers):
-    """第四十批 C2：指定派单码优先于延迟分派——「其他问题」+指定码也直接派给绑定工程师。"""
+    """指定派单码优先于延迟分派——「其他问题」+指定码也直接派给绑定工程师。"""
     from app.models.ticket import Ticket, TicketEvent
     from app.models.user import User
 

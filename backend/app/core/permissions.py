@@ -1,4 +1,4 @@
-"""岗位权限分级（v2.4）：角色（admin/engineer/employee）× 岗位（ops_type）双维度。
+"""岗位权限分级：角色（admin/engineer/employee）× 岗位（ops_type）双维度。
 
 - 岗位仅对 engineer 生效：admin 恒为全量，employee 无 staff 权限
 
@@ -32,7 +32,7 @@ PERM_KEYS = set(PERM_ALL.split())
 
 # 岗位 → 权限矩阵（工单侧能力三类一致，范围隔离走 category_scope）
 
-# v2.11：全部工程师可管理资产、查看软件许可与网络设备；差异仅保留设备写/合规/二维码标签（现场专属）
+# 全部工程师可管理资产、查看软件许可与网络设备；差异仅保留设备写/合规/二维码标签（现场专属）
 
 _PERM_ENGINEER_BASE = {"assets.read", "assets.write", "licenses.read", "devices.read", "analytics"}
 

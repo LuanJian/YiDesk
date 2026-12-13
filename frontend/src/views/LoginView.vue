@@ -188,7 +188,7 @@ onMounted(async () => {
 
   else if (code && state === 'wecom') await finishWecomOAuth(code)
 
-  // v2.10 扫码自动带员工信息：IM 容器内打开且有待办路径（如扫码页）→ 自动免登
+  // 扫码自动带员工信息：IM 容器内打开且有待办路径（如扫码页）→ 自动免登
 
   const after = sessionStorage.getItem('itops_after_login')
 
@@ -214,7 +214,7 @@ async function onLoginSuccess(data: { token: string; user: CurrentUser }) {
 
   await auth.fetchMe()
 
-  // v2.10 扫码自动带员工信息：免登前记录的目标路径（如扫码页）优先回跳
+  // 扫码自动带员工信息：免登前记录的目标路径（如扫码页）优先回跳
 
   const after = sessionStorage.getItem('itops_after_login')
 

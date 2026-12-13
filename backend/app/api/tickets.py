@@ -130,13 +130,13 @@ def list_tickets(
 
     if mine:
 
-        # v2.12 修复：「自建工单」语义统一为本人创建（此前工程师视角错用指派给我）
+        # 修复：「自建工单」语义统一为本人创建（此前工程师视角错用指派给我）
 
         stmt = stmt.where(Ticket.creator_id == user.id)
 
     if user.role == "employee":
 
-        # v2.8 部门管理员（员工）：可看本部门全部工单；普通员工只看自己的
+        # 部门管理员（员工）：可看本部门全部工单；普通员工只看自己的
 
         if user.dept_admin and user.department:
 
@@ -152,7 +152,7 @@ def list_tickets(
 
             stmt = stmt.where(Ticket.creator_id == user.id)
 
-    # v2.1 类目数据权限：工程师只看授权类目（管理员不限）
+    # 类目数据权限：工程师只看授权类目（管理员不限）
 
     # 待受理未指派单不按类目过滤——「其他员工无法转给该工程师，只能由其自行转入」的认领入口
 
@@ -180,7 +180,7 @@ def list_tickets(
 
     if urgent:
 
-        # 加急工单池（v2.12）：他人的（含未指派）加急单，且超 30 分钟未解决（未指派恒可见）
+        # 加急工单池：他人的（含未指派）加急单，且超 30 分钟未解决（未指派恒可见）
 
         from app.services.ticket_service import urgent_queue_visible
 
@@ -200,7 +200,7 @@ def list_tickets(
 
     if pool and user.role in ("admin", "engineer"):
 
-        # v2.7 工单公海：未指派的未结工单（待审批单不属于公海，仍在审批流）
+        # 工单公海：未指派的未结工单（待审批单不属于公海，仍在审批流）
 
         stmt = stmt.where(
 
@@ -212,7 +212,7 @@ def list_tickets(
 
         if pool_minutes and pool_minutes > 0:
 
-            # v2.11 接单广场：只展示超过 N 分钟仍未分配的工单
+            # 接单广场：只展示超过 N 分钟仍未分配的工单
 
             from datetime import timedelta
 
@@ -222,13 +222,13 @@ def list_tickets(
 
     if transferred:
 
-        # v2.9 转交工单：曾被改派/认领到当前处理人名下（未关闭的单）
+        # 转交工单：曾被改派/认领到当前处理人名下（未关闭的单）
 
         stmt = stmt.where(Ticket.transferred.is_(True), Ticket.status != "closed")
 
     if period == "open":
 
-        # v2.9 「待处理中」快捷页签：未结工单
+        # 「待处理中」快捷页签：未结工单
 
         stmt = stmt.where(Ticket.status.in_(("pending", "processing", "pending_confirm")))
 
@@ -264,7 +264,7 @@ def list_tickets(
 
         like = f"%{q}%"
 
-        # v2.11 搜索覆盖发起人姓名/用户名（工单管理搜索框检索发起人）
+        # 搜索覆盖发起人姓名/用户名（工单管理搜索框检索发起人）
 
         creator_ids = select(User.id).where(or_(User.name.contains(like), User.username.contains(like)))
 
@@ -278,9 +278,9 @@ def list_tickets(
 
                 Ticket.no.contains(like),
 
-                Ticket.solution.contains(like),            # v2.7 搜索覆盖解决方案
+                Ticket.solution.contains(like),            # 搜索覆盖解决方案
 
-                Ticket.custom_fields.contains(like),       # v2.7 覆盖自定义字段（JSON 文本）
+                Ticket.custom_fields.contains(like),       # 覆盖自定义字段（JSON 文本）
 
                 Ticket.creator_id.in_(creator_ids),
 
@@ -296,7 +296,7 @@ def list_tickets(
 
 def templates_by_category(category: str, db: Session = Depends(get_db), _: User | None = Depends(get_optional_user)):
 
-    """按分类取启用的工单模板（建单表单动态字段用；v2.11 放宽支持匿名扫码建单）。"""
+    """按分类取启用的工单模板（建单表单动态字段用； 放宽支持匿名扫码建单）。"""
 
     """按分类取启用的工单模板（建单表单动态字段用，全员可读）。"""
 
@@ -330,7 +330,7 @@ def track_anonymous_ticket(
 
 ):
 
-    """v2.12 匿名工单跟进：凭 工单号+查询码 查询进度（公开接口，仅返回提交人可见信息）。"""
+    """匿名工单跟进：凭 工单号+查询码 查询进度（公开接口，仅返回提交人可见信息）。"""
 
     import hmac
 
@@ -410,7 +410,7 @@ async def create_ticket(
 
     from app.services import qr_service, v12_service
 
-    # v2.11 匿名扫码提交：位置码/指定派单码允许匿名
+    # 匿名扫码提交：位置码/指定派单码允许匿名
 
     if user is None and not body.qr_code:
 
@@ -432,7 +432,7 @@ async def create_ticket(
 
             raise HTTPException(status_code=400, detail="会议室码用于预约管理，请通过扫码页预约（如需报修请描述问题后直接提交）")
 
-        # v2.12 设备码/会议室码需登录后提交（位置码/指定派单码允许匿名）
+        # 设备码/会议室码需登录后提交（位置码/指定派单码允许匿名）
 
         if user is None and tag.kind in ("device", "room"):
 
@@ -460,7 +460,7 @@ async def create_ticket(
 
         )
 
-    # v2.12 软件安装申请：从软件目录选择 → 快照进 custom_fields（服务端校验，防伪造）
+    # 软件安装申请：从软件目录选择 → 快照进 custom_fields（服务端校验，防伪造）
 
     custom_fields = overrides.get("custom_fields", body.custom_fields)
 
@@ -766,7 +766,7 @@ async def create_ticket(
 
         await notify_service.flush_async()
 
-    # v2.12 匿名提交生成 6 位查询码：提交人凭 工单号+查询码 在扫码页跟进进度
+    # 匿名提交生成 6 位查询码：提交人凭 工单号+查询码 在扫码页跟进进度
 
     follow_code = None
 
@@ -808,7 +808,7 @@ async def create_ticket(
 
     d["similar_tickets"] = v12_service.find_similar_tickets(db, ticket)
 
-    # v2.10 合并提醒：同一员工 15 分钟内多次扫码提交 → 提示可合并到原工单（避免重复单）
+    # 合并提醒：同一员工 15 分钟内多次扫码提交 → 提示可合并到原工单（避免重复单）
 
     if tag:
 
@@ -996,7 +996,7 @@ def edit_ticket(
 
 ):
 
-    """v2.0 编辑工单：标题/描述/优先级（发起人限待受理，工程师/管理员限未结）。"""
+    """编辑工单：标题/描述/优先级（发起人限待受理，工程师/管理员限未结）。"""
 
     ticket = ticket_service.my_accessible_ticket(db, ticket_id, user)
 
@@ -1042,7 +1042,7 @@ def edit_ticket(
 
     return d
 
-# ---- SLA 挂起 / 解挂（v2.0，仅工程师/管理员） ----
+# ---- SLA 挂起 / 解挂（仅工程师/管理员） ----
 
 @router.post("/{ticket_id}/sla-suspend")
 
@@ -1118,7 +1118,7 @@ async def sla_resume(
 
     return d
 
-# ---- 工单关注（v2.0，仅工程师/管理员） ----
+# ---- 工单关注（仅工程师/管理员） ----
 
 @router.post("/{ticket_id}/follow")
 
@@ -1168,7 +1168,7 @@ def merge_candidates(
 
 ):
 
-    """v2.0 搜索合并候选：按关键词/工单号搜未结工单（排除自身与已并入的）。"""
+    """搜索合并候选：按关键词/工单号搜未结工单（排除自身与已并入的）。"""
 
     if user.role not in ("admin", "engineer"):
 
@@ -1216,7 +1216,7 @@ def merge_candidates(
 
 async def escalate(ticket_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
 
-    """员工加急（v2.6）：推送处理人；处理人排队 >2 单时广播其他工程师（可一键转办）。"""
+    """员工加急：推送处理人；处理人排队 >2 单时广播其他工程师（可一键转办）。"""
 
     ticket = ticket_service.my_accessible_ticket(db, ticket_id, user)
 
@@ -1284,7 +1284,7 @@ async def escalate(ticket_id: int, db: Session = Depends(get_db), user: User = D
 
 def claim_urgent(ticket_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
 
-    """一键认领（v2.7 扩展）：加急工单转办 或 接单广场（未指派）工单认领到自己名下。"""
+    """一键认领：加急工单转办 或 接单广场（未指派）工单认领到自己名下。"""
 
     if user.role not in ("admin", "engineer"):
 
@@ -1326,7 +1326,7 @@ def claim_urgent(ticket_id: int, db: Session = Depends(get_db), user: User = Dep
 
             ticket_service.assign_ticket(db, ticket=ticket, actor=user, engineer=user, reason="认领接单广场工单")
 
-            # v2.11 接单广场认领 = 转给自己处理，与改派同样计入「转交工单」
+            # 接单广场认领 = 转给自己处理，与改派同样计入「转交工单」
 
             ticket.transferred = True
 
@@ -1420,11 +1420,11 @@ def _available_actions(ticket: Ticket, user: User) -> list[str]:
 
     if s == STATUS_PROCESSING and staff:
 
-        # v2.12 工程师处理完直接完结（解决方案+反馈处理结果一次性填写），不再单独提交方案
+        # 工程师处理完直接完结（解决方案+反馈处理结果一次性填写），不再单独提交方案
 
         actions.append("finish")
 
-    # v2.12 接单广场操作列移除后，未指派工单的认领入口统一放详情页
+    # 接单广场操作列移除后，未指派工单的认领入口统一放详情页
 
     if ticket.assignee_id is None and staff and s in (STATUS_PENDING, STATUS_PROCESSING):
 
@@ -1444,7 +1444,7 @@ def _available_actions(ticket: Ticket, user: User) -> list[str]:
 
     if s == STATUS_RESOLVED and (is_creator or user.role == "admin"):
 
-        actions.append("close")  # v2.11 关单仅发起人/管理员
+        actions.append("close")  # 关单仅发起人/管理员
 
     if s == STATUS_PENDING and user.role == "admin":
 
@@ -1526,7 +1526,7 @@ async def edit_comment(
 
 ):
 
-    """v2.12 编辑评论：仅评论作者或管理员；编辑后在时间线标注「已修改」。"""
+    """编辑评论：仅评论作者或管理员；编辑后在时间线标注「已修改」。"""
 
     ev = db.get(TicketEvent, event_id)
 
@@ -1762,7 +1762,7 @@ async def merge_ticket(
 
     if user is None:
 
-        # v2.11 匿名合并：仅限系统匿名用户创建、同一二维码下的重复单（源单更晚）
+        # 匿名合并：仅限系统匿名用户创建、同一二维码下的重复单（源单更晚）
 
         import json as _json
 
@@ -1798,7 +1798,7 @@ async def merge_ticket(
 
         user = anon  # 以系统匿名用户身份执行合并（两单共同创建人，service 权限校验可通过）
 
-    # v2.10 员工可合并自己的重复扫码单（两单同为本人创建且目标更早）；其余仍限 IT 侧
+    # 员工可合并自己的重复扫码单（两单同为本人创建且目标更早）；其余仍限 IT 侧
 
     elif user.role not in ("admin", "engineer") and not (
 
