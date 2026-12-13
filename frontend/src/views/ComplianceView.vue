@@ -123,6 +123,72 @@
 
     </el-row>
 
+    <!-- 巡检项配置（管理员；README 宣称「巡检项可配」，此前无前端入口） -->
+
+    <el-card v-if="auth.isAdmin" shadow="never" class="block">
+
+      <template #header>
+
+        <div style="display: flex; align-items: center; gap: 10px">
+
+          <b>巡检项配置</b>
+
+          <el-button size="small" type="primary" plain @click="openItem(null)">新增巡检项</el-button>
+
+        </div>
+
+      </template>
+
+      <el-table :data="items" size="small" stripe class="item-table">
+
+        <el-table-column prop="key" label="Key" :min-width="isMobile ? 90 : 110" show-overflow-tooltip />
+
+        <el-table-column prop="name" label="名称" :min-width="isMobile ? 110 : 150" show-overflow-tooltip />
+
+        <el-table-column v-if="!isMobile" prop="category" label="分类" min-width="100" />
+
+        <el-table-column v-if="!isMobile" label="方式" width="110">
+
+          <template #default="{ row }">{{ row.method === 'agent' ? '代理脚本' : '人工' }}</template>
+
+        </el-table-column>
+
+        <el-table-column label="严重度" width="80">
+
+          <template #default="{ row }">
+
+            <el-tag size="small" :type="({ 高: 'danger', 中: 'warning', 低: 'info' } as any)[row.severity]">{{ row.severity }}</el-tag>
+
+          </template>
+
+        </el-table-column>
+
+        <el-table-column v-if="!isMobile" label="启用" width="80">
+
+          <template #default="{ row }">
+
+            <el-tag :type="row.enabled ? 'success' : 'info'" size="small">{{ row.enabled ? '启用' : '停用' }}</el-tag>
+
+          </template>
+
+        </el-table-column>
+
+        <el-table-column :width="isMobile ? 90 : 150" fixed="right">
+
+          <template #default="{ row }">
+
+            <el-button size="small" @click="openItem(row)">编辑</el-button>
+
+            <el-button size="small" type="danger" plain @click="removeItem(row)">删除</el-button>
+
+          </template>
+
+        </el-table-column>
+
+      </el-table>
+
+    </el-card>
+
     <!-- 各巡检项合规率（peak-line 风格与会议管理图表统一） -->
 
     <el-card shadow="never" class="block">
@@ -177,6 +243,68 @@
 
     </el-card>
 
+    <!-- 巡检项编辑弹窗（管理员） -->
+
+    <el-dialog v-model="itemVisible" :title="itemForm.id ? '编辑巡检项' : '新增巡检项'" width="520px">
+
+      <el-form label-width="80px">
+
+        <el-form-item label="Key" required>
+
+          <el-input v-model="itemForm.key" placeholder="如 virus_db（历史记录按此关联）" :disabled="!!itemForm.id" />
+
+        </el-form-item>
+
+        <el-form-item label="名称" required>
+
+          <el-input v-model="itemForm.name" placeholder="如 病毒库更新" />
+
+        </el-form-item>
+
+        <el-form-item label="分类">
+
+          <el-input v-model="itemForm.category" placeholder="安全基线" />
+
+        </el-form-item>
+
+        <el-form-item label="方式">
+
+          <el-select v-model="itemForm.method" style="width: 100%">
+
+            <el-option v-for="m in METHODS" :key="m.value" :label="m.label" :value="m.value" />
+
+          </el-select>
+
+        </el-form-item>
+
+        <el-form-item label="严重度">
+
+          <el-select v-model="itemForm.severity" style="width: 100%">
+
+            <el-option v-for="s in SEVERITIES" :key="s" :label="s" :value="s" />
+
+          </el-select>
+
+        </el-form-item>
+
+        <el-form-item label="启用">
+
+          <el-switch v-model="itemForm.enabled" />
+
+        </el-form-item>
+
+      </el-form>
+
+      <template #footer>
+
+        <el-button @click="itemVisible = false">取消</el-button>
+
+        <el-button type="primary" @click="saveItem">保存</el-button>
+
+      </template>
+
+    </el-dialog>
+
     <!-- 代理脚本说明（详细部署步骤移 README，界面留一句指引；字体与全站说明文字统一 12px） -->
 
     <el-card shadow="never" class="block">
@@ -227,9 +355,15 @@
 
 import { computed, onMounted, reactive, ref } from 'vue'
 
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 
-import { get, post } from '@/api/http'
+import { del, get, patch, post } from '@/api/http'
+
+import { useAuthStore } from '@/stores/auth'
+
+const auth = useAuthStore()
+
+const isMobile = typeof window !== 'undefined' && window.matchMedia('(max-width: 768px)').matches
 
 const ncPage = ref(1)
 
@@ -251,7 +385,10 @@ const rateColor = computed(() => {
 
 })
 
-onMounted(load)
+onMounted(() => {
+  load()
+  if (auth.isAdmin) loadItems()
+})
 
 async function load() {
 
@@ -306,6 +443,96 @@ async function remediate(row: any) {
   } catch (e: any) {
 
     ElMessage.error(e.message)
+
+  }
+
+}
+
+// ---- 巡检项配置（管理员；README 宣称「巡检项可配」） ----
+
+const items = ref<any[]>([])
+
+const itemVisible = ref(false)
+
+const itemForm = reactive<any>({ id: null, key: '', name: '', category: '安全基线', method: 'agent', severity: '中', description: '', enabled: true })
+
+const SEVERITIES = ['高', '中', '低']
+
+const METHODS = [
+
+  { label: '代理脚本自动巡检', value: 'agent' },
+
+  { label: '人工登记', value: 'manual' },
+
+]
+
+async function loadItems() {
+
+  try {
+
+    items.value = (await get('/api/compliance/items')).items
+
+  } catch (e: any) {
+
+    ElMessage.error(e.message)
+
+  }
+
+}
+
+function openItem(row: any) {
+
+  Object.assign(itemForm, row ? { ...row } : { id: null, key: '', name: '', category: '安全基线', method: 'agent', severity: '中', description: '', enabled: true })
+
+  itemVisible.value = true
+
+}
+
+async function saveItem() {
+
+  if (!itemForm.key.trim()) return ElMessage.warning('请填写巡检项 key')
+
+  if (!itemForm.name.trim()) return ElMessage.warning('请填写巡检项名称')
+
+  try {
+
+    if (itemForm.id) await patch(`/api/compliance/items/${itemForm.id}`, itemForm)
+
+    else await post('/api/compliance/items', itemForm)
+
+    ElMessage.success('巡检项已保存')
+
+    itemVisible.value = false
+
+    await loadItems()
+
+    await load()
+
+  } catch (e: any) {
+
+    ElMessage.error(e.message)
+
+  }
+
+}
+
+async function removeItem(row: any) {
+
+  try {
+
+    await ElMessageBox.confirm(`确认删除巡检项「${row.name}」？历史记录中该项仍保留。`, '删除确认', { type: 'warning' })
+
+    await del(`/api/compliance/items/${row.id}`)
+
+    ElMessage.success('巡检项已删除')
+
+    await loadItems()
+
+    await load()
+
+  } catch (e: any) {
+
+    if (e !== 'cancel' && e?.message) ElMessage.error(e.message)
 
   }
 
