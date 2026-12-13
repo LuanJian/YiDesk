@@ -144,11 +144,25 @@
 
         </el-table-column>
 
-        <el-table-column v-if="auth.can('assets.write')" label="操作" width="220" fixed="right">
+        <el-table-column v-if="auth.can('assets.write')" :width="isMobile ? 130 : 280" fixed="right">
 
           <template #default="{ row }">
 
             <el-button size="small" @click="openEditor(row)">编辑</el-button>
+
+            <el-button
+
+              v-if="row.status !== '报废' && row.status !== '闲置'"
+
+              size="small"
+
+              type="warning"
+
+              plain
+
+              @click="recoverAsset(row)"
+
+            >回收</el-button>
 
             <el-button v-if="!isMobile" size="small" type="info" plain @click="showHistory(row)">历史</el-button>
 
@@ -628,6 +642,47 @@ async function remove(row: any) {
   try {
 
     await del(`/api/assets/${row.id}`)
+
+    await load()
+
+  } catch (e: any) {
+
+    ElMessage.error(e.message)
+
+  }
+
+}
+
+// 资产回收（现场运维）：清空使用人、状态改闲置、备注留痕
+async function recoverAsset(row: any) {
+
+  let note = ''
+
+  try {
+
+    const r = await ElMessageBox.prompt(
+
+      `确认回收资产「${row.asset_tag}」？将清空使用人并把状态改为闲置。`,
+
+      '资产回收确认', {
+
+        inputPlaceholder: '说明（可留空）', inputValue: '',
+
+        confirmButtonText: '确认回收', cancelButtonText: '取消', type: 'warning',
+
+      },
+
+    )
+
+    note = r.value || ''
+
+  } catch { return }
+
+  try {
+
+    await post(`/api/assets/${row.id}/recover`, { note })
+
+    ElMessage.success(`已回收「${row.asset_tag}」，状态改为闲置`)
 
     await load()
 
