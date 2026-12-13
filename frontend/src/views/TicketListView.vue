@@ -979,7 +979,7 @@ onMounted(async () => {
 
   try {
 
-    const res = await get('/api/assets')
+    const res = await get('/api/assets/options')
 
     assets.value = res.items
 

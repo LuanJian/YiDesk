@@ -1,4 +1,4 @@
-"""资产：轻量资产登记与检索（全员可查）+ 全生命周期操作记录（v2.7）。"""
+"""资产台账：列表/事件需 assets.read（staff）；建单选设备走 /options（登录即可）；写操作需 assets.write。"""
 
 from __future__ import annotations
 
@@ -48,7 +48,7 @@ def list_assets(
 
     db: Session = Depends(get_db),
 
-    _: User = Depends(get_current_user),
+    _: User = Depends(require_perm("assets.read")),
 
 ):
 
@@ -87,6 +87,16 @@ def list_assets(
     assets = list(db.scalars(stmt).all())
 
     return {"items": [a.to_dict() for a in assets], "total": len(assets)}
+
+@router.get("/options")
+
+def asset_options(db: Session = Depends(get_db), _: User = Depends(get_current_user)):
+
+    """员工建单选设备用精简选项（登录即可）：仅 id/编号/名称/型号，不含位置/状态等台账详情。"""
+
+    rows = db.scalars(select(Asset).order_by(Asset.asset_tag)).all()
+
+    return {"items": [{"id": a.id, "asset_tag": a.asset_tag, "name": a.name, "model": a.model or ""} for a in rows]}
 
 @router.post("", status_code=201)
 
@@ -472,9 +482,9 @@ def asset_action(
 
 @router.get("/{asset_id}/events")
 
-def asset_events(asset_id: int, db: Session = Depends(get_db), _: User = Depends(get_current_user)):
+def asset_events(asset_id: int, db: Session = Depends(get_db), _: User = Depends(require_perm("assets.read"))):
 
-    """资产生命周期时间线（全员可查，建单参考设备状况）。"""
+    """资产生命周期时间线（staff 可查）。"""
 
     if not db.get(Asset, asset_id):
 

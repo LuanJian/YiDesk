@@ -89,7 +89,9 @@ def test_asset_crud(client, admin_headers, engineer_headers, employee_headers):
     assert r.status_code == 201
     aid = r.json()["id"]
 
-    assert client.get("/api/assets?q=PC-0001", headers=employee_headers).json()["total"] == 1
+    # H1 收紧：资产列表为 staff 权限，员工 403，工程师可读
+    assert client.get("/api/assets?q=PC-0001", headers=employee_headers).status_code == 403
+    assert client.get("/api/assets?q=PC-0001", headers=engineer_headers).json()["total"] == 1
 
     r = client.patch(f"/api/assets/{aid}", json={"asset_tag": "PC-0001", "name": "行政部台式机", "category": "电脑", "location": "3F", "status": "维修中", "owner_id": None, "note": ""}, headers=admin_headers)
     assert r.status_code == 200 and r.json()["status"] == "维修中"

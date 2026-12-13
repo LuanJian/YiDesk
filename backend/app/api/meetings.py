@@ -394,7 +394,11 @@ def list_bookings(
 
 ):
 
-    """某会议室未来 N 天的预约（后台与扫码页共用；扫码页匿名数据由 /qr/{code} 内嵌下发）。"""
+    """某会议室未来 N 天的预约（后台与扫码页共用；扫码页匿名数据由 /qr/{code} 内嵌下发）。
+
+    预约人信息按角色过滤：管理员/工程师可见全部；普通员工仅可见自己或同部门预约的预约人，
+    其余仅留时段与标题（空位判断所需），不泄露他人身份。
+    """
 
     room = db.get(MeetingRoom, room_id)
 
@@ -430,7 +434,23 @@ def list_bookings(
 
     )
 
-    return {"items": [b.to_dict() for b in rows], "room": room.to_dict()}
+    is_staff = user.role in ("admin", "engineer")
+
+    dept = user.department if user.role == "employee" and user.dept_admin else ""
+
+    items = []
+
+    for b in rows:
+
+        d = b.to_dict()
+
+        if not is_staff and not (b.booker_id == user.id or (dept and b.booker and b.booker.department == dept)):
+
+            d["booker"] = None  # 员工仅见时段/标题，不泄露他人预约人
+
+        items.append(d)
+
+    return {"items": items, "room": room.to_dict()}
 
 @router.get("/available")
 

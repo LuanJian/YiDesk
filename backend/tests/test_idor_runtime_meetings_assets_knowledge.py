@@ -92,8 +92,9 @@ def test_employee_cannot_touch_other_user_booking(client, admin_headers, employe
     assert client.delete(f"/api/meetings/rooms/{rid}", headers=admin_headers).status_code == 200
 
 
-def test_booking_read_is_authenticated_but_open_to_staff(client, admin_headers, employee_headers):
-    """预约列表/可用会议室仅要求登录（设计内：员工需查可约会议室），未登录 401。"""
+def test_booking_read_filters_booker_for_employees(client, admin_headers, employee_headers, engineer_headers):
+    """预约列表仅要求登录（员工需查可约会议室），但预约人信息按角色过滤：
+    员工只见自己/同部门预约的预约人；他人预约仅留时段标题；staff 全量可见。未登录 401。"""
     room = client.post(
         "/api/meetings/rooms", json={"name": "预约可见性复核", "location": "3楼", "capacity": 10},
         headers=admin_headers,
@@ -102,11 +103,34 @@ def test_booking_read_is_authenticated_but_open_to_staff(client, admin_headers, 
     rid = room.json()["id"]
     from datetime import date, timedelta
     d = (date.today() + timedelta(days=2)).isoformat()
-    assert client.get(f"/api/meetings/bookings?room_id={rid}", headers=employee_headers).status_code == 200
+
+    # 员工本人的预约 + 工程师（异部门）的预约
+    assert client.post(
+        f"/api/meetings/bookings", json={"room_id": rid, "date": d, "start_time": "09:00", "end_time": "10:00", "title": "员工会"},
+        headers=employee_headers,
+    ).status_code == 201
+    assert client.post(
+        f"/api/meetings/bookings", json={"room_id": rid, "date": d, "start_time": "10:00", "end_time": "11:00", "title": "工程师会"},
+        headers=engineer_headers,
+    ).status_code == 201
+
+    # 员工视角：本人预约可见预约人，他人预约 booker 为空（时段仍可判断空位）
+    r = client.get(f"/api/meetings/bookings?room_id={rid}", headers=employee_headers)
+    assert r.status_code == 200, r.text
+    items = {i["title"]: i for i in r.json()["items"]}
+    assert items["员工会"]["booker"] is not None
+    assert items["员工会"]["booker"]["id"] != items["工程师会"]["booker"]
+    assert items["工程师会"]["booker"] is None
+    assert items["工程师会"]["start_time"] == "10:00" and items["工程师会"]["title"] == "工程师会"
+
+    # staff 视角：预约人全量可见
+    r = client.get(f"/api/meetings/bookings?room_id={rid}", headers=engineer_headers)
+    assert all(i["booker"] is not None for i in r.json()["items"])
+
+    assert client.get(f"/api/meetings/bookings?room_id={rid}").status_code == 401
     assert client.get(
         f"/api/meetings/available?date={d}&start_time=09:00&end_time=10:00", headers=employee_headers
     ).status_code == 200
-    assert client.get(f"/api/meetings/bookings?room_id={rid}").status_code == 401
     client.delete(f"/api/meetings/rooms/{rid}", headers=admin_headers)
 
 
@@ -139,13 +163,27 @@ def test_employee_cannot_write_admin_asset(client, admin_headers, employee_heade
     client.delete(f"/api/assets/{aid}", headers=admin_headers)
 
 
-def test_asset_read_and_events_open_to_all_logged_in(client, admin_headers, employee_headers):
-    """资产列表与生命周期时间线是设计内的全员可读（建单参考设备状况），未登录 401。"""
+def test_asset_read_and_events_require_assets_permission(client, admin_headers, employee_headers, engineer_headers):
+    """资产列表与生命周期时间线收紧为 staff（assets.read）：员工 403，未登录 401。
+
+    员工建单选设备改走精简选项接口 /api/assets/options（登录即可，仅编号/名称/型号）。
+    """
     created = client.post("/api/assets", json=_asset_body("IDOR-ASSET-3"), headers=admin_headers)
     assert created.status_code == 201, created.text
     aid = created.json()["id"]
-    assert client.get(f"/api/assets/{aid}/events", headers=employee_headers).status_code == 200
+    assert client.get(f"/api/assets/{aid}/events", headers=admin_headers).status_code == 200
+    assert client.get(f"/api/assets/{aid}/events", headers=engineer_headers).status_code == 200
+    assert client.get(f"/api/assets/{aid}/events", headers=employee_headers).status_code == 403
     assert client.get(f"/api/assets/{aid}/events").status_code == 401
+    # 资产列表同理
+    assert client.get("/api/assets", headers=employee_headers).status_code == 403
+    assert client.get("/api/assets", headers=engineer_headers).status_code == 200
+    # 员工可用的精简选项：仅 id/编号/名称/型号，无位置等台账详情
+    opts = client.get("/api/assets/options", headers=employee_headers)
+    assert opts.status_code == 200, opts.text
+    item = next(i for i in opts.json()["items"] if i["id"] == aid)
+    assert item["asset_tag"] == "IDOR-ASSET-3" and "location" not in item and "status" not in item
+    assert client.get("/api/assets/options").status_code == 401
     client.delete(f"/api/assets/{aid}", headers=admin_headers)
 
 
