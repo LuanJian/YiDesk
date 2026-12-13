@@ -90,11 +90,27 @@ class BookingIn(BaseModel):
 
     title: str = Field(default="", max_length=200)
 
-class InspectionIn(BaseModel):
+class DeviceCheckIn(BaseModel):
 
-    results: dict[str, str] = {}  # {item_key: "ok"|"fail"}
+    """逐台设备检查结果（扫码填报与后台补录共用）。"""
+
+    name: str = Field(min_length=1, max_length=64)
+
+    result: str = Field(pattern="^(ok|fail)$")
 
     note: str = ""
+
+class InspectionIn(BaseModel):
+
+    results: dict[str, str] = {}  # {item_key: "ok"|"fail"}（历史固定检查项，兼容）
+
+    device_results: list[DeviceCheckIn] = []  # 逐台设备检查结果
+
+    note: str = ""
+
+    # 来源入口：qr 扫码填报 / backend 后台补录
+
+    source: str = Field(default="qr", pattern="^(qr|backend)$")
 
 def _parse_time(v: str, field: str) -> str:
 
@@ -982,6 +998,10 @@ def checkin_booking(booking_id: int, db: Session = Depends(get_db), user: User =
 
 # ---- 设备检查留痕（管理员填报） ----
 
+def _equipment_names(room: MeetingRoom) -> list[str]:
+
+    return [e.get("name", "").strip() for e in room.equipment_items if e.get("name", "").strip()]
+
 @router.post("/rooms/{room_id}/inspections", status_code=201)
 
 def create_inspection(room_id: int, body: InspectionIn, db: Session = Depends(get_db), user: User = Depends(require_staff)):
@@ -1006,6 +1026,18 @@ def create_inspection(room_id: int, body: InspectionIn, db: Session = Depends(ge
 
         raise HTTPException(status_code=400, detail="检查结果只能是 ok/fail")
 
+    device_rows = []
+
+    known = set(_equipment_names(room))
+
+    for d in body.device_results:
+
+        if d.name.strip() not in known:
+
+            raise HTTPException(status_code=400, detail=f"未知设备: {d.name}")
+
+        device_rows.append({"name": d.name.strip(), "result": d.result, "note": d.note.strip()})
+
     ins = RoomInspection(
 
         room_id=room_id,
@@ -1015,6 +1047,10 @@ def create_inspection(room_id: int, body: InspectionIn, db: Session = Depends(ge
         results=json.dumps(body.results, ensure_ascii=False),
 
         note=body.note.strip(),
+
+        device_results=json.dumps(device_rows, ensure_ascii=False),
+
+        source=body.source,
 
     )
 
@@ -1042,7 +1078,7 @@ def list_inspections(room_id: int, limit: int = Query(default=50, le=200), db: S
 
     )
 
-    return {"items": [r.to_dict() for r in rows], "check_labels": ROOM_CHECK_LABELS}
+    return {"items": [r.to_dict() for r in rows], "check_labels": ROOM_CHECK_LABELS, "room_equipment": room.equipment_items}
 
 # 手动发起会议室巡检（工单）——巡检类型下拉枚举，避免自由文本不一致
 

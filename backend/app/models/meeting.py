@@ -194,7 +194,13 @@ class MeetingBooking(Base):
 
 class RoomInspection(Base):
 
-    """设备检查留痕：检查人、检查时间、逐项结果（JSON）与备注（丢失/损坏/需报修）。"""
+    """设备检查留痕：检查人、检查时间、逐项结果（JSON）与备注（丢失/损坏/需报修）。
+
+     按设备逐项填报：device_results 为 [{name, result, note}]，
+
+    results 保留固定检查项（兼容历史数据）；source 记录来源入口（扫码/后台补录）。
+
+    """
 
     __tablename__ = "room_inspections"
 
@@ -206,9 +212,17 @@ class RoomInspection(Base):
 
     inspected_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
-    results: Mapped[str] = mapped_column(Text, default="{}")  # JSON {item_key: "ok"|"fail"}
+    results: Mapped[str] = mapped_column(Text, default="{}")  # JSON {item_key: "ok"|"fail"}（历史数据）
 
     note: Mapped[str] = mapped_column(Text, default="")  # 备注：丢失/损坏/需报修的硬件说明
+
+    # 逐设备检查结果：[{name, count, result: ok/fail, note}]；空表示历史记录，走 results
+
+    device_results: Mapped[str] = mapped_column(Text, default="[]")
+
+    # 来源入口：qr 扫码填报 / backend 后台补录
+
+    source: Mapped[str] = mapped_column(String(16), default="qr")
 
     inspector: Mapped[User | None] = relationship(foreign_keys=[inspector_id], lazy="joined")
 
@@ -228,6 +242,12 @@ class RoomInspection(Base):
 
             "results": json.loads(self.results or "{}"),
 
+            "device_results": json.loads(self.device_results or "[]"),
+
             "note": self.note,
+
+            "source": self.source or "qr",
+
+            "source_label": "扫码填报" if self.source == "qr" else "后台补录",
 
         }

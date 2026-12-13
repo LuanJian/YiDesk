@@ -261,6 +261,60 @@ def test_inspection_flow(client, admin_headers, engineer_headers, employee_heade
     assert mine["latest_inspection"] is not None
 
 
+def test_inspection_device_results_and_source(client, admin_headers, engineer_headers):
+    """：逐台设备检查结果 + 来源入口（扫码填报 / 后台补录）。"""
+    room = _mk_room(
+        client, admin_headers, "设备检查室",
+        equipment_list=[{"name": "投影仪", "count": 1}, {"name": "无线麦克", "count": 2, "status": "正常"}],
+    )
+    # 管理员扫码填报：逐设备结果 + 异常备注，来源默认扫码
+    body = {
+        "device_results": [
+            {"name": "投影仪", "result": "ok"},
+            {"name": "无线麦克", "result": "fail", "note": "两只中有一只电池耗尽"},
+        ],
+        "note": "麦克风需更换电池",
+    }
+    r = client.post(_join("/api/meetings/rooms", room["id"]) + "/inspections", json=body, headers=admin_headers)
+    assert r.status_code == 201, r.text
+    ins = r.json()
+    assert ins["source"] == "qr" and ins["source_label"] == "扫码填报"
+    assert [(d["name"], d["result"]) for d in ins["device_results"]] == [("投影仪", "ok"), ("无线麦克", "fail")]
+    assert ins["device_results"][1]["note"] == "两只中有一只电池耗尽"
+
+    # 校验：未知设备名 → 400；非法结果值 → 422（请求体 schema 校验拦截）
+    bad_name = {"device_results": [{"name": "不存在的设备", "result": "ok"}]}
+    assert client.post(_join("/api/meetings/rooms", room["id"]) + "/inspections", json=bad_name, headers=admin_headers).status_code == 400
+    bad_val = {"device_results": [{"name": "投影仪", "result": "好"}]}
+    assert client.post(_join("/api/meetings/rooms", room["id"]) + "/inspections", json=bad_val, headers=admin_headers).status_code == 422
+
+    # 工程师后台补录：来源标记为后台补录
+    body2 = {
+        "device_results": [{"name": "投影仪", "result": "ok"}, {"name": "无线麦克", "result": "ok"}],
+        "note": "补录今日晨检",
+        "source": "backend",
+    }
+    r = client.post(_join("/api/meetings/rooms", room["id"]) + "/inspections", json=body2, headers=engineer_headers)
+    assert r.status_code == 201, r.text
+    assert r.json()["source"] == "backend" and r.json()["source_label"] == "后台补录"
+
+    # 列表接口：返回记录 + 会议室设备清单（前端对齐用）
+    items = client.get(_join("/api/meetings/rooms", room["id"]) + "/inspections", headers=admin_headers).json()
+    assert len(items["items"]) == 2
+    assert [e["name"] for e in items["room_equipment"]] == ["投影仪", "无线麦克"]
+    assert {i["source_label"] for i in items["items"]} == {"扫码填报", "后台补录"}
+
+    # 兼容：无设备会议室用旧固定检查项通道仍可提交
+    room2 = _mk_room(client, admin_headers, "无设备检查室")
+    r = client.post(
+        _join("/api/meetings/rooms", room2["id"]) + "/inspections",
+        json={"results": {"cables": "ok"}, "source": "qr"},
+        headers=admin_headers,
+    )
+    assert r.status_code == 201, r.text
+    assert r.json()["source"] == "qr" and r.json()["device_results"] == []
+
+
 def test_room_qr_scan_data(client, admin_headers, employee_headers):
     room = _mk_room(client, admin_headers, "扫码会议室", equipment_desc="投屏步骤：1 插线 2 选 HDMI", under_maintenance=True, maintenance_notice="麦克风维修中")
     emp = _emp_login(client)

@@ -492,4 +492,28 @@ def ensure_columns() -> None:
 
             cursor.execute("ALTER TABLE network_devices ADD COLUMN expire_date VARCHAR(10)")
 
+    # room_inspections：逐设备检查结果与来源入口
+
+    with engine.connect() as conn:
+
+        cursor = conn.connection.cursor()
+
+        cursor.execute("PRAGMA table_info(room_inspections)")
+
+        ri_cols = {row[1] for row in cursor.fetchall()}
+
+        cursor.close()
+
+    with engine.begin() as conn:
+
+        cursor = conn.connection.cursor()
+
+        if "device_results" not in ri_cols:
+
+            cursor.execute("ALTER TABLE room_inspections ADD COLUMN device_results TEXT NOT NULL DEFAULT '[]'")
+
+        if "source" not in ri_cols:
+
+            cursor.execute("ALTER TABLE room_inspections ADD COLUMN source VARCHAR(16) NOT NULL DEFAULT 'qr'")
+
         cursor.close()

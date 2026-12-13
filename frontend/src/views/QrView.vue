@@ -214,19 +214,19 @@
 
         </el-card>
 
-        <!-- 管理员：设备检查填报（工作留痕） -->
+        <!-- 管理员/工程师：逐台设备检查填报（工作留痕，来源扫码） -->
 
         <el-card v-if="is_admin" shadow="never">
 
-          <template #header><span>会议室设备检查（管理员填报，留痕可追溯）</span></template>
+          <template #header><span>会议室设备检查（扫码填报，逐台设备留痕可追溯）</span></template>
 
           <div class="check-list">
 
-            <div v-for="c in info.check_items" :key="c[0]" class="check-row">
+            <div v-for="d in checkDevices" :key="d.name" class="check-row">
 
-              <span class="check-label">{{ c[1] }}</span>
+              <span class="check-label">{{ d.name }}<template v-if="d.count > 1">×{{ d.count }}</template></span>
 
-              <el-radio-group v-model="checkForm.results[c[0]]" size="small">
+              <el-radio-group v-model="checkForm.devices[d.name]" size="small">
 
                 <el-radio-button value="ok">正常</el-radio-button>
 
@@ -238,11 +238,25 @@
 
           </div>
 
+          <div v-for="d in checkDevices" :key="d.name + '-note'" class="check-note-row">
+
+            <el-input
+
+              v-if="checkForm.devices[d.name] === 'fail'"
+
+              v-model="checkForm.deviceNotes[d.name]" size="small"
+
+              placeholder="异常情况（如：遥控器电池耗尽、HDMI 线破损）"
+
+            />
+
+          </div>
+
           <el-input
 
             v-model="checkForm.note" type="textarea" :rows="3" style="margin-top: 10px"
 
-            placeholder="备注：是否有丢失、损坏、需报修的硬件（如：遥控器电池耗尽；HDMI 线破损需报修）"
+            placeholder="整体备注：是否有丢失、损坏、需报修的硬件"
 
           />
 
@@ -772,7 +786,9 @@ const bkForm = reactive<any>({ date: new Date().toISOString().slice(0, 10), star
 
 const booking = ref(false)
 
-const checkForm = reactive<any>({ results: {}, note: '' })
+const checkForm = reactive<any>({ results: {}, devices: {}, deviceNotes: {}, note: '' })
+
+const checkDevices = computed(() => info.value?.room?.equipment_list || [])
 
 const checking = ref(false)
 
@@ -1030,17 +1046,39 @@ async function submitCheck() {
 
   try {
 
-    await post(`/api/meetings/rooms/${info.value.room.id}/inspections`, {
+    const payload: any = {
 
       results: { ...checkForm.results },
 
       note: checkForm.note,
 
-    })
+      source: 'qr',
+
+    }
+
+    // 会议室配置了设备 → 逐台设备填报；未配置 → 只传固定检查项（兼容旧记录）
+
+    if (checkDevices.value.length) {
+
+      payload.device_results = Object.entries(checkForm.devices).map(([name, result]) => ({
+
+        name,
+
+        result,
+
+        note: checkForm.deviceNotes[name] || '',
+
+      }))
+
+    }
+
+    await post(`/api/meetings/rooms/${info.value.room.id}/inspections`, payload)
 
     ElMessage.success('检查结果已保存（工作留痕）')
 
     checkForm.note = ''
+
+    for (const name of Object.keys(checkForm.deviceNotes)) checkForm.deviceNotes[name] = ''
 
     await load()
 
@@ -1144,7 +1182,17 @@ async function load() {
 
       }
 
-      if (!Object.keys(checkForm.results).length) {
+      if (!Object.keys(checkForm.devices).length) {
+
+        // 逐台设备默认全选正常，异常项在下方填写情况
+
+        for (const d of info.value.room?.equipment_list || []) {
+
+          checkForm.devices[d.name] = 'ok'
+
+          checkForm.deviceNotes[d.name] = ''
+
+        }
 
         for (const c of info.value.check_items || []) checkForm.results[c[0]] = 'ok'
 
@@ -1473,6 +1521,10 @@ function goDetail(id: number) {
 .check-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 
 .check-label { font-size: 14px; color: #303133; }
+
+.check-note-row { margin-top: -4px; }
+
+.check-note-row .el-input { max-width: 420px; }
 
 @media (max-width: 768px) {
 

@@ -445,15 +445,31 @@
 
       </div>
 
-      <el-empty v-if="!insItems.length" description="还没有检查记录（管理员扫会议室码可填报）" :image-size="70" />
+      <div class="ins-toolbar" :class="{ 'ins-toolbar-empty': !insItems.length }">
+
+        <el-empty v-if="!insItems.length" description="还没有检查记录（扫会议室码或后台补录）" :image-size="70" style="margin: 0" />
+
+        <el-button v-if="auth.isStaff" type="primary" plain size="small" style="margin-left: auto" @click="openBackfill">后台补录</el-button>
+
+      </div>
 
       <div v-if="isMobile && insItems.length" class="ins-mobile">
 
         <div v-for="(row, i) in insItems" :key="row.id || i" class="ins-m-card">
 
-          <div class="ins-m-head">{{ fmtTime(row.inspected_at) }} · {{ row.inspector?.name || '-' }}</div>
+          <div class="ins-m-head">{{ fmtTime(row.inspected_at) }} · {{ row.inspector?.name || '-' }} · {{ row.source_label }}</div>
 
-          <div class="ins-grid">
+          <div class="ins-grid" v-if="(row.device_results || []).length">
+
+            <span v-for="d in row.device_results" :key="d.name" class="ins-item" :class="d.result === 'fail' ? 'bad' : 'good'">
+
+              {{ d.result === 'fail' ? '✗' : '✓' }} {{ d.name }}
+
+            </span>
+
+          </div>
+
+          <div class="ins-grid" v-else>
 
             <span v-for="c in checkItems" :key="c[0]" class="ins-item" :class="row.results[c[0]] === 'fail' ? 'bad' : 'good'">
 
@@ -483,11 +499,29 @@
 
         </el-table-column>
 
+        <el-table-column label="来源" width="90">
+
+          <template #default="{ row }">{{ row.source_label }}</template>
+
+        </el-table-column>
+
         <el-table-column label="检查结果" min-width="240">
 
           <template #default="{ row }">
 
-            <div class="ins-grid">
+            <div class="ins-grid" v-if="(row.device_results || []).length">
+
+              <span v-for="d in row.device_results" :key="d.name" class="ins-item" :class="d.result === 'fail' ? 'bad' : 'good'">
+
+                {{ d.result === 'fail' ? '✗' : '✓' }} {{ d.name }}
+
+                <template v-if="d.note">（{{ d.note }}）</template>
+
+              </span>
+
+            </div>
+
+            <div class="ins-grid" v-else>
 
               <span v-for="c in checkItems" :key="c[0]" class="ins-item" :class="row.results[c[0]] === 'fail' ? 'bad' : 'good'">
 
@@ -516,6 +550,68 @@
       </el-table>
 
     </el-drawer>
+
+    <!-- 检查结果后台补录（与扫码填报共用同一留痕） -->
+
+    <el-dialog v-model="backfillVisible" :title="`检查补录 · ${current?.name || ''}`" width="560px" :close-on-click-modal="false">
+
+      <el-alert type="warning" :closable="false" show-icon style="margin-bottom: 14px"
+
+        title="后台补录用于现场不便扫码时补登检查记录，会标记为「后台补录」来源。" />
+
+      <div class="check-list" v-if="(backfillDevices || []).length">
+
+        <div v-for="d in backfillDevices" :key="d.name" class="check-row">
+
+          <span class="check-label">{{ d.name }}<template v-if="d.count > 1">×{{ d.count }}</template></span>
+
+          <el-radio-group v-model="backfillForm.devices[d.name]" size="small">
+
+            <el-radio-button value="ok">正常</el-radio-button>
+
+            <el-radio-button value="fail">异常</el-radio-button>
+
+          </el-radio-group>
+
+        </div>
+
+      </div>
+
+      <div class="check-note-rows">
+
+        <template v-for="d in backfillDevices" :key="d.name + '-n'">
+
+          <el-input
+
+            v-if="backfillForm.devices[d.name] === 'fail'"
+
+            v-model="backfillForm.deviceNotes[d.name]" size="small" style="margin-bottom: 8px"
+
+            placeholder="异常情况（如：遥控器电池耗尽）"
+
+          />
+
+        </template>
+
+      </div>
+
+      <el-input
+
+        v-model="backfillForm.note" type="textarea" :rows="3"
+
+        placeholder="整体备注：是否有丢失、损坏、需报修的硬件"
+
+      />
+
+      <template #footer>
+
+        <el-button @click="backfillVisible = false">取消</el-button>
+
+        <el-button type="primary" :loading="backfillSaving" @click="submitBackfill">保存补录</el-button>
+
+      </template>
+
+    </el-dialog>
 
     <!-- v2.12 会议室预约二维码弹窗 -->
 
@@ -550,6 +646,10 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { ArrowDown } from '@element-plus/icons-vue'
 
 import { del, get, patch, post } from '@/api/http'
+
+import { useAuthStore } from '@/stores/auth'
+
+const auth = useAuthStore()
 
 const isMobile = typeof window !== 'undefined' && window.matchMedia('(max-width: 768px)').matches
 
@@ -658,6 +758,82 @@ const bkItems = ref<any[]>([])
 const insVisible = ref(false)
 
 const insItems = ref<any[]>([])
+
+// 后台补录：与扫码填报共用同一留痕，来源标记为「后台补录」
+
+const backfillVisible = ref(false)
+
+const backfillSaving = ref(false)
+
+const backfillDevices = ref<any[]>([])
+
+const backfillForm = reactive<any>({ devices: {}, deviceNotes: {}, note: '' })
+
+function openBackfill() {
+
+  if (!current.value?.id) return ElMessage.warning('请先打开一间会议室的检查结果')
+
+  backfillDevices.value = current.value.equipment_list || []
+
+  for (const name of Object.keys(backfillForm.deviceNotes)) backfillForm.deviceNotes[name] = ''
+
+  for (const d of backfillDevices.value) {
+
+    backfillForm.devices[d.name] = 'ok'
+
+    backfillForm.deviceNotes[d.name] = ''
+
+  }
+
+  backfillForm.note = ''
+
+  backfillVisible.value = true
+
+}
+
+async function submitBackfill() {
+
+  if (!current.value?.id) return
+
+  backfillSaving.value = true
+
+  try {
+
+    await post(`/api/meetings/rooms/${current.value.id}/inspections`, {
+
+      device_results: Object.entries(backfillForm.devices).map(([name, result]) => ({
+
+        name,
+
+        result,
+
+        note: backfillForm.deviceNotes[name] || '',
+
+      })),
+
+      note: backfillForm.note,
+
+      source: 'backend',
+
+    })
+
+    ElMessage.success('补录已保存（留痕标记为后台补录）')
+
+    backfillVisible.value = false
+
+    await openInspections(current.value)
+
+  } catch (e: any) {
+
+    ElMessage.error(e.message)
+
+  } finally {
+
+    backfillSaving.value = false
+
+  }
+
+}
 
 onMounted(load)
 
@@ -1222,6 +1398,16 @@ async function openInspections(room: any) {
 .ins-item.good { color: #67c23a; }
 
 .ins-item.bad { color: #f56c6c; font-weight: 600; }
+
+.ins-toolbar { display: flex; align-items: flex-start; }
+
+.check-list { display: flex; flex-direction: column; gap: 8px; }
+
+.check-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+
+.check-label { font-size: 14px; color: #303133; }
+
+.check-note-rows { margin-top: -4px; }
 
 .muted { color: #909399; }
 
