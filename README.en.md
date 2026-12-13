@@ -16,9 +16,9 @@ A single-process, self-hosted helpdesk platform for internal IT / desktop-suppor
 - **Four-level dispatch engine** — QR designated-code → keyword rules → category rules / department route / duty roster → weighted scoring (completion rate, speed, satisfaction, load, SLA urgency), with sticky assignment, long-task isolation, leave filtering, a claim pool ("ticket marketplace"), and graceful fallback at every level. Full decision chain documented in the Chinese README.
 - **Full lifecycle with audit trail** — ticket state machine (API guard + service layer), merge groups with cascade transfer/close, SLA with business calendar and suspension, satisfaction ratings, mandatory reason on reassignment, per-action event timeline, and an audit report.
 - **Employee reach with zero training** — IM message → ticket, QR scan → anonymous reporting (no login), device codes visible to everyone to avoid duplicates, meeting-room code → booking, self-service guest entries on the login page.
-- **Ops toolbox included** — QR asset tags (location / device / designated-engineer / meeting-room codes), software catalog with install-request loop, license ledger with expiry alerts, device inventory with TCP probing and repair part tracing, terminal compliance agent (PowerShell), meeting-room booking with check-in / no-show stats and inspection cycles, real-time wallboard, analytics dashboard with YoY, monthly PDF report.
+- **Ops toolbox included** — QR asset tags (location / device / designated-engineer / meeting-room codes), software catalog with install-request loop, license ledger with expiry alerts, device inventory with TCP probing and repair part tracing, terminal compliance agent (PowerShell), meeting-room booking with check-in / no-show stats and inspection cycles, real-time wallboard, analytics dashboard with YoY, monthly PDF report. Prometheus / Zabbix / generic JSON webhooks can open tickets with fingerprint dedup and auto-close on resolve.
 - **Security by default** — per-account gate key with URL admission (HttpOnly cookie) for admin/engineer sign-in, login rate limiting, SSRF-guarded webhooks, HMAC-signed deliveries, hashed API keys, masked license keys, admin-only export, and a public API surface that is read-only and credential-free.
-- **Quality** — 166 pytest cases covering state-machine authorization, SLA edges, channel encrypt/decrypt round-trips, SSRF protection, the permission matrix, and backup/restore round-trips; a dedicated runtime authorization test suite probes cross-role access (employee → admin assets/tickets, guest → private/open APIs) and asserts every denial.
+- **Quality** — 201 pytest cases covering state-machine authorization, SLA edges, channel encrypt/decrypt round-trips, SSRF protection, the permission matrix, backup/restore round-trips, remote backup targets (FTPS/SMB3), and monitoring-alert ticket ingest; a dedicated runtime authorization test suite probes cross-role access (employee → admin assets/tickets, guest → private/open APIs) and asserts every denial.
 
 ## Quick start
 
@@ -40,7 +40,7 @@ Open `http://<host>:8300`, sign in as `admin` (initial `admin123`, auto-created 
 ## Testing
 
 ```bash
-cd backend && python -m pytest   # 166 passed
+cd backend && python -m pytest   # 201 passed
 ```
 
 ## Documentation

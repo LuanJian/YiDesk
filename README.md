@@ -168,10 +168,10 @@
 
 | 模块 | 说明 |
 |---|---|
-| **开放 API + Webhook** | 工单事件 HMAC-SHA256 签名 POST 到订阅地址，失败自动重试；默认仅 https 且拒绝内网地址（SSRF）；只读 `GET /api/open/tickets`（X-API-Key）供 ITSM/CRM 拉取；管理台「开放平台」页可视化管理 |
+| **开放 API + Webhook** | 工单事件 HMAC-SHA256 签名 POST 到订阅地址，失败自动重试；默认仅 https 且拒绝内网地址（SSRF）；只读 `GET /api/open/tickets`（X-API-Key）供 ITSM/CRM 拉取；**监控告警转工单**（Prometheus/Zabbix/通用 Webhook，指纹去重聚合并关联资产）；管理台「开放平台」页可视化管理 |
 | **审批节点** | 模板可开「主管审批」：建单先入「待审批」，管理员通过才进入待受理（SLA 从通过起算），驳回即关闭，发起人可撤回 |
 | **AD 域操作联动** | 审批通过按模板配置生成 AD 任务，域内代理机（`scripts/AdJobRunner.ps1`）执行脚本并回写工单事件；服务端零进程执行 |
-| **数据备份与恢复** | · 三种备份：整库 zip（SQLite 快照+附件）/ JSON 全量数据包 / 工单 CSV<br>· 多条定时计划（每天/每周/每月+时间+保留份数轮换）；备份列表下载/删除<br>· 恢复=SQLite zip 覆盖库文件（需重启）或 JSON 在线重建（保留原 ID）；支持上传备份文件恢复<br>· 双重确认口令 RECOVER + 防路径穿越 |
+| **数据备份与恢复** | · 三种备份：整库 zip（SQLite 快照+附件）/ JSON 全量数据包 / 工单 CSV<br>· 多条定时计划（每天/每周/每月+时间+保留份数轮换）；备份列表下载/删除<br>· **远程备份目标**（FTPS / SMB3，加密传输）：立即备份与定时计划均可推送，凭据仅存服务端<br>· 恢复=SQLite zip 覆盖库文件（需重启）或 JSON 在线重建（保留原 ID）；支持上传备份文件恢复<br>· 双重确认口令 RECOVER + 防路径穿越 |
 
 ### 权限与安全
 
@@ -193,7 +193,7 @@
 - **派单引擎贴合作息与责任**：关键词规则 → 分类规则/部门路由 → 值班表 → 加权算法（绩效+负载+SLA 紧迫度）四级链路，粘性同类工单、长耗时隔离、请假剔除、公海接单广场——工程师少盯着屏幕抢单
 - **员工触达零门槛**：IM 发消息即建单、扫码免登录匿名报修、设备码全员可见避免重复提交、会议室扫码即预约/即检查——员工不需要培训就会用
 - **管理与运维场景全覆盖**：软件许可预警、资产全生命周期、设备在线探活、终端合规巡检自动生成整改单、会议室预约+设备检查留痕、实时大屏值守——桌面运维的日常都在一个系统里
-- **质量有底**：166 项 pytest 覆盖状态机越权、SLA 边界、渠道加解密回环、SSRF 防护、权限矩阵、备份恢复回环等关键路径；关键接口全部服务端鉴权，密钥/许可值脱敏
+- **质量有底**：201 项 pytest 覆盖状态机越权、SLA 边界、渠道加解密回环、SSRF 防护、权限矩阵、备份恢复回环、监控告警转工单等关键路径；关键接口全部服务端鉴权，密钥/许可值脱敏
 
 ## 系统架构
 
@@ -281,10 +281,8 @@ mail:
 ```
 
 - 发件账号 = SMTP 登录账号；发件地址（From）留空自动回退账号
-- **未绑定 IM 的用户**通过 SMTP 邮箱接收通知（IM 绑定与邮件并存）
+- **未绑定 IM 的用户**通过 SMTP 邮箱接收通知（用户管理里填了邮箱的用户，通知在自建渠道之外同时走邮件，IM 绑定与邮件并存）
 - 配置后点击「发送测试」验证连通性
-
-「用户管理」里填了邮箱的用户，通知会同时发邮件（IM 绑定与邮件并存）。
 
 ### PushPlus 全平台推送
 
@@ -457,6 +455,8 @@ webhook:
 
 **只读开放 API**：「开放平台」页新建 API Key（明文只显示一次，服务端仅存 SHA-256 摘要），外部以 `X-API-Key` 头调用 `GET /api/open/tickets?status=&category=&page=`。
 
+**监控告警转工单**：系统设置 → 消息推送 →「监控告警转工单」启用并保存令牌。Prometheus Alertmanager / Zabbix / 通用 JSON `POST {public_base_url}/api/alerts/webhook`（头 `X-Alert-Token` 或 `?token=`）。相同指纹的 firing 合并进未结工单；resolved 且工单仍待受理则自动关闭。可按告警 IP 匹配资产。配置项见 `config.example.yaml` 的 `alerts` 段。
+
 **审批节点**：工单模板开「主管审批」（可配 AD 脚本名）→ 该分类建单先入「待审批」→ 管理员审批通过/驳回（SLA 自通过起算，驳回即关闭，发起人可撤回）。
 
 **AD 域联动**：审批通过生成任务 → 域内机器（装 RSAT/AD 模块）部署代理并配计划任务：
@@ -474,6 +474,12 @@ powershell -ExecutionPolicy Bypass -File AdJobRunner.ps1 -Server "http://工单�
 - 恢复为覆盖式操作，需输入确认口令 **RECOVER**
 - JSON 数据包不含附件文件（附件仅随整库 zip）；CSV 仅报表留档不作为恢复源
 - 建议组合：每天凌晨整库 zip 保留 7 份 + 每周 JSON 保留 4 份；上线后立即备份一次并异地保存
+
+**远程备份目标**：备份产出后可推送到远端。系统设置 → 数据备份 → 「远程备份目标」新增，支持两种加密传输协议：**FTPS**（TLS 加密，`ftp`）与 **SMB3**（Samba 共享加密，`smb`）。立即备份可勾选推送目标；定时计划编辑可为每条计划绑定一个目标，产出后自动推送、失败记录到目标的 `last_error`。
+
+- 凭据仅存服务端，接口与界面只回显「已配置」，绝不返回口令明文；数据库文件含敏感信息，需妥善保管
+- FTPS：`remote_path` 填远端目录（如 `/backups/daily`）；SMB：`remote_path` **首段为共享名**、其余为共享内目录（如 `yidesk/daily`）
+- 可用「测试」按钮推送一个临时探针文件验证连通与凭据有效性；备份文件仍同时落本地 `data/backups/`，远程为额外投递
 
 ### 数据导出
 
@@ -609,8 +615,8 @@ http://服务器IP:8300/gate/{该账号的密钥}
 | 分组 | 端点 | 说明 |
 |---|---|---|
 | 认证 | `POST /auth/login`（已启用密钥的账号需持自己的安全密钥：准入 Cookie 或 body `gate_key`）、`GET /auth/me`（含 perms）、`POST /auth/change-password` | 登录 / 当前用户 / 改密 |
-| 用户 | `GET/POST /users`、`PATCH/DELETE /users/{id}`、`GET /users/directory` | 管理员维护；directory 全员可查（代报修选人） |
-| 工单 | `GET/POST /tickets`、`GET /tickets/{id}`、`PATCH /tickets/{id}` | 列表（筛选/分页/搜索/urgent）、详情、编辑 |
+| 用户 | `GET/POST /users`、`PATCH/DELETE /users/{id}`、`GET /users/directory`、`GET/PATCH /users/me/notify-prefs` | 管理员维护；directory 全员可查（代报修选人）；notify-prefs 为本人通知偏好 |
+| 工单 | `GET/POST /tickets`、`GET /tickets/{id}`、`PATCH /tickets/{id}`、`POST /tickets/batch-assign`、`batch-close` | 列表（筛选/分页/搜索/urgent）、详情、编辑；批量指派 / 关闭仅管理员 |
 | 工单流转 | `POST /tickets/{id}/transition` | accept / cancel / submit_solution / reject_solution / confirm_resolved / close / reopen / approve / reject |
 | 工单协作 | `POST /tickets/{id}/comment`、`/assign`（改派必填 reason）、`/rating` | 评论、派单、评价 |
 | 加急转办 | `POST /tickets/{id}/escalate`、`POST /tickets/{id}/claim`、`GET /tickets?urgent=true` | 发起人加急；工程师转办认领 |
@@ -620,12 +626,14 @@ http://服务器IP:8300/gate/{该账号的密钥}
 | 附件 | `POST /tickets/{id}/attachments` 等 | 上传/下载/预览 |
 | 统计/看板 | `GET /stats/*`、`GET /analytics/dashboard`、`/analytics/export` | 快览与区间分析（staff） |
 | 知识库 | `GET/POST/PATCH/DELETE /knowledge` | 全员可读，staff 可写 |
-| 资产 | `GET/POST/PATCH/DELETE /assets`、`POST /assets/{id}/recover` | 读取全员；写限现场运维/管理员；回收留痕 |
-| 许可/设备/合规 | `/licenses`、`/network-devices`、`/compliance` | 按岗位权限分级 |
+| 资产 | `GET/POST/PATCH/DELETE /assets`、`GET /assets/options`、`POST /assets/{id}/recover` | 列表/事件 staff（assets.read）；options 登录即可（建单选设备）；写/回收需 assets.write |
+| 许可/软件/设备/合规 | `/licenses`、`/softwares`、`/network-devices`、`/compliance`、`/org-tags`（部门与岗位字典） | 按岗位权限分级；软件目录与组织字典登录即可读，写仅管理员 |
+| 会议管理 | `/meetings/rooms` CRUD、`GET/POST /meetings/bookings`、`POST /meetings/bookings/recurring`、`POST /meetings/bookings/{id}/checkin`、`/end`、`GET /meetings/available`、`GET /meetings/stats`、`GET/POST /meetings/rooms/{id}/inspections`、`POST /meetings/rooms/{id}/inspect` | 预约 / 取消 / 提前结束 / 签到登录即可；会议室台账、统计、检查留痕与巡检建单需 staff |
 | 二维码 | `/qr-tags` CRUD、`/qr-tags/{id}/qr.png`、`GET /qr/{code}` | 管理与扫码页数据 |
-| 操作审计 | `GET /admin/audit/summary`、`/admin/audit/events` | 仅管理员 |
-| 数据备份 | `GET/POST /admin/backups`、`/plans` CRUD、`/{file}/download`、`/restore/{file}`、`/import` | 仅管理员；RECOVER 口令 |
+| 操作审计 | `GET /admin/audit/events` | 仅管理员；按日期 / 操作人 / 类型 / 关键词筛选并分页 |
+| 数据备份 | `GET/POST /admin/backups`、`/plans` CRUD、`/{file}/download`、`/restore/{file}`、`/import`、`/run`、`/targets` CRUD、`/targets/{id}/test` | 仅管理员；RECOVER 口令；`/run` 与计划可带 `target_id` 推送到远端（FTPS/SMB3，凭据不回显） |
 | 开放平台 | `/webhooks` CRUD、`/webhooks/api-keys`、`GET /open/tickets`、`/ad/jobs/*` | 订阅/Key/只读拉取/AD 代理 |
+| 监控告警 | `POST /alerts/webhook`、`GET/PUT /admin/alerts-config` | Prometheus/Zabbix/通用 JSON 入站（令牌鉴权，未启用 404）；管理员热更新配置 |
 | 管理 | `GET /admin/info`、SLA/分派/值班/模板/渠道配置、`/callbacks/wecom` | 管理与回调 |
 | 安全密钥 | `GET/POST /users/{id}/gate-key[/reset]` | 每账号一枚：查看 / 随机生成重置（仅管理员，重置即旧密钥失效）；仅限管理员/工程师账号 |
 | 公开接口 | `GET /public/softwares`、`GET /public/knowledge[/{id}]`、`GET /public/general-qr` | 无需认证：软件目录 / FAQ 列表与详情 / 通用提单码（PC 端提单入口） |
@@ -641,20 +649,21 @@ YiDesk/
 │   ├── app/
 │   │   ├── main.py          # 入口：初始化 DB（create_all + ensure_columns 补列）、挂路由、启动渠道与定时任务、托管前端
 │   │   ├── core/
-│   │   │   ├── config.py    # pydantic-settings 加载 config.yaml（全部配置项 + 默认值）
+│   │   │   ├── config.py    # pydantic 模型加载 config.yaml（全部配置项 + 默认值；环境变量可覆盖）
 │   │   │   ├── security.py  # JWT 签发/验证、bcrypt 密码哈希
 │   │   │   ├── deps.py      # get_current_user / require_staff / require_admin 依赖
-│   │   │   └── permissions.py # 岗位权限矩阵（PERM_MATRIX：remote/field/other → 权限集合），require_perm 工厂
+│   │   │   ├── permissions.py # 岗位权限矩阵（PERM_MATRIX：remote/field/other → 权限集合），require_perm 工厂
+│   │   │   └── rate_limit.py  # 持久化频率限制（rate_hits 表：登录 / IM 免登 / gate 准入 / 查询码跟踪）
 │   │   ├── models/
 │   │   │   ├── user.py      # User（角色+岗位+类目权限+在岗状态）、三方身份绑定
 │   │   │   ├── ticket.py    # Ticket（状态机 ACTIONS 字典 + SLA 字段 + 加急/转交标记）、TicketEvent（时间线）、TicketFollower
-│   │   │   ├── system.py    # SlaRule/DispatchRule/DutyRule/TicketTemplate(审批+AD)/KeywordRule/DeptRoute/AdJob/OutboxMessage/BackupPlan
+│   │   │   ├── system.py    # SlaRule/DispatchRule/DutyRule/TicketTemplate(审批+AD)/KeywordRule/DeptRoute/AdJob/OutboxMessage/BackupPlan/BackupTarget
 │   │   │   ├── knowledge.py # KnowledgeArticle + Asset（含 IP/型号）
 │   │   │   ├── qr.py        # QrTag（位置码/设备码/指定派单码）
 │   │   │   ├── webhook.py   # WebhookSubscription + WebhookDelivery（HMAC 签名投递）
 │   │   │   └── ...
 │   │   ├── schemas/         # Pydantic 请求/响应模型
-│   │   ├── api/             # 路由层（见 API 概览）：含 public.py 公开只读接口（软件目录/FAQ/通用提单码）与 gate 准入
+│   │   ├── api/             # 路由层（见 API 概览）：含 public.py 公开只读接口（软件目录/FAQ/通用提单码）、alerts.py 监控告警入站与 gate 准入
 │   │   ├── services/
 │   │   │   ├── ticket_service.py    # 工单状态机（apply_transition）+ 建单（审批/矩阵/关键词/字段校验）+ SLA 挂起恢复 + 加急
 │   │   │   ├── v12_service.py       # 智能分派（粘性→加权→轮询 + 岗位路由 + 长耗时隔离 + 严格值班 + 部门路由）+ 相似识别 + 日报
@@ -664,19 +673,25 @@ YiDesk/
 │   │   │   ├── qr_service.py        # 扫码标签解析/建单覆盖/排队位次
 │   │   │   ├── analytics_service.py # 数据看板聚合（区间+粒度分桶+环比）
 │   │   │   ├── webhook_service.py   # Webhook HMAC 签名投递 + SSRF 防护 + 重试
-│   │   │   ├── backup_service.py    # 三格式备份 + 恢复/导入 + 轮换
+│   │   │   ├── alert_service.py     # 监控告警转工单：Prometheus/Zabbix/通用 JSON 解析、指纹去重、恢复关单
+│   │   │   ├── backup_service.py    # 三格式备份 + 恢复/导入 + 轮换 + 远程推送接线
+│   │   │   ├── remote_backup.py     # 远程备份投递：FTPS(TLS) / SMB3(Samba 共享，加密)
 │   │   │   └── ad_service.py        # AD 联动任务管理（域内代理拉取-执行-回传）
-│   │   ├── channels/        # 渠道适配：dingtalk(Stream)/feishu(WS)/wecom(回调+推送)/mail(SMTP)
+│   │   ├── channels/        # 渠道适配：dingtalk(Stream)/feishu(WS)/wecom(回调+推送)/mail(SMTP)/pushplus(全平台推送)
 │   │   └── jobs/            # APScheduler：SLA扫描(60s)/Outbox重试(60s)/Webhook投递(60s)/备份扫描(5min)/日报/探活/许可预警
-│   ├── tests/               # pytest 166 例（全功能覆盖，含权限矩阵/回环/跨期/审计/安全密钥门禁/越权运行时复核）
+│   ├── tests/               # pytest 201 例（全功能覆盖，含权限矩阵/回环/跨期/审计/安全密钥门禁/越权运行时复核/监控告警/备份远程目标）
 │   ├── data/                # helpdesk.db + attachments/ + backups/
 │   └── requirements.txt
 ├── frontend/                # Vue3 + TS + Element Plus + ECharts + Pinia
-│   └── src/views/           # Login(含游客服务入口)/TicketList(工单列表)/TicketDetail/QrView(扫码报修+预约)/QrTag(标签制作)/Screen(实时大屏)/Analytics(数据看板)/Knowledge(常见问题)/PublicSoftwares(公开软件页)/PublicKnowledge(公开FAQ页)/MeetingManage(会议管理)/Audit(操作审计)/Asset/License/Device/Compliance/NetworkDevice/Settings
-├── scripts/                 # ComplianceAgent.ps1（合规代理）、AdJobRunner.ps1（AD 联动代理）、backup-sync.sh（备份同步）
+│   └── src/views/           # Login(含游客服务入口)/TicketList(工单列表)/TicketDetail/QrView(扫码报修+预约)/QrTag(标签制作)/Screen(实时大屏)/Analytics(数据看板)/Knowledge(常见问题)/PublicSoftwares(公开软件页)/PublicKnowledge(公开FAQ页)/MeetingManage(会议管理)/Asset/License/Device/Compliance/NetworkDevice/Settings
+├── scripts/                 # ComplianceAgent.ps1（合规代理）、AdJobRunner.ps1（AD 联动代理）、backup-sync.sh（备份同步）、seed_demo_data.py（演示数据）
 ├── Dockerfile + docker-compose.yml  # 容器化部署
 ├── config.example.yaml      # 配置模板（含全部注释）
-└── README.md                # 本文档（唯一完整说明）
+├── docs/                    # DEPLOY.md（安装部署 / Docker / 飞牛 NAS / 三平台接入 / 应急恢复）+ screenshots/
+├── README.md                # 功能、架构、配置、API 与测试说明（本文档）
+├── README.en.md             # 英文简介
+├── CHANGELOG.md             # 开发历程、待开发计划与批次存档
+└── LICENSE                  # MIT
 ```
 
 ### 核心模块实现逻辑
@@ -689,7 +704,7 @@ YiDesk/
 | **岗位权限** | `PERM_MATRIX` 矩阵定义岗位→权限集合映射；`require_perm` 依赖注入到端点；前端按 `/auth/me` 的 perms 显隐菜单/按钮。后端为唯一执行点 |
 | **优先级矩阵** | config `priority_matrix` 定义影响范围×紧急程度→优先级映射；建单时两者都填则自动计算覆盖手选值 |
 | **审批节点** | 模板 `require_approval` → 建单入 `pending_approval` → admin 通过（SLA 起算+可触发 AD 任务）或驳回关闭 |
-| **数据备份** | `BackupPlan` 定时计划 → `backup_service.run_due_plans` 每 5 分钟扫描 → 产出 zip/json/csv → keep_last 轮换；恢复走 RECOVER 确认+白名单文件名 |
+| **数据备份** | `BackupPlan` 定时计划 → `backup_service.run_due_plans` 每 5 分钟扫描 → 产出 zip/json/csv → keep_last 轮换；恢复走 RECOVER 确认+白名单文件名；备份产出后可按 `target_id` 经 `remote_backup` 推送到远端（FTPS/SMB3，凭据不回显） |
 | **Webhook** | 事件先落 `webhook_deliveries` → 投递带 HMAC 签名 → 失败重试 5 次 → SSRF 防护（https+拒内网） |
 | **数据看板** | `analytics_service.dashboard` 一次返回全部块（区间+粒度分桶+环比），解决类指标按 resolved_at 归属、时效剔除挂起、满意度按评价计入；权限按 category_scope 裁剪 |
 | **安全密钥门禁** | 每账号一枚（`User.gate_key`，空=该账号未启用）。登录校验 `_check_gate`：已启用账号必须满足（Cookie `itops_gate` == SHA256(该账号密钥) 或 body `gate_key` 匹配）否则 403；准入 `/gate/{key}` 按用户表匹配后 302 种 HttpOnly Cookie（30 天）；重置接口 `secrets.token_urlsafe(24)` 写入用户行，重置仅影响该账号；旧版全局密钥首次访问 /gate 时自动迁移给 admin |
@@ -743,7 +758,7 @@ YiDesk/
 ## 测试
 
 ```bash
-cd backend && python -m pytest     # 166 passed
+cd backend && python -m pytest     # 201 passed
 ```
 
 覆盖（按主题）：
@@ -756,11 +771,12 @@ cd backend && python -m pytest     # 166 passed
 - 二维码三种码建单/排队位次/粘性派单与超载回退；匿名扫码提交与设备码全员可见
 - 算法派单/字段级联/类目权限
 - Webhook 签名投递/开放 API/审批节点（含撤回与合并守卫）/AD 任务链路
+- 监控告警转工单（禁用 404/令牌 401/Prometheus 去重/恢复关单/Zabbix 关联资产/处理中不自动关单）
 - 岗位权限矩阵（403 矩阵/me.perms/资产回收/分派岗位路由）；改派必填原因与操作审计
 - 导出仅管理员（非管理员一律 403）
-- 数据备份与恢复（三格式/定时计划/JSON 回环/防穿越）
+- 数据备份与恢复（三格式/定时计划/JSON 回环含日期列还原/远程备份目标/防穿越）
 - 扫码加急与一键转办（广播阈值/频控/池可见性）
-- 会议室预约冲突/取消与提前结束/维修拦截/检查留痕/会议室码扫码数据
+- 会议室预约冲突/取消与提前结束/维修拦截/检查留痕/会议室码扫码数据；定期巡检到期扫描（到期建单并派现场运维 / 已有未结单不重复建单）
 - 后台访问安全密钥（test_gate_key.py：staff 无密钥 403/带密钥 200/员工放行/gate 302+HttpOnly Cookie/更换后旧密钥与旧 Cookie 双失效）
 - 员工/游客越权运行时复核（test_idor_runtime.py：员工打管理员资产与工单、游客打私密与开放接口，全部拒绝且数据不变）
 
@@ -798,11 +814,11 @@ cd backend && python -m pytest     # 166 passed
 
 **已完成里程碑**（详细历程见 [CHANGELOG.md](CHANGELOG.md)）：
 
-- **v1.0 工单核心**：状态机 / 附件 / 催单 / 邮件 / CSV 导出 / 三平台免登 / 卡片交互
-- **v1.1-v1.3 运维效率**：智能分派 / 工单模板与合并 / SLA 工作日历 / 台账与合规巡检
-- **v2.x 深化**：算法派单与公海 / 开放 API 与 Webhook / 审批与 AD 联动 / 会议室预约 / 实时大屏 / 数据看板与月报 / 安全密钥门禁 / 二维码四类码 / 智能分类助手
+- **工单核心**：状态机 / 附件 / 催单 / 邮件 / CSV 导出 / 三平台免登 / 卡片交互
+- **运维效率**：智能分派 / 工单模板与合并 / SLA 工作日历 / 台账与合规巡检
+- **深化扩展**：算法派单与公海 / 开放 API 与 Webhook / 审批与 AD 联动 / 会议室预约 / 实时大屏 / 数据看板与月报 / 安全密钥门禁 / 二维码四类码 / 智能分类助手 / 监控告警转工单 / 远程备份目标
 
-**待办**（按优先级）：WebSocket 实时推送、向量知识库问答、工单收藏、多节点审批流；详见 CHANGELOG.md 中的待办清单。
+**待办**（按建议优先级）：WebSocket 实时推送、批量导入与标签打印、维修联动工单、部件级配置台账、知识库向量检索问答；需外部资源的项（群内进度卡片、AI 辅助识别、多节点审批流等）与完整说明见 [CHANGELOG.md](CHANGELOG.md)「待开发计划」。
 
 ## 许可证
 
