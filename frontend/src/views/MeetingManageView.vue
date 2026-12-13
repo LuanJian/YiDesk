@@ -1409,6 +1409,25 @@ async function openInspections(room: any) {
 
 .check-note-rows { margin-top: -4px; }
 
+/* 移动端：补录弹窗检查行与异常备注输入框留出间距，避免负外边距压叠
+   （此块置于基础规则之后，移动端媒体查询才不被基础规则覆盖） */
+@media (max-width: 768px) {
+
+  .check-note-rows { margin-top: 8px; }
+
+  /* 检查结果空状态居中：工具条纵向居中；空状态时隐藏补录按钮并让空状态占满，
+     与「检查预约」抽屉的空状态表现一致（桌面端无此 class 样式，零影响） */
+  .ins-toolbar-empty { align-items: center; }
+  .ins-toolbar-empty :deep(.el-empty) { width: 100%; }
+  .ins-toolbar-empty button { display: none; }
+
+  /* 「后台补录」按钮位置调整：移动端独立占一行，与下方历史检查记录留出间距，
+     不再与记录卡片并排贴近（桌面端保持行内顶右，零影响） */
+  .ins-toolbar { flex-direction: column; align-items: stretch; }
+  .ins-toolbar > button { margin-left: 0 !important; width: 100%; margin-bottom: 12px; }
+
+}
+
 .muted { color: #909399; }
 
 </style>

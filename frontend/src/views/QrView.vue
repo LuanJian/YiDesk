@@ -142,7 +142,7 @@
 
           <template #header><span>预约此会议室</span></template>
 
-          <el-form v-if="authed" label-width="70px" style="max-width: 520px">
+          <el-form v-if="authed" class="bk-form" label-width="70px" style="max-width: 520px">
 
             <el-form-item label="日期" required>
 
@@ -1528,13 +1528,42 @@ function goDetail(id: number) {
 
 @media (max-width: 768px) {
 
-  .qr-page { padding: 0 4px; }
+  /* 扫码页铺满视口的浅色背景：顶部/底部不再露出深色 body，与主界面内容区一致；
+     上下左右外边距与卡片间距统一为 16px，方块间距节奏一致 */
+  .qr-page {
+    padding: 16px 16px;
+    background: #f5f7fa;
+    min-height: 100vh;
+    min-height: 100dvh;
+    gap: 16px;
+  }
 
   .ticket-row { flex-direction: column; align-items: flex-start; gap: 4px; }
 
   .ticket-right { width: 100%; justify-content: flex-start; flex-wrap: wrap; }
 
   .assignee { margin-left: 0; }
+
+  /* 预约表单：标签上置，控件从卡片左缘对齐，与其他模块文字对齐一致
+     （label-width="70px" 是模板内联样式，用 !important 覆盖；桌面端不动） */
+  .bk-form {
+    max-width: 100% !important;
+  }
+  .bk-form :deep(.el-form-item) {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .bk-form :deep(.el-form-item__label) {
+    width: auto !important;
+    float: none !important;
+    text-align: left !important;
+    line-height: 1.4 !important;
+    padding-bottom: 4px !important;
+    box-sizing: border-box !important;
+  }
+  .bk-form :deep(.el-form-item__content) {
+    width: 100% !important;
+  }
 
 }
 
