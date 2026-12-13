@@ -1,5 +1,8 @@
 # YiDesk
 
+[![CI](https://github.com/LuanJian/YiDesk/actions/workflows/test.yml/badge.svg)](https://github.com/LuanJian/YiDesk/actions/workflows/test.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
 对接**钉钉 / 飞书 / 企业微信**的企业内部 IT 工单台。员工在 IM 里发一条消息即可报修，IT 团队在 Web 管理台受理、流转、闭环，配套 SLA 超时催办、满意度评价、统计看板、知识库与轻量资产关联。
 
 ## 关于 YiDesk（命名含义）
@@ -8,87 +11,37 @@
 
 > 面向场景：公司内部 IT 服务台。纯内网部署可用（钉钉/飞书免公网回调），单进程单端口即可运行。
 >
-> **本文与 docs/ 下的专题文档构成完整说明**：本文覆盖功能总览、快速开始、架构、权限、API、测试与常见问题；各功能配置与使用见 [docs/CONFIG.md](docs/CONFIG.md)，开发说明见 [docs/DEV.md](docs/DEV.md)，安装部署与三平台开通见 [docs/DEPLOY.md](docs/DEPLOY.md)。
+> **本文与 docs/ 下的专题文档构成完整说明**：本文覆盖功能总览、快速开始、架构、权限、API、测试与常见问题；各功能配置与使用见 [docs/CONFIG.md](docs/CONFIG.md)，派单规则见 [docs/DISPATCH.md](docs/DISPATCH.md)，开发说明见 [docs/DEV.md](docs/DEV.md)，安装部署与三平台开通见 [docs/DEPLOY.md](docs/DEPLOY.md)。
+
+---
 
 ---
 
 ## 目录
 
-- [界面预览](#界面预览)
-- [功能总览](#功能总览)（[工单与派单](#工单与派单) / [员工触达与 IM 集成](#员工触达与-im-集成) / [二维码与现场服务](#二维码与现场服务) / [台账与运维场景](#台账与运维场景) / [数据与可视化](#数据与可视化) / [平台集成与数据安全](#平台集成与数据安全) / [权限与安全](#权限与安全)）
+- [关于 YiDesk（命名含义）](#关于-yidesk命名含义)
 - [系统亮点](#系统亮点)
+- [功能总览](#功能总览)
+- [界面预览](#界面预览)
+- [快速开始与部署](#快速开始与部署)
 - [系统架构](#系统架构)
-- [快速开始与部署](#快速开始与部署)（详见 [docs/DEPLOY.md](docs/DEPLOY.md)：生产部署 / Docker / MySQL 迁移 / 安全设计 / 三平台接入）
 - [岗位权限分级](#岗位权限分级)
-- [各功能配置与使用](docs/CONFIG.md)（独立文档：卡片交互 / 通知渠道 / 分派与值班 / SLA 日历 / 二维码 / 备份 / 开放平台 / 安全密钥）
-- [工单派单规则总览](docs/DISPATCH.md)（独立文档）
 - [API 概览](#api-概览)
-- [目录结构与开发说明](docs/DEV.md)（独立文档）
 - [测试](#测试)
 - [常见问题](#常见问题)
-- [开发路线图](#开发路线图)
-- [许可证](#许可证)
-- [变更历史](CHANGELOG.md)
+- [文档索引](#文档索引)
 
----
+## 系统亮点
 
-## 界面预览
+> 为什么选这套系统，而不是直接买一个 SaaS 工单产品——
 
-> 按实际使用流程排列：登录 → 工单受理 → 大屏与看板 → 台账与现场 → 会议与审计 → 系统配置 → 游客自助。16:9 视口实拍。下方另有**手机端扫码（9:16 视口）**小节。
-
-<table>
-  <tr>
-    <td align="center"><b>登录页</b><br><img src="docs/screenshots/login.png" alt="登录页" width="100%" /></td>
-    <td align="center"><b>工单列表</b><br><img src="docs/screenshots/tickets.png" alt="工单列表" width="100%" /></td>
-  </tr>
-  <tr>
-    <td align="center"><b>工单详情</b><br><img src="docs/screenshots/ticket-detail.png" alt="工单详情" width="100%" /></td>
-    <td align="center"><b>实时大屏</b><br><img src="docs/screenshots/screen.png" alt="实时大屏" width="100%" /></td>
-  </tr>
-  <tr>
-    <td align="center"><b>数据看板</b><br><img src="docs/screenshots/analytics.png" alt="数据看板" width="100%" /></td>
-    <td align="center"><b>设备管理</b><br><img src="docs/screenshots/devices.png" alt="设备管理" width="100%" /></td>
-  </tr>
-  <tr>
-    <td align="center"><b>软件管理（软件列表）</b><br><img src="docs/screenshots/softwares.png" alt="软件管理" width="100%" /></td>
-    <td align="center"><b>常见问题</b><br><img src="docs/screenshots/knowledge.png" alt="常见问题" width="100%" /></td>
-  </tr>
-  <tr>
-    <td align="center"><b>标签制作</b><br><img src="docs/screenshots/qr-tags.png" alt="标签制作" width="100%" /></td>
-    <td align="center"><b>合规检查</b><br><img src="docs/screenshots/compliance.png" alt="合规检查" width="100%" /></td>
-  </tr>
-  <tr>
-    <td align="center"><b>会议管理（综合统计）</b><br><img src="docs/screenshots/meetings.png" alt="会议管理" width="100%" /></td>
-    <td align="center"><b>会议管理（会议室台账）</b><br><img src="docs/screenshots/meetings-rooms.png" alt="会议室台账" width="100%" /></td>
-  </tr>
-  <tr>
-    <td align="center"><b>操作审计</b><br><img src="docs/screenshots/audit.png" alt="操作审计" width="100%" /></td>
-    <td align="center"><b>系统设置（消息推送）</b><br><img src="docs/screenshots/settings-push.png" alt="消息推送" width="100%" /></td>
-  </tr>
-  <tr>
-    <td align="center"><b>游客 · 软件列表</b><br><img src="docs/screenshots/public-softwares.png" alt="游客软件列表" width="100%" /></td>
-    <td align="center"><b>游客 · 常见问题</b><br><img src="docs/screenshots/public-knowledge.png" alt="游客常见问题" width="100%" /></td>
-  </tr>
-</table>
-
-### 手机端扫码（9:16 视口）
-
-> 手机扫码进入 `/qr/{短码}` 的实拍，1080×1920（9:16，1080p）视口，与手机端实际访问效果一致。四种码各一张。
->
-> **提交工单 vs 预约**：位置码、设备码、指定派单码扫码后是**提交工单**界面；**会议室码**扫码后是**预约会议室**界面（显示设备检查、使用说明与预约表单，不用于报修建单）。二者都属于扫码现场服务，按实测如实区分。
-
-<table>
-  <tr>
-    <td align="center"><b>位置码 · 提交工单</b><br><img src="docs/screenshots/qr-location.png" alt="位置码扫码提交工单" width="60%" /></td>
-    <td align="center"><b>设备码 · 提交工单</b><br><img src="docs/screenshots/qr-device.png" alt="设备码扫码提交工单" width="60%" /></td>
-  </tr>
-  <tr>
-    <td align="center"><b>指定派单码 · 提交工单</b><br><img src="docs/screenshots/qr-assignee.png" alt="指定派单码扫码提交工单" width="60%" /></td>
-    <td align="center"><b>会议室码 · 预约</b><br><img src="docs/screenshots/qr-room.png" alt="会议室码扫码预约" width="60%" /></td>
-  </tr>
-</table>
-
-> 未登录时：位置码、指定派单码可匿名提交；设备码需登录后提交（表单区显示「登录后可提交工单」引导）。登录后均可跟踪进度、留言与加急。
+- **一个进程跑完整套系统**：uvicorn 单进程承载 API + 钉钉 Stream / 飞书长连接 + 定时任务 + 前端静态托管，一个端口部署完，纯内网可用，钉钉/飞书免公网回调
+- **一个 YAML 配置全部行为**：分类、派单权重、优先级矩阵、SLA 日历、渠道凭据、岗位映射集中在 `config.yaml`，改配置不改代码；SQLite 起步、可迁 MySQL，无消息队列与外部中间件
+- **权限贴合真实 IT 团队**：角色 × 岗位双维度，菜单/按钮到数据行三层隔离，管理员全量、工程师按岗位裁剪、员工只看自己，每账号一枚安全密钥门禁
+- **工单全生命周期可追溯**：状态机双层校验（API 依赖 + 服务层），流转/编辑/改派/SLA 挂起全留痕，改派必填原因，操作审计按人按类型回溯
+- **员工触达零门槛**：IM 发消息即建单、扫码免登录报修、设备码全员可见避免重复提交、会议室扫码即预约，员工不需要培训
+- **派单贴合作息与责任**：关键词规则 → 分类规则/部门路由 → 值班表 → 加权算法四级链路，逐级回退不滞留，规则配错也不会丢单（见 [docs/DISPATCH.md](docs/DISPATCH.md)）
+- **质量有底**：201 项 pytest 覆盖状态机越权、SLA 边界、渠道加解密回环、SSRF 防护、权限矩阵、备份恢复回环、监控告警转工单；关键接口全部服务端鉴权，密钥/许可值脱敏
 
 ## 功能总览
 
@@ -179,56 +132,69 @@
 | **岗位权限分级** | · 岗位维度：**全部工程师**可管理资产、查看软件许可与网络设备；现场运维额外拥有设备写、合规巡检、二维码标签；管理员全量<br>· 菜单/按钮按岗位裁剪；分派按岗位路由（ops_type_map 可配）；新增资产回收动作 |
 | **后台访问安全密钥** | · 防止弱密码被猜测：**每个管理员/工程师账号一枚唯一密钥**（系统随机生成、不可指定不可编辑、仅可重置，入口在用户列表「操作」列「密钥」按钮）<br>· 已启用账号登录后台必须经准入链接 `http://服务器IP:8300/gate/{自己的密钥}`（30 天 HttpOnly Cookie）或登录携带<br>· 员工登录仅需访问 IP；未生成密钥的账号不受限；重置仅影响该账号 |
 
-## 系统亮点
+## 界面预览
 
-> 为什么选这套系统，而不是直接买一个 SaaS 工单产品——
+> 按实际使用流程排列，16:9 视口实拍；另有手机端扫码（9:16 视口）。全部界面实拍共 20 张，先览登录页：
 
-- **一个进程跑完整套系统**：uvicorn 单进程承载 API + 钉钉 Stream/飞书长连接 + 定时任务 + 前端静态托管，一个端口部署完，纯内网可用，钉钉/飞书免公网回调——不需要公网服务器、不需要域名证书
-- **一个 YAML 配置全部行为**：分类、派单权重、优先级矩阵、SLA 日历、渠道凭据、岗位映射全部集中在 `config.yaml`，改配置不改代码；旧库自动补列迁移，升级不断数据
-- **成本几乎为零**：SQLite 起步（SQLAlchemy 全程 ORM，迁移 MySQL 只是换连接串），无消息队列、无 Redis、无外部中间件；通知可靠性靠 Outbox 落库重试实现，不丢消息
-- **权限体系贴合真实 IT 团队**：角色（管理员/工程师/员工）× 岗位（远程/现场/其他）双维度，矩阵单一文件一处定义；管理员全量、工程师按岗位裁剪、员工只看自己，部门管理员可看本部门——菜单按钮到数据行三层隔离
-- **工单全生命周期可追溯**：状态机双层校验（API 依赖 + 服务层）、每次流转/编辑/改派/SLA 挂起全留痕，改派必填原因、操作审计报表可按人按类型回溯；关单、审批、导出等敏感动作明确到人
-- **派单引擎贴合作息与责任**：关键词规则 → 分类规则/部门路由 → 值班表 → 加权算法（绩效+负载+SLA 紧迫度）四级链路，粘性同类工单、长耗时隔离、请假剔除、公海接单广场——工程师少盯着屏幕抢单
-- **员工触达零门槛**：IM 发消息即建单、扫码免登录匿名报修、设备码全员可见避免重复提交、会议室扫码即预约/即检查——员工不需要培训就会用
-- **管理与运维场景全覆盖**：软件许可预警、资产全生命周期、设备在线探活、终端合规巡检自动生成整改单、会议室预约+设备检查留痕、实时大屏值守——桌面运维的日常都在一个系统里
-- **质量有底**：201 项 pytest 覆盖状态机越权、SLA 边界、渠道加解密回环、SSRF 防护、权限矩阵、备份恢复回环、监控告警转工单等关键路径；关键接口全部服务端鉴权，密钥/许可值脱敏
+![登录页](docs/screenshots/login.png)
 
-## 系统架构
+<details>
+<summary>查看全部界面（桌面端 16 张 + 手机端 4 张）</summary>
 
-```
-┌────────────────────────── 单进程 (uvicorn :8300) ──────────────────────────┐
-│                                                                            │
-│  ┌─────────┐   ┌──────────────┐   ┌──────────────────────────────────┐    │
-│  │ Vue3 前端│   │  FastAPI API │──▶│  渠道适配层 channels/             │    │
-│  │ dist/静态│   │  /api/*      │   │  dingtalk  Stream 长连接(收)      │    │
-│  └─────────┘   └──────┬───────┘   │  feishu    WebSocket 长连接(收)   │    │
-│                       │           │  wecom     REST 推送(发) + 回调   │    │
-│                       ▼           └────────────┬─────────────────────┘    │
-│  ┌──────────────────────────────┐              │                          │
-│  │ services/ 领域服务            │◀─────────────┘                          │
-│  │  状态机/SLA/通知/分派/审计      │         ┌────────────────────┐         │
-│  │  看板/备份/加急/开放平台        │         │ jobs/ APScheduler  │         │
-│  └──────────────┬───────────────┘         │  SLA扫描/Outbox重试 │         │
-│                 ▼                         │  Webhook投递/备份扫描│         │
-│  ┌──────────────────────────────┐         └────────────────────┘         │
-│  │ SQLite (可迁 MySQL) + 附件    │                                        │
-│  └──────────────────────────────┘                                        │
-└────────────────────────────────────────────────────────────────────────────┘
-```
+<table>
+  <tr>
+    <td align="center"><b>登录页</b><br><img src="docs/screenshots/login.png" alt="登录页" width="100%" /></td>
+    <td align="center"><b>工单列表</b><br><img src="docs/screenshots/tickets.png" alt="工单列表" width="100%" /></td>
+  </tr>
+  <tr>
+    <td align="center"><b>工单详情</b><br><img src="docs/screenshots/ticket-detail.png" alt="工单详情" width="100%" /></td>
+    <td align="center"><b>实时大屏</b><br><img src="docs/screenshots/screen.png" alt="实时大屏" width="100%" /></td>
+  </tr>
+  <tr>
+    <td align="center"><b>数据看板</b><br><img src="docs/screenshots/analytics.png" alt="数据看板" width="100%" /></td>
+    <td align="center"><b>设备管理</b><br><img src="docs/screenshots/devices.png" alt="设备管理" width="100%" /></td>
+  </tr>
+  <tr>
+    <td align="center"><b>软件管理（软件列表）</b><br><img src="docs/screenshots/softwares.png" alt="软件管理" width="100%" /></td>
+    <td align="center"><b>常见问题</b><br><img src="docs/screenshots/knowledge.png" alt="常见问题" width="100%" /></td>
+  </tr>
+  <tr>
+    <td align="center"><b>标签制作</b><br><img src="docs/screenshots/qr-tags.png" alt="标签制作" width="100%" /></td>
+    <td align="center"><b>合规检查</b><br><img src="docs/screenshots/compliance.png" alt="合规检查" width="100%" /></td>
+  </tr>
+  <tr>
+    <td align="center"><b>会议管理（综合统计）</b><br><img src="docs/screenshots/meetings.png" alt="会议管理" width="100%" /></td>
+    <td align="center"><b>会议管理（会议室台账）</b><br><img src="docs/screenshots/meetings-rooms.png" alt="会议室台账" width="100%" /></td>
+  </tr>
+  <tr>
+    <td align="center"><b>操作审计</b><br><img src="docs/screenshots/audit.png" alt="操作审计" width="100%" /></td>
+    <td align="center"><b>系统设置（消息推送）</b><br><img src="docs/screenshots/settings-push.png" alt="消息推送" width="100%" /></td>
+  </tr>
+  <tr>
+    <td align="center"><b>游客 · 软件列表</b><br><img src="docs/screenshots/public-softwares.png" alt="游客软件列表" width="100%" /></td>
+    <td align="center"><b>游客 · 常见问题</b><br><img src="docs/screenshots/public-knowledge.png" alt="游客常见问题" width="100%" /></td>
+  </tr>
+</table>
 
-**一次 IM 报修的完整数据流：**
+### 手机端扫码（9:16 视口）
 
-```
-员工在钉钉/飞书发「打印机坏了」
-  → 渠道长连接收到消息，归一化为 InboundDraft
-  → intake_service：按 userid 找到/自动注册用户 → 识别命令或建单
-  → create_ticket：生成工单号 GD-yyyyMMdd-NNNN，按优先级写入 SLA 截止时间
-  → 会话内回复「✅ 已创建工单 GD-xxx」
-  → notify_ticket_created：给全部工程师/管理员入队 OutboxMessage → 推送工作通知/卡片
-  → 工程师在管理台接单 → 状态机流转 → 通知发起人
-  → 提交方案 → 发起人确认 → 关闭 → 推送评价卡片
-  → SLA 扫描任务每分钟检查未结工单，超时预警/升级
-```
+> 手机扫码进入 `/qr/{短码}` 的实拍，1080×1920（9:16，1080p）视口，与手机端实际访问效果一致。四种码各一张。
+>
+> **提交工单 vs 预约**：位置码、设备码、指定派单码扫码后是**提交工单**界面；**会议室码**扫码后是**预约会议室**界面（显示设备检查、使用说明与预约表单，不用于报修建单）。二者都属于扫码现场服务，按实测如实区分。
+
+<table>
+  <tr>
+    <td align="center"><b>位置码 · 提交工单</b><br><img src="docs/screenshots/qr-location.png" alt="位置码扫码提交工单" width="60%" /></td>
+    <td align="center"><b>设备码 · 提交工单</b><br><img src="docs/screenshots/qr-device.png" alt="设备码扫码提交工单" width="60%" /></td>
+  </tr>
+  <tr>
+    <td align="center"><b>指定派单码 · 提交工单</b><br><img src="docs/screenshots/qr-assignee.png" alt="指定派单码扫码提交工单" width="60%" /></td>
+    <td align="center"><b>会议室码 · 预约</b><br><img src="docs/screenshots/qr-room.png" alt="会议室码扫码预约" width="60%" /></td>
+  </tr>
+</table>
+
+> 未登录时：位置码、指定派单码可匿名提交；设备码需登录后提交（表单区显示「登录后可提交工单」引导）。登录后均可跟踪进度、留言与加急。
+</details>
 
 ## 快速开始与部署
 
@@ -269,6 +235,43 @@ uvicorn app.main:app --host 127.0.0.1 --port 8300 --app-dir backend
 - **三平台接入指引**：钉钉（Stream 模式）/ 飞书（WebSocket 长连接）免公网回调，企业微信通知与回调配置
 - **MySQL 迁移与容量**：从 SQLite 迁到 MySQL 的上线前演练步骤；压测数据与并发容量建议
 - **安全设计要点**：账号规则、安全密钥门禁、出站请求与公开接口的安全口径
+
+## 系统架构
+
+```
+┌────────────────────────── 单进程 (uvicorn :8300) ──────────────────────────┐
+│                                                                            │
+│  ┌─────────┐   ┌──────────────┐   ┌──────────────────────────────────┐    │
+│  │ Vue3 前端│   │  FastAPI API │──▶│  渠道适配层 channels/             │    │
+│  │ dist/静态│   │  /api/*      │   │  dingtalk  Stream 长连接(收)      │    │
+│  └─────────┘   └──────┬───────┘   │  feishu    WebSocket 长连接(收)   │    │
+│                       │           │  wecom     REST 推送(发) + 回调   │    │
+│                       ▼           └────────────┬─────────────────────┘    │
+│  ┌──────────────────────────────┐              │                          │
+│  │ services/ 领域服务            │◀─────────────┘                          │
+│  │  状态机/SLA/通知/分派/审计      │         ┌────────────────────┐         │
+│  │  看板/备份/加急/开放平台        │         │ jobs/ APScheduler  │         │
+│  └──────────────┬───────────────┘         │  SLA扫描/Outbox重试 │         │
+│                 ▼                         │  Webhook投递/备份扫描│         │
+│  ┌──────────────────────────────┐         └────────────────────┘         │
+│  │ SQLite (可迁 MySQL) + 附件    │                                        │
+│  └──────────────────────────────┘                                        │
+└────────────────────────────────────────────────────────────────────────────┘
+```
+
+**一次 IM 报修的完整数据流：**
+
+```
+员工在钉钉/飞书发「打印机坏了」
+  → 渠道长连接收到消息，归一化为 InboundDraft
+  → intake_service：按 userid 找到/自动注册用户 → 识别命令或建单
+  → create_ticket：生成工单号 GD-yyyyMMdd-NNNN，按优先级写入 SLA 截止时间
+  → 会话内回复「✅ 已创建工单 GD-xxx」
+  → notify_ticket_created：给全部工程师/管理员入队 OutboxMessage → 推送工作通知/卡片
+  → 工程师在管理台接单 → 状态机流转 → 通知发起人
+  → 提交方案 → 发起人确认 → 关闭 → 推送评价卡片
+  → SLA 扫描任务每分钟检查未结工单，超时预警/升级
+```
 
 ## 岗位权限分级
 
@@ -347,16 +350,13 @@ cd backend && python -m pytest     # 201 passed
 | 忘记管理员密码 | 不要删库。在项目根执行 `PYTHONPATH=backend backend/.venv/bin/python -m app.cli.reset_password`，按提示输入用户名和新口令。`ITOPS_ADMIN_PASSWORD` 只在首次建库时生效。详见 [docs/DEPLOY.md](docs/DEPLOY.md)「应急恢复」 |
 | 忘记安全密钥被锁在门外 | 先确认服务正常（错误密钥 404 属设计行为），再按 [docs/CONFIG.md「后台访问安全密钥」](docs/CONFIG.md#后台访问安全密钥) 的应急三条路径自救（自助重置 / 其他管理员重置 / 服务器查库取回）；**MySQL / Docker / 飞牛部署的查库命令见 [docs/DEPLOY.md](docs/DEPLOY.md)「应急恢复」章节** |
 
-## 开发路线图
+## 文档索引
 
-**已完成里程碑**（详细历程见 [CHANGELOG.md](CHANGELOG.md)）：
-
-- **工单核心**：状态机 / 附件 / 催单 / 邮件 / CSV 导出 / 三平台免登 / 卡片交互
-- **运维效率**：智能分派 / 工单模板与合并 / SLA 工作日历 / 台账与合规巡检
-- **深化扩展**：算法派单与公海 / 开放 API 与 Webhook / 审批与 AD 联动 / 会议室预约 / 实时大屏 / 数据看板与月报 / 安全密钥门禁 / 二维码四类码 / 智能分类助手 / 监控告警转工单 / 远程备份目标
-
-**待办**（按建议优先级）：WebSocket 实时推送、批量导入与标签打印、维修联动工单、部件级配置台账、知识库向量检索问答；需外部资源的项（群内进度卡片、AI 辅助识别、多节点审批流等）与完整说明见 [CHANGELOG.md](CHANGELOG.md)「待开发计划」。
-
-## 许可证
-
-本项目以 [MIT License](LICENSE) 开源。第三方依赖沿用各自许可：FastAPI / SQLAlchemy / Pydantic / Element Plus / Vue — MIT，ECharts — Apache-2.0，uvicorn / httpx — BSD-3-Clause，qrcode — BSD-3-Clause，fpdf2 / ldap3 — LGPL-3.0（以各包官方元数据为准，发布前建议 `pip list --format=json` 逐包复核）。英文项目简介见 [README.en.md](README.en.md)。
+| 文档 | 内容 |
+|---|---|
+| [README.md](README.md) | 本文档：功能总览、快速开始、架构、权限、API、测试与常见问题 |
+| [docs/DEPLOY.md](docs/DEPLOY.md) | 部署：生产部署 / Docker / 飞牛 NAS / MySQL 迁移 / 容量与并发 / 安全设计 / 三平台接入 / 应急恢复 |
+| [docs/CONFIG.md](docs/CONFIG.md) | 各功能配置与使用：卡片交互、通知渠道、分派与值班、SLA、二维码、备份、开放平台、安全密钥 |
+| [docs/DISPATCH.md](docs/DISPATCH.md) | 工单派单规则：决策链与配置项速查 |
+| [docs/DEV.md](docs/DEV.md) | 开发说明：目录结构、模块实现逻辑、连接池、测试覆盖 |
+| [CHANGELOG.md](CHANGELOG.md) | 开发历程、待开发计划与批次存档 |
