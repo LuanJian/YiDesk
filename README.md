@@ -1,6 +1,7 @@
 # YiDesk
 
 [![CI](https://github.com/LuanJian/YiDesk/actions/workflows/test.yml/badge.svg)](https://github.com/LuanJian/YiDesk/actions/workflows/test.yml)
+[![Release: v1.0.0](https://img.shields.io/badge/Release-v1.0.0-blue.svg)](https://github.com/LuanJian/YiDesk/releases/tag/v1.0.0)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 对接**钉钉 / 飞书 / 企业微信**的企业内部 IT 工单台。员工在 IM 里发一条消息即可报修，IT 团队在 Web 管理台受理、流转、闭环，配套 SLA 超时催办、满意度评价、统计看板、知识库与轻量资产关联。
