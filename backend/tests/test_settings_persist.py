@@ -164,3 +164,21 @@ def test_mail_config_write_failure_reports_error(cfg_file, client, admin_headers
     )
     assert r.status_code == 500
     assert "config.yaml" in r.json()["detail"]
+
+
+def test_persist_section_appends_missing_section(cfg_file, monkeypatch):
+    """段不存在时追加到文件末尾（此前未覆盖的分支）。"""
+    from app.core.config import _persist_section
+
+    # 文件里删掉 alerts 段，模拟「config.yaml 里没有这一段」
+    text = cfg_file.read_text(encoding="utf-8")
+    start = text.index("alerts:\n")
+    cfg_file.write_text(text[:start].rstrip("\n") + "\n", encoding="utf-8")
+
+    _persist_section("alerts", {"enabled": True, "token": "alert" + "-append-0001", "category": "网络故障", "auto_close_on_resolve": True})
+    alerts = _raw(cfg_file)["alerts"]
+    assert alerts["enabled"] is True
+    assert alerts["token"] == "alert" + "-append-0001"
+    # 追加在文件末尾，其余内容不受影响
+    assert _raw(cfg_file)["mail"]["kinds_unmanaged"] == "keep-me"
+    assert cfg_file.read_text(encoding="utf-8").rstrip("\n").endswith("auto_close_on_resolve: true")
