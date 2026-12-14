@@ -86,6 +86,24 @@ def _page(items: list, page: int, page_size: int) -> dict:
 
     }
 
+def _page(items: list, page: int, page_size: int) -> dict:
+
+    total = len(items)
+
+    start = (page - 1) * page_size
+
+    return {
+
+        "items": [i.to_dict() for i in items[start : start + page_size]],
+
+        "total": total,
+
+        "page": page,
+
+        "page_size": page_size,
+
+    }
+
 @router.get("")
 
 def list_tickets(
@@ -1044,694 +1062,6 @@ def edit_ticket(
 
 # ---- SLA 挂起 / 解挂（仅工程师/管理员） ----
 
-@router.post("/{ticket_id}/sla-suspend")
-
-async def sla_suspend(
-
-    ticket_id: int,
-
-    body: SlaSuspendIn,
-
-    db: Session = Depends(get_db),
-
-    user: User = Depends(get_current_user),
-
-):
-
-    ticket = ticket_service.my_accessible_ticket(db, ticket_id, user)
-
-    if not ticket:
-
-        raise HTTPException(status_code=404, detail="工单不存在或无权查看")
-
-    try:
-
-        ev = ticket_service.suspend_sla(db, ticket=ticket, actor=user, note=body.note)
-
-    except ticket_service.TransitionError as exc:
-
-        raise HTTPException(status_code=400, detail=exc.message) from exc
-
-    notify_service.notify_transition(db, ticket, ev.content)
-
-    await notify_service.flush_async()
-
-    d = ticket.to_dict()
-
-    d["available_actions"] = _available_actions(ticket, user)
-
-    return d
-
-@router.post("/{ticket_id}/sla-resume")
-
-async def sla_resume(
-
-    ticket_id: int,
-
-    db: Session = Depends(get_db),
-
-    user: User = Depends(get_current_user),
-
-):
-
-    ticket = ticket_service.my_accessible_ticket(db, ticket_id, user)
-
-    if not ticket:
-
-        raise HTTPException(status_code=404, detail="工单不存在或无权查看")
-
-    try:
-
-        ev = ticket_service.resume_sla(db, ticket=ticket, actor=user)
-
-    except ticket_service.TransitionError as exc:
-
-        raise HTTPException(status_code=400, detail=exc.message) from exc
-
-    notify_service.notify_transition(db, ticket, ev.content)
-
-    await notify_service.flush_async()
-
-    d = ticket.to_dict()
-
-    d["available_actions"] = _available_actions(ticket, user)
-
-    return d
-
-# ---- 工单关注（仅工程师/管理员） ----
-
-@router.post("/{ticket_id}/follow")
-
-def follow(ticket_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-
-    ticket = ticket_service.my_accessible_ticket(db, ticket_id, user)
-
-    if not ticket:
-
-        raise HTTPException(status_code=404, detail="工单不存在或无权查看")
-
-    try:
-
-        ticket_service.follow_ticket(db, ticket=ticket, actor=user)
-
-    except ticket_service.TransitionError as exc:
-
-        raise HTTPException(status_code=403, detail=exc.message) from exc
-
-    return {"ok": True}
-
-@router.post("/{ticket_id}/unfollow")
-
-def unfollow(ticket_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-
-    ticket = ticket_service.my_accessible_ticket(db, ticket_id, user)
-
-    if not ticket:
-
-        raise HTTPException(status_code=404, detail="工单不存在或无权查看")
-
-    ticket_service.unfollow_ticket(db, ticket=ticket, actor=user)
-
-    return {"ok": True}
-
-@router.get("/{ticket_id}/merge-candidates")
-
-def merge_candidates(
-
-    ticket_id: int,
-
-    q: str = "",
-
-    db: Session = Depends(get_db),
-
-    user: User = Depends(get_current_user),
-
-):
-
-    """搜索合并候选：按关键词/工单号搜未结工单（排除自身与已并入的）。"""
-
-    if user.role not in ("admin", "engineer"):
-
-        raise HTTPException(status_code=403, detail="仅工程师/管理员可以合并工单")
-
-    ticket = db.get(Ticket, ticket_id)
-
-    if not ticket:
-
-        raise HTTPException(status_code=404, detail="工单不存在")
-
-    stmt = select(Ticket).where(
-
-        Ticket.id != ticket.id,
-
-        Ticket.merged_into_id.is_(None),
-
-        Ticket.status.in_((STATUS_PENDING, STATUS_PROCESSING, STATUS_CONFIRM)),
-
-    )
-
-    if q.strip():
-
-        like = f"%{q.strip()}%"
-
-        stmt = stmt.where(or_(Ticket.title.contains(like), Ticket.no.contains(like), Ticket.description.contains(like)))
-
-    rows = list(db.scalars(stmt.order_by(Ticket.id.desc()).limit(10)))
-
-    return {
-
-        "items": [
-
-            {"id": t.id, "no": t.no, "title": t.title, "category": t.category,
-
-             "status": t.status, "status_label": STATUS_LABELS.get(t.status, t.status)}
-
-            for t in rows
-
-        ]
-
-    }
-
-@router.post("/{ticket_id}/escalate")
-
-async def escalate(ticket_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-
-    """员工加急：推送处理人；处理人排队 >2 单时广播其他工程师（可一键转办）。"""
-
-    ticket = ticket_service.my_accessible_ticket(db, ticket_id, user)
-
-    if not ticket:
-
-        raise HTTPException(status_code=404, detail="工单不存在或无权查看")
-
-    try:
-
-        result = ticket_service.escalate_ticket(db, ticket=ticket, actor=user)
-
-    except ticket_service.TransitionError as exc:
-
-        raise HTTPException(status_code=400, detail=exc.message) from exc
-
-    d = ticket.to_dict()
-
-    d["queue_ahead"] = result["queue_ahead"]
-
-    d["broadcast"] = result["broadcast"]
-
-    # ① 推送当前处理人
-
-    if ticket.assignee_id:
-
-        assignee = db.get(User, ticket.assignee_id)
-
-        if assignee:
-
-            notify_service.enqueue_for_user(
-
-                db, assignee, ticket_id=ticket.id, kind="urgent",
-
-                title=f"加急提醒 {ticket.no}",
-
-                content=f"员工对工单「{ticket.title}」发起加急，请尽快处理。",
-
-                url=notify_service.ticket_url(ticket.id),
-
-            )
-
-    # ② 排队 >2 单（或未指派）→ 广播其他工程师（可转办认领）
-
-    if result["broadcast"]:
-
-        targets = ticket_service.broadcast_targets(db, ticket, exclude_actor=user)
-
-        notify_service.enqueue_for_users(
-
-            db, targets, ticket_id=ticket.id, kind="urgent",
-
-            title=f"加急工单可转办 {ticket.no}",
-
-            content=f"工单「{ticket.title}」被员工加急，处理人当前排队较多，可在工单台一键转办认领。",
-
-            url=notify_service.ticket_url(ticket.id),
-
-        )
-
-    await notify_service.flush_async()
-
-    return d
-
-@router.post("/{ticket_id}/claim")
-
-def claim_urgent(ticket_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-
-    """一键认领：加急工单转办 或 接单广场（未指派）工单认领到自己名下。"""
-
-    if user.role not in ("admin", "engineer"):
-
-        raise HTTPException(status_code=403, detail="仅工程师/管理员可以认领")
-
-    ticket = ticket_service.my_accessible_ticket(db, ticket_id, user)
-
-    if not ticket:
-
-        raise HTTPException(status_code=404, detail="工单不存在或无权查看")
-
-    if not ticket.is_open:
-
-        raise HTTPException(status_code=400, detail="工单已结束")
-
-    if ticket.assignee_id == user.id:
-
-        raise HTTPException(status_code=400, detail="该工单已在您名下")
-
-    is_pool = ticket.assignee_id is None  # 接单广场认领（未指派）
-
-    if not is_pool and not ticket.urgent:
-
-        raise HTTPException(status_code=400, detail="仅加急工单或接单广场工单支持一键认领")
-
-    # 合并源单不可单独认领——认领主工单将同步全部关联工单
-
-    if ticket.merged_into_id:
-
-        root = db.get(Ticket, ticket.merged_into_id)
-
-        raise HTTPException(status_code=400, detail=f"该工单已并入主工单 {root.no if root else ''}，请认领主工单（将同步全部关联工单）")
-
-    prev_name = ticket.assignee.name or ticket.assignee.username if ticket.assignee else None
-
-    try:
-
-        if is_pool:
-
-            ticket_service.assign_ticket(db, ticket=ticket, actor=user, engineer=user, reason="认领接单广场工单")
-
-            # 接单广场认领 = 转给自己处理，与改派同样计入「转交工单」
-
-            ticket.transferred = True
-
-            db.commit()
-
-            db.refresh(ticket)
-
-            # 主工单认领时，全部关联源单一并转给同一工程师
-
-            for m in db.scalars(select(Ticket).where(Ticket.merged_into_id == ticket.id, Ticket.status != STATUS_CLOSED)).all():
-
-                try:
-
-                    ticket_service.assign_ticket(db, ticket=m, actor=user, engineer=user, reason=f"随主工单 {ticket.no} 一并转出")
-
-                except ticket_service.TransitionError:
-
-                    db.rollback()
-
-        else:
-
-            ticket_service.assign_ticket(
-
-                db, ticket=ticket, actor=user, engineer=user,
-
-                reason=(f"认领加急工单（原处理人 {prev_name}）" if prev_name else "认领加急工单"),
-
-            )
-
-    except ticket_service.TransitionError as exc:
-
-        raise HTTPException(status_code=400, detail=exc.message) from exc
-
-    # 通知发起人：工单已被接手
-
-    if ticket.creator_id and ticket.creator_id != user.id:
-
-        creator = db.get(User, ticket.creator_id)
-
-        if creator:
-
-            notify_service.enqueue_for_user(
-
-                db, creator, ticket_id=ticket.id, kind="status_change",
-
-                title=f"工单已接手 {ticket.no}",
-
-                content=f"您的工单「{ticket.title}」已由 {user.name or user.username} 认领处理。",
-
-                url=notify_service.ticket_url(ticket.id),
-
-            )
-
-    notify_service.flush(db)
-
-    d = ticket.to_dict()
-
-    d["available_actions"] = _available_actions(ticket, user)
-
-    return d
-
-def _available_actions(ticket: Ticket, user: User) -> list[str]:
-
-    """根据状态与角色计算可执行操作（前端按钮渲染依据）。"""
-
-    staff = user.role in ("admin", "engineer")
-
-    is_creator = user.id == ticket.creator_id
-
-    actions: list[str] = []
-
-    # 合并源单：转出/完结/评价全部收敛到主工单（级联同步），不提供任何单独动作
-
-    if ticket.merged_into_id:
-
-        return []
-
-    s = ticket.status
-
-    if s == STATUS_PENDING and staff:
-
-        actions.append("accept")
-
-    if s == STATUS_PENDING and is_creator:
-
-        actions.append("cancel")
-
-    if s == STATUS_APPROVAL and is_creator:
-
-        actions.append("cancel")  # 待审批单发起人可撤回
-
-    if s == STATUS_PROCESSING and staff:
-
-        # 工程师处理完直接完结（解决方案+反馈处理结果一次性填写），不再单独提交方案
-
-        actions.append("finish")
-
-    # 接单广场操作列移除后，未指派工单的认领入口统一放详情页
-
-    if ticket.assignee_id is None and staff and s in (STATUS_PENDING, STATUS_PROCESSING):
-
-        actions.append("claim")
-
-    if s == STATUS_CONFIRM and is_creator:
-
-        actions.append("confirm_resolved")
-
-        actions.append("reject_solution")
-
-    # 管理员也可确认解决（创建人已含该动作时去重，避免按钮重复）
-
-    if s == STATUS_CONFIRM and user.role == "admin" and "confirm_resolved" not in actions:
-
-        actions.append("confirm_resolved")
-
-    if s == STATUS_RESOLVED and (is_creator or user.role == "admin"):
-
-        actions.append("close")  # 关单仅发起人/管理员
-
-    if s == STATUS_PENDING and user.role == "admin":
-
-        actions.append("close")
-
-    if s in (STATUS_CLOSED, STATUS_RESOLVED) and (is_creator or user.role == "admin"):
-
-        actions.append("reopen")
-
-    if s == STATUS_APPROVAL and user.role == "admin":
-
-        actions.append("approve")
-
-        actions.append("reject")
-
-    return actions
-
-@router.post("/{ticket_id}/comment")
-
-async def comment(
-
-    ticket_id: int,
-
-    body: TicketCommentIn,
-
-    db: Session = Depends(get_db),
-
-    user: User = Depends(get_current_user),
-
-):
-
-    ticket = ticket_service.my_accessible_ticket(db, ticket_id, user)
-
-    if not ticket:
-
-        raise HTTPException(status_code=404, detail="工单不存在或无权查看")
-
-    ev = ticket_service.add_comment(db, ticket=ticket, actor=user, content=body.content)
-
-    # 评论提醒对方
-
-    other_id = ticket.creator_id if user.id == ticket.creator_id else ticket.assignee_id
-
-    if other_id and other_id != user.id:
-
-        other = db.get(User, other_id)
-
-        if other:
-
-            notify_service.enqueue_for_user(
-
-                db, other, ticket_id=ticket.id, kind="status_change",
-
-                title=f"工单 {ticket.no} 有新评论",
-
-                content=f"{user.name or user.username}：{body.content[:200]}",
-
-                url=notify_service.ticket_url(ticket.id),
-
-            )
-
-            await notify_service.flush_async()
-
-    return ev.to_dict()
-
-@router.patch("/{ticket_id}/comments/{event_id}")
-
-async def edit_comment(
-
-    ticket_id: int,
-
-    event_id: int,
-
-    body: TicketCommentIn,
-
-    db: Session = Depends(get_db),
-
-    user: User = Depends(get_current_user),
-
-):
-
-    """编辑评论：仅评论作者或管理员；编辑后在时间线标注「已修改」。"""
-
-    ev = db.get(TicketEvent, event_id)
-
-    if not ev or ev.ticket_id != ticket_id:
-
-        raise HTTPException(status_code=404, detail="评论不存在")
-
-    if ev.type != TicketEvent.TYPE_COMMENT:
-
-        raise HTTPException(status_code=400, detail="仅评论可以编辑")
-
-    if user.role != "admin" and ev.actor_id != user.id:
-
-        raise HTTPException(status_code=403, detail="只有评论作者或管理员可以编辑")
-
-    content = body.content.strip()
-
-    if not content:
-
-        raise HTTPException(status_code=400, detail="评论内容不能为空")
-
-    ev.content = content[:2000]
-
-    ev.edited = True
-
-    db.commit()
-
-    db.refresh(ev)
-
-    return ev.to_dict()
-
-@router.post("/{ticket_id}/transition")
-
-async def transition(
-
-    ticket_id: int,
-
-    body: TicketTransitionIn,
-
-    db: Session = Depends(get_db),
-
-    user: User = Depends(get_current_user),
-
-):
-
-    ticket = ticket_service.my_accessible_ticket(db, ticket_id, user)
-
-    if not ticket:
-
-        raise HTTPException(status_code=404, detail="工单不存在或无权查看")
-
-    assignee = None
-
-    if body.action == "accept" and ticket.assignee_id and ticket.assignee_id != user.id:
-
-        assignee = db.get(User, ticket.assignee_id)  # 已派单的单子，接单不改处理人
-
-    # 合并源单的流转统一在主工单上操作（随其转出与完结）
-
-    if ticket.merged_into_id:
-
-        root = db.get(Ticket, ticket.merged_into_id)
-
-        raise HTTPException(status_code=400, detail=f"该工单已并入主工单 {root.no if root else ''}，请在主工单上操作（将同步全部关联工单）")
-
-    try:
-
-        ev = ticket_service.apply_transition(db, ticket=ticket, action=body.action, actor=user, note=body.note, solution=body.solution, assignee=assignee)
-
-    except ticket_service.TransitionError as exc:
-
-        raise HTTPException(status_code=400, detail=exc.message) from exc
-
-    notify_service.notify_transition(db, ticket, ev.content)
-
-    # 主工单完结时，全部关联源单一并完结（员工只需处理/评价一次）
-
-    if ev.to_status in (STATUS_RESOLVED, STATUS_CLOSED):
-
-        for m in db.scalars(select(Ticket).where(Ticket.merged_into_id == ticket.id, Ticket.status != STATUS_CLOSED)).all():
-
-            from datetime import datetime as _dt
-
-            m.status = STATUS_CLOSED
-
-            m.closed_at = _dt.now()
-
-            if m.resolved_at is None:
-
-                m.resolved_at = m.closed_at
-
-            db.add(TicketEvent(
-
-                ticket_id=m.id, actor_id=user.id, type=TicketEvent.TYPE_SYSTEM,
-
-                content=f"随主工单 {ticket.no} 完结，同步关闭",
-
-            ))
-
-    # 合并源单不发评价卡——员工只需评价一次（在合并主工单上）
-
-    if ev.to_status == STATUS_RESOLVED and not ticket.merged_into_id:
-
-        notify_service.request_rating(db, ticket)
-
-    await notify_service.flush_async()
-
-    d = ticket.to_dict()
-
-    d["available_actions"] = _available_actions(ticket, user)
-
-    return d
-
-@router.post("/{ticket_id}/assign")
-
-async def assign(
-
-    ticket_id: int,
-
-    body: AssignIn,
-
-    db: Session = Depends(get_db),
-
-    user: User = Depends(get_current_user),
-
-):
-
-    ticket = db.get(Ticket, ticket_id)
-
-    if not ticket:
-
-        raise HTTPException(status_code=404, detail="工单不存在")
-
-    # 合并源单不可单独转出——在主工单上转出将同步全部关联工单
-
-    if ticket.merged_into_id:
-
-        root = db.get(Ticket, ticket.merged_into_id)
-
-        raise HTTPException(status_code=400, detail=f"该工单已并入主工单 {root.no if root else ''}，请在主工单上转出（将同步全部关联工单）")
-
-    engineer = db.get(User, body.engineer_id or user.id)
-
-    if not engineer:
-
-        raise HTTPException(status_code=404, detail="工程师不存在")
-
-    try:
-
-        ticket_service.assign_ticket(db, ticket=ticket, actor=user, engineer=engineer, reason=body.reason)
-
-    except ticket_service.TransitionError as exc:
-
-        raise HTTPException(status_code=400, detail=exc.message) from exc
-
-    # 主工单转出时，全部关联源单一并转出给同一工程师
-
-    for m in db.scalars(select(Ticket).where(Ticket.merged_into_id == ticket.id, Ticket.status != STATUS_CLOSED)).all():
-
-        try:
-
-            ticket_service.assign_ticket(db, ticket=m, actor=user, engineer=engineer, reason=f"随主工单 {ticket.no} 一并转出")
-
-        except ticket_service.TransitionError:
-
-            db.rollback()
-
-    notify_service.notify_transition(db, ticket, f"已指派给 {engineer.name or engineer.username}")
-
-    await notify_service.flush_async()
-
-    d = ticket.to_dict()
-
-    d["available_actions"] = _available_actions(ticket, user)
-
-    return d
-
-@router.get("/{ticket_id}/similar")
-
-def similar_tickets(ticket_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-
-    from app.services import v12_service
-
-    ticket = ticket_service.my_accessible_ticket(db, ticket_id, user)
-
-    if not ticket:
-
-        raise HTTPException(status_code=404, detail="工单不存在或无权查看")
-
-    return {"items": v12_service.find_similar_tickets(db, ticket)}
-
-@router.get("/{ticket_id}/knowledge-suggestions")
-
-def knowledge_suggestions(ticket_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-
-    from app.services import v12_service
-
-    ticket = ticket_service.my_accessible_ticket(db, ticket_id, user)
-
-    if not ticket:
-
-        raise HTTPException(status_code=404, detail="工单不存在或无权查看")
-
-    return {"items": v12_service.suggest_knowledge(db, ticket)}
-
 @router.post("/{ticket_id}/merge")
 
 async def merge_ticket(
@@ -1820,11 +1150,13 @@ async def merge_ticket(
 
     return {"ok": True, "merged_into": {"id": target.id, "no": target.no}}
 
-@router.post("/{ticket_id}/urge")
+@router.get("/{ticket_id}/merge-candidates")
 
-async def urge(
+def merge_candidates(
 
     ticket_id: int,
+
+    q: str = "",
 
     db: Session = Depends(get_db),
 
@@ -1832,51 +1164,49 @@ async def urge(
 
 ):
 
-    ticket = ticket_service.my_accessible_ticket(db, ticket_id, user)
+    """搜索合并候选：按关键词/工单号搜未结工单（排除自身与已并入的）。"""
+
+    if user.role not in ("admin", "engineer"):
+
+        raise HTTPException(status_code=403, detail="仅工程师/管理员可以合并工单")
+
+    ticket = db.get(Ticket, ticket_id)
 
     if not ticket:
 
-        raise HTTPException(status_code=404, detail="工单不存在或无权查看")
+        raise HTTPException(status_code=404, detail="工单不存在")
 
-    try:
+    stmt = select(Ticket).where(
 
-        ev = ticket_service.urge_ticket(db, ticket=ticket, actor=user)
+        Ticket.id != ticket.id,
 
-    except ticket_service.TransitionError as exc:
+        Ticket.merged_into_id.is_(None),
 
-        raise HTTPException(status_code=400, detail=exc.message) from exc
-
-    # 催办通知：处理人（未指派则通知全部工程师）
-
-    targets = []
-
-    if ticket.assignee_id:
-
-        assignee = db.get(User, ticket.assignee_id)
-
-        if assignee:
-
-            targets.append(assignee)
-
-    else:
-
-        targets = notify_service.staff_users(db)
-
-    notify_service.enqueue_for_users(
-
-        db, targets, ticket_id=ticket.id, kind="urge",
-
-        title=f"催办 {ticket.no}",
-
-        content=f"工单「{ticket.title}」被催办，请尽快处理。",
-
-        url=notify_service.ticket_url(ticket.id),
+        Ticket.status.in_((STATUS_PENDING, STATUS_PROCESSING, STATUS_CONFIRM)),
 
     )
 
-    await notify_service.flush_async()
+    if q.strip():
 
-    return {"ok": True}
+        like = f"%{q.strip()}%"
+
+        stmt = stmt.where(or_(Ticket.title.contains(like), Ticket.no.contains(like), Ticket.description.contains(like)))
+
+    rows = list(db.scalars(stmt.order_by(Ticket.id.desc()).limit(10)))
+
+    return {
+
+        "items": [
+
+            {"id": t.id, "no": t.no, "title": t.title, "category": t.category,
+
+             "status": t.status, "status_label": STATUS_LABELS.get(t.status, t.status)}
+
+            for t in rows
+
+        ]
+
+    }
 
 @router.post("/{ticket_id}/rating")
 
@@ -1915,3 +1245,77 @@ async def rating(
     await notify_service.flush_async()
 
     return {"ok": True}
+
+def _available_actions(ticket: Ticket, user: User) -> list[str]:
+
+    """根据状态与角色计算可执行操作（前端按钮渲染依据）。"""
+
+    staff = user.role in ("admin", "engineer")
+
+    is_creator = user.id == ticket.creator_id
+
+    actions: list[str] = []
+
+    # 合并源单：转出/完结/评价全部收敛到主工单（级联同步），不提供任何单独动作
+
+    if ticket.merged_into_id:
+
+        return []
+
+    s = ticket.status
+
+    if s == STATUS_PENDING and staff:
+
+        actions.append("accept")
+
+    if s == STATUS_PENDING and is_creator:
+
+        actions.append("cancel")
+
+    if s == STATUS_APPROVAL and is_creator:
+
+        actions.append("cancel")  # 待审批单发起人可撤回
+
+    if s == STATUS_PROCESSING and staff:
+
+        # 工程师处理完直接完结（解决方案+反馈处理结果一次性填写），不再单独提交方案
+
+        actions.append("finish")
+
+    # 接单广场操作列移除后，未指派工单的认领入口统一放详情页
+
+    if ticket.assignee_id is None and staff and s in (STATUS_PENDING, STATUS_PROCESSING):
+
+        actions.append("claim")
+
+    if s == STATUS_CONFIRM and is_creator:
+
+        actions.append("confirm_resolved")
+
+        actions.append("reject_solution")
+
+    # 管理员也可确认解决（创建人已含该动作时去重，避免按钮重复）
+
+    if s == STATUS_CONFIRM and user.role == "admin" and "confirm_resolved" not in actions:
+
+        actions.append("confirm_resolved")
+
+    if s == STATUS_RESOLVED and (is_creator or user.role == "admin"):
+
+        actions.append("close")  # 关单仅发起人/管理员
+
+    if s == STATUS_PENDING and user.role == "admin":
+
+        actions.append("close")
+
+    if s in (STATUS_CLOSED, STATUS_RESOLVED) and (is_creator or user.role == "admin"):
+
+        actions.append("reopen")
+
+    if s == STATUS_APPROVAL and user.role == "admin":
+
+        actions.append("approve")
+
+        actions.append("reject")
+
+    return actions

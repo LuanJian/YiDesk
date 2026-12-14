@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from app.api import admin, alerts, analytics, assets, attachments, auth, audit, backups, callbacks, compliance, devices, dispatch, export, knowledge, licenses, meetings, open as open_api, org, public, qr, softwares, stats, tickets, users
+from app.api import admin, alerts, analytics, assets, attachments, auth, audit, backups, callbacks, compliance, devices, dispatch, export, knowledge, licenses, meetings, open as open_api, org, public, qr, softwares, stats, tickets, tickets_collab, tickets_escalation, tickets_follow, tickets_sla, users
 
 api_router = APIRouter()
 
@@ -11,6 +11,10 @@ api_router.include_router(public.router, prefix="/public", tags=["公开页"])
 api_router.include_router(users.router, prefix="/users", tags=["用户"])
 
 api_router.include_router(tickets.router, prefix="/tickets", tags=["工单"])
+api_router.include_router(tickets_collab.router, prefix="/tickets", tags=["工单"])
+api_router.include_router(tickets_escalation.router, prefix="/tickets", tags=["工单"])
+api_router.include_router(tickets_sla.router, prefix="/tickets", tags=["工单"])
+api_router.include_router(tickets_follow.router, prefix="/tickets", tags=["工单"])
 
 api_router.include_router(attachments.router, tags=["附件"])
 
