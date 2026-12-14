@@ -476,6 +476,137 @@ def _example_jwt_secret() -> str:
         return ""
 
 
+def _config_path() -> Path:
+
+    """与 load_config 同源：ITOPS_CONFIG 环境变量优先，默认 cwd 下 config.yaml。"""
+
+    return Path(os.environ.get("ITOPS_CONFIG", Path.cwd() / "config.yaml"))
+
+
+def _format_scalar(value: Any) -> str:
+
+    """标量序列化为 YAML 文本（不引 yaml.dump——它对部分字符串会输出文档结束符 ...）。"""
+
+    if isinstance(value, bool):
+
+        return "true" if value else "false"
+
+    if isinstance(value, (int, float)):
+
+        return str(value)
+
+    text = str(value)
+
+    if text == "" or any(ch in text for ch in (": ", "#", "\n", "\t")) or text != text.strip() or text.startswith(("'", '"', "- ", "? ", "&", "*", "!", "|", ">", "@", "`", "{", "[", "%", ",")) or text.endswith(":") or text.endswith(" "):
+
+        return yaml.dump(text, allow_unicode=True).rstrip(chr(10))
+
+    return text
+
+
+def _format_kv(key: str, value: Any, indent: str = "") -> list[str]:
+
+    """键值对序列化为 YAML 行：标量单行内联，列表块式（key: 换行 + 缩进 - 项）。"""
+
+    if isinstance(value, list):
+
+        return [f"{indent}{key}:\n", *[f"{indent}  - {_format_scalar(v)}\n" for v in value]]
+
+    return [f"{indent}{key}: {_format_scalar(value)}\n"]
+
+
+def _persist_section(section: str, values: dict[str, Any]) -> None:
+
+    """把指定顶层段写回 config.yaml（行级编辑，保留其余内容与注释）。
+
+    管理台设置保存（邮件 / PushPlus / 监控告警等热更新项）落盘用：只重写该段的
+    已知键，未管理的键与注释原样保留；段不存在时追加到文件末尾。写失败直接抛错，
+    由调用方决定是否中断请求。
+    """
+
+    path = _config_path()
+
+    lines = path.read_text(encoding="utf-8").splitlines(keepends=True) if path.exists() else []
+
+    start = None
+
+    for i, line in enumerate(lines):
+
+        stripped = line.strip()
+
+        if stripped and not stripped.startswith("#") and not line.startswith((" ", "\t")) and stripped.startswith(section + ":"):
+
+            start = i
+
+            break
+
+    if start is None:
+
+        if lines and not lines[-1].endswith("\n"):
+
+            lines[-1] += "\n"
+
+        lines.append(f"{section}:\n")
+
+        for key, val in values.items():
+
+            lines.extend(_format_kv(key, val, "  "))
+
+        path.write_text("".join(lines), encoding="utf-8")
+
+        return
+
+    end = len(lines)
+
+    for j in range(start + 1, len(lines)):
+
+        stripped = lines[j].strip()
+
+        if stripped and not stripped.startswith("#") and not lines[j].startswith((" ", "\t")):
+
+            end = j
+
+            break
+
+    header = lines[start]
+
+    body: list[str] = []
+
+    seen: set[str] = set()
+
+    for line in lines[start + 1:end]:
+
+        stripped = line.strip()
+
+        if not stripped or stripped.startswith("#"):
+
+            body.append(line)
+
+            continue
+
+        key = stripped.split(":", 1)[0]
+
+        if key in values:
+
+            indent = line[: len(line) - len(line.lstrip())]
+
+            body.extend(_format_kv(key, values[key], indent))
+
+            seen.add(key)
+
+        else:
+
+            body.append(line)
+
+    for key, val in values.items():
+
+        if key not in seen:
+
+            body.extend(_format_kv(key, val, "  "))
+
+    path.write_text("".join(lines[:start] + [header] + body + lines[end:]), encoding="utf-8")
+
+
 def load_config() -> AppConfig:
 
     config_path = Path(os.environ.get("ITOPS_CONFIG", Path.cwd() / "config.yaml"))

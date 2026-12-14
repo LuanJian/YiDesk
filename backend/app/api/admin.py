@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.channels.registry import registry
 
-from app.core.config import get_config
+from app.core.config import get_config, _persist_section
 
 from app.core.deps import require_admin, require_staff
 
@@ -406,7 +406,7 @@ class MailConfigIn(BaseModel):
 
 def update_mail_config(body: MailConfigIn, _: User = Depends(require_admin)):
 
-    """更新邮件推送配置：热更新内存。密码留空则保留原值。"""
+    """更新邮件推送配置：热更新内存并写回 config.yaml（重启后以文件为准）。密码留空则保留原值。"""
 
     cfg = get_config()
 
@@ -427,6 +427,22 @@ def update_mail_config(body: MailConfigIn, _: User = Depends(require_admin)):
     mail.use_tls = body.use_tls
 
     mail.from_addr = body.from_addr
+
+    try:
+
+        _persist_section("mail", {
+
+            "enabled": mail.enabled, "smtp_host": mail.smtp_host, "smtp_port": mail.smtp_port,
+
+            "username": mail.username, "password": mail.password,
+
+            "use_tls": mail.use_tls, "from_addr": mail.from_addr,
+
+        })
+
+    except OSError as exc:
+
+        raise HTTPException(status_code=500, detail="配置写入 config.yaml 失败，请检查文件权限后重试") from exc
 
     return {"ok": True, "enabled": body.enabled}
 
@@ -609,6 +625,20 @@ def update_pushplus_config(body: PushPlusConfigIn, _: User = Depends(require_adm
     else:
 
         registry.unregister("pushplus")
+
+    try:
+
+        _persist_section("pushplus", {
+
+            "enabled": pp.enabled, "token": pp.token, "template": pp.template,
+
+            "api_url": pp.api_url, "channels": pp.channels, "option": pp.option, "kinds": pp.kinds,
+
+        })
+
+    except OSError as exc:
+
+        raise HTTPException(status_code=500, detail="配置写入 config.yaml 失败，请检查文件权限后重试") from exc
 
     return {"ok": True, "enabled": body.enabled, "kinds": pp.kinds, "channels": pp.channels}
 

@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from app.core.config import get_config
+from app.core.config import get_config, _persist_section
 from app.core.deps import require_admin
 from app.core.rate_limit import enforce
 from app.models.database import get_db
@@ -120,6 +120,13 @@ def update_alerts_config(body: AlertsConfigIn, _: User = Depends(require_admin))
     a.auto_close_on_resolve = body.auto_close_on_resolve
     if a.enabled and not a.token:
         raise HTTPException(status_code=400, detail="启用前请填写告警令牌")
+    try:
+        _persist_section("alerts", {
+            "enabled": a.enabled, "token": a.token,
+            "category": a.category, "auto_close_on_resolve": a.auto_close_on_resolve,
+        })
+    except OSError as exc:
+        raise HTTPException(status_code=500, detail="配置写入 config.yaml 失败，请检查文件权限后重试") from exc
     return {
         "ok": True,
         "enabled": a.enabled,
