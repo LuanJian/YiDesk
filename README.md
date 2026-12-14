@@ -66,6 +66,7 @@
 | **智能分派** | 按「分类规则 → 值班表」自动指派：命中分类规则在该规则工程师内轮询（当班者优先），未命中按当日值班轮询<br>· **同分类粘性**——同类工单优先派给当前持有该类单最多的工程师（超过未结上限自动回退轮询）<br>· **岗位路由**（软件→远程、设备→现场，可配）<br>· 管理台可视化配置 |
 | **派单引擎增强** | · **关键词规则库**（标题/描述命中 → 直派工程师或改判分类，优先级+回退留痕）<br>· **长耗时隔离/打散**（模板预估时长 ≥ 阈值的单暂出候选池、当日长耗时派单上限）<br>· **严格值班 + 在岗状态**（请假一键切换，请假者所有候选池剔除）<br>· **工单公海**（未指派单池 + 一键认领）<br>· **组织架构路由**（提单部门 → 工程师池，优先于分类规则） |
 | **算法派单** | `dispatch.mode: weighted`：池内按「完结率+速度+满意度 − 未结负载−被催率−重开率」加权打分选人，权重/统计窗口/最少样本可配，样本不足自动退回轮询；统计剔除 SLA 挂起时长 |
+| **智能分类助手** | 建单时按标题/描述给出分类建议（TF-IDF Top3 + 优先级初判），建单弹窗一键采用；详情页相似工单与知识库推荐 |
 | **类目数据权限** | 工程师可配 `category_scope`：列表/详情/分派三重过滤，超出范围的类目不可见也不参与派单 |
 | **工单列表增强** | · 列字段自选显示（localStorage 偏好）<br>· **接单广场**——超过 30 分钟未分配的工单池，工程师一键「转给我」认领并计入转交工单<br>· 搜索覆盖发起人姓名/用户名；标记列移除（加急由编号红色着色表达）<br>· 关闭工单仅发起人或管理员（工程师无主动关单权限）<br>· IM/群内发「查 GD-xxx」查任意工单进度 |
 
@@ -109,7 +110,7 @@
 |---|---|
 | **数据看板** | · 全量快照（累计/状态分布/历史满意度）+ 日期区间与日/月/年粒度分析<br>· 工单量/时效剔除挂起/满意度分布与低分明细/高频问题 Top 占比/处理人×分类构成/提单员工部门 Top，全部指标带环比<br>· 类目权限生效；CSV 导出 |
 | **实时大屏** | · 深色全屏监控页：独立路由全屏显示（无侧边栏/顶栏、背景铺满零留白、任意分辨率单页无滚动，「返回管理」回工单列表），**仅管理员可见**；刷新间隔可调 5~60 秒/手动<br>· 指标卡两行（**本周工单**/当前未结/今日新建/今日解决 + 平均响应/平均解决/解决达标率/满意度）<br>· 左侧**工单列表**（未结编号红色、已完结绿色，点击单号直达详情）+ 右侧近 30 天新建/解决柱状图 |
-| **导出** | 工单 CSV（UTF-8 BOM）：**按日/按月/按年/全部**四种范围，带当前筛选条件；**仅管理员可用**（非管理员无任何导出权限，数据看板 CSV 同） |
+| **导出** | 工单 CSV（UTF-8 BOM）：**按日/按月/按年/全部**四种范围，带当前筛选条件；**运维月报 PDF**（数据看板「导出月报」，仅管理员）；**仅管理员可用**（非管理员无任何导出权限，数据看板 CSV 同） |
 
 ### 平台集成与数据安全
 
@@ -296,29 +297,29 @@ uvicorn app.main:app --host 127.0.0.1 --port 8300 --app-dir backend
 
 | 分组 | 端点 | 说明 |
 |---|---|---|
-| 认证 | `POST /auth/login`（已启用密钥的账号需持自己的安全密钥：准入 Cookie 或 body `gate_key`）、`GET /auth/me`（含 perms）、`POST /auth/change-password` | 登录 / 当前用户 / 改密 |
-| 用户 | `GET/POST /users`、`PATCH/DELETE /users/{id}`、`GET /users/directory`、`GET/PATCH /users/me/notify-prefs` | 管理员维护；directory 全员可查（代报修选人）；notify-prefs 为本人通知偏好 |
-| 工单 | `GET/POST /tickets`、`GET /tickets/{id}`、`PATCH /tickets/{id}`、`POST /tickets/batch-assign`、`batch-close` | 列表（筛选/分页/搜索/urgent）、详情、编辑；批量指派 / 关闭仅管理员 |
+| 认证 | `POST /auth/login`（已启用密钥的账号需持自己的安全密钥：准入 Cookie 或 body `gate_key`）、`GET /auth/me`（含 perms）、`POST /auth/change-password`、`POST /auth/finish-setup`（首次部署改密引导）、`GET /auth/platform-info` 与 `POST /auth/{dingtalk,feishu,wecom}-code`（登录页 OAuth 按钮数据与换码） | 登录 / 当前用户 / 改密 / 免登 |
+| 用户 | `GET/POST /users`、`PATCH/DELETE /users/{id}`、`GET /users/directory`、`GET/PATCH /users/me/notify-prefs`、`GET /users/login-logs`（仅管理员）、`GET/POST /users/me/gate-key[/reset]`（本人自助查看/重置密钥） | 管理员维护；directory 全员可查（代报修选人）；notify-prefs 为本人通知偏好；登录日志仅管理员；gate-key 自助仅限本人 |
+| 工单 | `GET/POST /tickets`、`GET /tickets/{id}`、`PATCH /tickets/{id}`、`GET /tickets/classify-suggest`（智能分类建议）、`GET /tickets/templates/by-category`（按分类取模板）、`GET /tickets/track`（匿名查询码跟进）、`POST /tickets/batch-assign`、`batch-close` | 列表（筛选/分页/搜索/urgent）、详情、编辑；批量指派 / 关闭仅管理员 |
 | 工单流转 | `POST /tickets/{id}/transition` | accept / cancel / submit_solution / reject_solution / confirm_resolved / close / reopen / approve / reject |
-| 工单协作 | `POST /tickets/{id}/comment`、`/assign`（改派必填 reason）、`/rating` | 评论、派单、评价 |
+| 工单协作 | `POST /tickets/{id}/comment`、`PATCH /tickets/{id}/comments/{event_id}`（评论编辑）、`/assign`（改派必填 reason）、`/rating`、`POST /tickets/{id}/urge`（催单，30 分钟频控）、`GET /tickets/{id}/similar`、`GET /tickets/{id}/knowledge-suggestions` | 评论、派单、评价、催单、相似列表、知识库推荐 |
 | 加急转办 | `POST /tickets/{id}/escalate`、`POST /tickets/{id}/claim`、`GET /tickets?urgent=true` | 发起人加急；工程师转办认领 |
 | SLA 挂起 | `POST /tickets/{id}/sla-suspend`、`/sla-resume` | 暂停/恢复计时（staff） |
 | 工单关注 | `POST /tickets/{id}/follow`、`/unfollow`、`GET /tickets?followed=true` | 关注/取关/我关注的 |
 | 合并 | `GET /tickets/{id}/merge-candidates?q=`、`POST /tickets/{id}/merge` | 搜索候选与合并 |
 | 附件 | `POST /tickets/{id}/attachments` 等 | 上传/下载/预览 |
-| 统计/看板 | `GET /stats/*`、`GET /analytics/dashboard`、`/analytics/export` | 快览与区间分析（staff） |
+| 统计/看板 | `GET /stats/*`、`GET /analytics/dashboard`、`/analytics/export`、`GET /export/monthly-report`（运维月报 PDF） | 快览与区间分析（staff）；月报 PDF 仅管理员 |
 | 知识库 | `GET/POST/PATCH/DELETE /knowledge` | 全员可读，staff 可写 |
-| 资产 | `GET/POST/PATCH/DELETE /assets`、`GET /assets/options`、`POST /assets/{id}/recover` | 列表/事件 staff（assets.read）；options 登录即可（建单选设备）；写/回收需 assets.write |
+| 资产 | `GET/POST/PATCH/DELETE /assets`、`GET /assets/options`、`POST /assets/{id}/detect`、`/detect-all`（TCP 探活）、`POST /assets/{id}/action`（回收/送修等动作）、`POST /assets/{id}/recover` | 列表/事件 staff（assets.read）；options 登录即可（建单选设备）；探活需 assets.write；动作按白名单 |
 | 许可/软件/设备/合规 | `/licenses`、`/softwares`、`/network-devices`、`/compliance`、`/org-tags`（部门与岗位字典） | 按岗位权限分级；软件目录与组织字典登录即可读，写仅管理员 |
 | 会议管理 | `/meetings/rooms` CRUD、`GET/POST /meetings/bookings`、`POST /meetings/bookings/recurring`、`POST /meetings/bookings/{id}/checkin`、`/end`、`GET /meetings/available`、`GET /meetings/stats`、`GET/POST /meetings/rooms/{id}/inspections`、`POST /meetings/rooms/{id}/inspect` | 预约 / 取消 / 提前结束 / 签到登录即可；会议室台账、统计、检查留痕与巡检建单需 staff |
 | 二维码 | `/qr-tags` CRUD、`/qr-tags/{id}/qr.png`、`GET /qr/{code}` | 管理与扫码页数据 |
 | 操作审计 | `GET /admin/audit/events` | 仅管理员；按日期 / 操作人 / 类型 / 关键词筛选并分页 |
-| 数据备份 | `GET/POST /admin/backups`、`/plans` CRUD、`/{file}/download`、`/restore/{file}`、`/import`、`/run`、`/targets` CRUD、`/targets/{id}/test` | 仅管理员；需确认口令（`backup_recover_confirm_password`，留空回退 RECOVER）；`/run` 与计划可带 `target_id` 推送到远端（FTPS/SMB3，凭据不回显） |
-| 开放平台 | `/webhooks` CRUD、`/webhooks/api-keys`、`GET /open/tickets`、`/ad/jobs/*` | 订阅/Key/只读拉取/AD 代理 |
+| 数据备份 | `GET/POST /admin/backups`、`/plans` CRUD、`POST /admin/backups/plans/{plan_id}/run`（单条计划立即执行）、`/{file}/download`、`/restore/{file}`、`/import`、`/run`、`/targets` CRUD、`/targets/{id}/test` | 仅管理员；需确认口令（`backup_recover_confirm_password`，留空回退 RECOVER）；`/run` 与计划可带 `target_id` 推送到远端（FTPS/SMB3，凭据不回显） |
+| 开放平台 | `/webhooks` CRUD、`/webhooks/api-keys`、`POST /webhooks/{sub_id}/test`（测试发送）、`GET /webhooks/{sub_id}/deliveries`（投递记录）、`GET /open/tickets`、`/ad/jobs/*` | 订阅/Key/只读拉取/AD 代理 |
 | 监控告警 | `POST /alerts/webhook`、`GET/PUT /admin/alerts-config` | Prometheus/Zabbix/通用 JSON 入站（令牌鉴权，未启用 404）；管理员热更新配置 |
-| 管理 | `GET /admin/info`、SLA/分派/值班/模板/渠道配置、`/callbacks/wecom` | 管理与回调 |
+| 管理 | `GET /admin/info`、SLA/分派/值班/模板/渠道配置、`GET /admin/outbox` 与 `POST /admin/outbox/{msg_id}/retry`（通知队列查看/手动重试）、`/callbacks/wecom` | 管理与回调 |
 | 安全密钥 | `GET/POST /users/{id}/gate-key[/reset]` | 每账号一枚：查看 / 随机生成重置（仅管理员，重置即旧密钥失效）；仅限管理员/工程师账号 |
-| 公开接口 | `GET /public/softwares`、`GET /public/knowledge[/{id}]`、`GET /public/general-qr` | 无需认证：软件目录 / FAQ 列表与详情 / 通用提单码（PC 端提单入口） |
+| 公开接口 | `GET /public/softwares`、`GET /public/knowledge[/{id}]`、`GET /public/knowledge/search`、`GET /public/knowledge-images/{name}`、`GET /public/general-qr` | 无需认证：软件目录 / FAQ 列表与详情 / FAQ 搜索与配图 / 通用提单码（PC 端提单入口） |
 | 页面准入 | `GET /gate/{key}`（非 /api 前缀） | 安全密钥准入：匹配任一账号密钥则 302 登录页 + HttpOnly Cookie（30 天），错误 404 |
 
 ## 测试
