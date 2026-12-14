@@ -3,7 +3,7 @@
 > 本文按功能说明配置入口与用法：在管理台哪里配置、对应 `config.yaml` 的哪一段。功能总览与权限矩阵见 [README](../README.md)，派单决策链见 [DISPATCH.md](DISPATCH.md)，安装部署与三平台开通见 [DEPLOY.md](DEPLOY.md)。
 >
 > [!NOTE]
-> 「系统设置」里的邮件、PushPlus、监控告警三项保存后只改内存、立即生效，但不会写回 `config.yaml`，服务重启后以文件里的值为准。需要长期生效的配置，请把同样的值写进 `config.yaml`。
+> 「系统设置」里的邮件、PushPlus、监控告警三项保存后即写回 `config.yaml`（保留文件其余内容与注释），服务重启后以文件为准；保存同时热更新内存，立即生效。写入失败（如文件无写权限）时保存请求返回 500，不会让内存与文件静默分叉。
 
 ## 目录
 
@@ -36,7 +36,7 @@
 
 ## 邮件通知
 
-管理台「系统设置 → 消息推送 → 邮件推送」里填写后立即生效，但只改内存、不写回 `config.yaml`，重启后以文件为准；长期使用请直接编辑：
+管理台「系统设置 → 消息推送 → 邮件推送」里填写后立即生效，写回 `config.yaml`（`mail` 段，重启后以文件为准）；也可直接编辑：
 
 ```yaml
 mail:
@@ -68,7 +68,7 @@ pushplus:
   kinds: ["urgent", "sla"]    # 推送范围勾选（见下）
 ```
 
-- **开通**：[pushplus.plus](https://www.pushplus.plus/) 微信扫码登录 → **完成实名认证**（未实名调用返回 905 不能发送）→ 「一对一推送」页复制 token → `config.yaml` 填入并重启；也可在管理台「系统设置 → 消息推送 → PushPlus 推送」里填写并「发送测试」（只改内存、不写回 `config.yaml`，重启后以文件为准）
+- **开通**：[pushplus.plus](https://www.pushplus.plus/) 微信扫码登录 → **完成实名认证**（未实名调用返回 905 不能发送）→ 「一对一推送」页复制 token → `config.yaml` 填入并重启；也可在管理台「系统设置 → 消息推送 → PushPlus 推送」里填写并「发送测试」（写回 `config.yaml`，重启后以文件为准）
 - **接收人匹配**：token 全局一枚；在「用户管理」把用户的**邮箱字段**填成该用户在 PushPlus 官网一对一推送绑定的用户标识（多人逗号分隔）——启用后该用户的通知在自建渠道之外同时走 PushPlus 勾选的平台
 - **全平台渠道多选（channels）**：一次对接覆盖 微信公众号 / 手机App / 浏览器插件 / QQ 机器人 / 企业微信应用 / 邮箱 / 微信ClawBot / 移动ClawBot，以及 **Webhook 扇出**（钉钉、飞书、bark、Gotify、server酱 等）——无需为每个平台单独对接；多渠道经官方 `/batchSend` 接口扇出（按渠道数计请求次数）；**webhook/企微/邮箱/QQ 渠道需在 PushPlus 个人中心「渠道设置」预先创建配置编码**填入 `option`（多渠道逗号分隔、与勾选顺序一一对应、不用留空占位）；`to` 仅对 公众号/QQ/企微 渠道生效（好友令牌/企微用户 id）；短信/语音为收费渠道（10/30 积分每条），谨慎勾选
 - **推送范围（kinds）**：仅勾选的通知类型走 PushPlus（自建渠道 IM/邮件不受影响）——可选 状态变更/催办/加急/SLA预警超时（SLA 类含资产到期·许可席位·账户冻结等运营预警），管理台勾选或 config.yaml `kinds` 配置，默认只推**加急 + SLA 超时**；未标注类型的运营类消息（每日日报、巡检提醒等）不推送。消息额度详见平台官网，建议保持最小勾选
@@ -208,7 +208,7 @@ webhook:
 
 **只读开放 API**：「开放平台」页新建 API Key（明文只显示一次，服务端仅存 SHA-256 摘要），外部以 `X-API-Key` 头调用 `GET /api/open/tickets?status=&category=&page=`。
 
-**监控告警转工单**：系统设置 → 消息推送 →「监控告警转工单」启用并保存令牌（只改内存，重启后以 `config.yaml` 的 `alerts` 段为准；要长期启用请把令牌一并写入 `config.yaml`）。Prometheus Alertmanager / Zabbix / 通用 JSON `POST {public_base_url}/api/alerts/webhook`（头 `X-Alert-Token` 或 `?token=`）。相同指纹的 firing 合并进未结工单；resolved 且工单仍待受理则自动关闭。可按告警 IP 匹配资产。配置项见 `config.example.yaml` 的 `alerts` 段。
+**监控告警转工单**：系统设置 → 消息推送 →「监控告警转工单」启用并保存令牌（写回 `config.yaml` 的 `alerts` 段，重启后以文件为准）。Prometheus Alertmanager / Zabbix / 通用 JSON `POST {public_base_url}/api/alerts/webhook`（头 `X-Alert-Token` 或 `?token=`）。相同指纹的 firing 合并进未结工单；resolved 且工单仍待受理则自动关闭。可按告警 IP 匹配资产。配置项见 `config.example.yaml` 的 `alerts` 段。
 
 **审批节点**：工单模板开「主管审批」（可配 AD 脚本名）→ 该分类建单先入「待审批」→ 管理员审批通过/驳回（SLA 自通过起算，驳回即关闭，发起人可撤回）。
 

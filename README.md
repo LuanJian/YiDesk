@@ -316,7 +316,7 @@ uvicorn app.main:app --host 127.0.0.1 --port 8300 --app-dir backend
 | 操作审计 | `GET /admin/audit/events` | 仅管理员；按日期 / 操作人 / 类型 / 关键词筛选并分页 |
 | 数据备份 | `GET/POST /admin/backups`、`/plans` CRUD、`POST /admin/backups/plans/{plan_id}/run`（单条计划立即执行）、`/{file}/download`、`/restore/{file}`、`/import`、`/run`、`/targets` CRUD、`/targets/{id}/test` | 仅管理员；需确认口令（`backup_recover_confirm_password`，留空回退 RECOVER）；`/run` 与计划可带 `target_id` 推送到远端（FTPS/SMB3，凭据不回显） |
 | 开放平台 | `/webhooks` CRUD、`/webhooks/api-keys`、`POST /webhooks/{sub_id}/test`（测试发送）、`GET /webhooks/{sub_id}/deliveries`（投递记录）、`GET /open/tickets`、`/ad/jobs/*` | 订阅/Key/只读拉取/AD 代理 |
-| 监控告警 | `POST /alerts/webhook`、`GET/PUT /admin/alerts-config` | Prometheus/Zabbix/通用 JSON 入站（令牌鉴权，未启用 404）；管理员热更新配置 |
+| 监控告警 | `POST /alerts/webhook`、`GET/PUT /admin/alerts-config` | Prometheus/Zabbix/通用 JSON 入站（令牌鉴权，未启用 404）；配置保存写回 config.yaml |
 | 管理 | `GET /admin/info`、SLA/分派/值班/模板/渠道配置、`GET /admin/outbox` 与 `POST /admin/outbox/{msg_id}/retry`（通知队列查看/手动重试）、`/callbacks/wecom` | 管理与回调 |
 | 安全密钥 | `GET/POST /users/{id}/gate-key[/reset]` | 每账号一枚：查看 / 随机生成重置（仅管理员，重置即旧密钥失效）；仅限管理员/工程师账号 |
 | 公开接口 | `GET /public/softwares`、`GET /public/knowledge[/{id}]`、`GET /public/knowledge/search`、`GET /public/knowledge-images/{name}`、`GET /public/general-qr` | 无需认证：软件目录 / FAQ 列表与详情 / FAQ 搜索与配图 / 通用提单码（PC 端提单入口） |
