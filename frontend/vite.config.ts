@@ -20,6 +20,9 @@ export default defineConfig({
         },
       },
     },
+    // element-plus 全量注册（app.use(ElementPlus) + 全部图标注册）是管理台主入口的固有体积，
+    // 已单独成 chunk；阈值提到 1200 让构建输出保持干净，不掩盖真实分包效果
+    chunkSizeWarningLimit: 1200,
   },
   server: {
     port: 5173,

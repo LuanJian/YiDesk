@@ -33,7 +33,8 @@ YiDesk/
 │   │   │   ├── webhook.py   # WebhookSubscription + WebhookDelivery（HMAC 签名投递）
 │   │   │   └── ...
 │   │   ├── schemas/         # Pydantic 请求/响应模型
-│   │   ├── api/             # 路由层（见 API 概览）：含 public.py 公开只读接口（软件目录/FAQ/通用提单码）、alerts.py 监控告警入站与 gate 准入
+│   │   ├── api/             # 路由层（见 API 概览）：含 public.py 公开只读接口（软件目录/FAQ/通用提单码）、alerts.py 监控告警入站与 gate 准入；
+│   │   │                        工单路由按职责拆为 tickets.py（列表/建单/派单/合并/评价等核心）+ tickets_escalation / tickets_sla / tickets_follow / tickets_collab（加急转办、SLA 挂起、关注、协作操作），在 __init__.py 统一挂载
 │   │   ├── services/
 │   │   │   ├── ticket_service.py    # 工单状态机（apply_transition）+ 建单（审批/矩阵/关键词/字段校验）+ SLA 挂起恢复 + 加急
 │   │   │   ├── v12_service.py       # 智能分派（粘性→加权→轮询 + 岗位路由 + 长耗时隔离 + 严格值班 + 部门路由）+ 相似识别 + 日报
