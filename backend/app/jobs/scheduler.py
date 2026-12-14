@@ -7,6 +7,8 @@
 from __future__ import annotations
 
 import logging
+import time as _time
+from functools import partial
 
 from apscheduler.schedulers.background import BackgroundScheduler
 
@@ -19,6 +21,70 @@ from app.services import notify_service, sla_service, webhook_service
 logger = logging.getLogger("jobs")
 
 scheduler = BackgroundScheduler(timezone="Asia/Shanghai")
+
+# ---- 任务运行守护：计时超时告警 + 连续失败升级 ----
+
+_JOB_FAILURES: dict[str, int] = {}
+
+def _run_job(name: str, func, soft_limit: float = 120.0) -> None:
+
+    """统一任务包装：单轮耗时超过 soft_limit 告警；连续失败 3 次给全部 staff 升级通知。
+
+    APScheduler 的 max_instances=1 已防止同任务重叠，但「单轮比间隔还慢」时
+    错过的轮次会被静默跳过（日志只有一行 warning）——这里把超时与连续失败
+    变成主动告警，避免像巡检扫描那样静默失败多轮才被发现。
+    """
+
+    start = _time.monotonic()
+    try:
+
+        func()
+
+    except Exception:  # noqa: BLE001
+
+        _JOB_FAILURES[name] = _JOB_FAILURES.get(name, 0) + 1
+
+        logger.exception("%s 失败（连续 %d 次）", name, _JOB_FAILURES[name])
+
+        if _JOB_FAILURES[name] >= 3:
+
+            try:
+
+                db = create_session()
+
+                try:
+
+                    notify_service.enqueue_for_users(
+
+                        db, notify_service.staff_users(db),
+
+                        ticket_id=None, title=f"定时任务 {name} 连续失败",
+
+                        content=f"任务 {name} 已连续失败 {_JOB_FAILURES[name]} 次，请检查服务日志。",
+
+                        kind="sla",
+
+                    )
+
+                    db.commit()
+
+                finally:
+
+                    db.close()
+
+            except Exception:  # noqa: BLE001
+
+                logger.exception("定时任务失败告警入队失败")
+
+    else:
+
+        _JOB_FAILURES.pop(name, None)
+
+        elapsed = _time.monotonic() - start
+
+        if elapsed > soft_limit:
+
+            logger.warning("%s 单轮耗时 %.1fs 超过 %.0fs，调度将被拖慢", name, elapsed, soft_limit)
 
 def _sla_scan_job() -> None:
 
@@ -682,19 +748,19 @@ def start() -> None:
 
         return
 
-    scheduler.add_job(_sla_scan_job, "interval", seconds=60, id="sla_scan", max_instances=1, coalesce=True)
+    scheduler.add_job(partial(_run_job, "sla_scan", _sla_scan_job), "interval", seconds=60, id="sla_scan", max_instances=1, coalesce=True)
 
-    scheduler.add_job(_outbox_retry_job, "interval", seconds=60, id="outbox_retry", max_instances=1, coalesce=True)
+    scheduler.add_job(partial(_run_job, "outbox_retry", _outbox_retry_job), "interval", seconds=60, id="outbox_retry", max_instances=1, coalesce=True)
 
-    scheduler.add_job(_webhook_flush_job, "interval", seconds=60, id="webhook_flush", max_instances=1, coalesce=True)
+    scheduler.add_job(partial(_run_job, "webhook_flush", _webhook_flush_job), "interval", seconds=60, id="webhook_flush", max_instances=1, coalesce=True)
 
-    scheduler.add_job(_backup_scan_job, "interval", minutes=5, id="backup_scan", max_instances=1, coalesce=True)
+    scheduler.add_job(partial(_run_job, "backup_scan", _backup_scan_job, soft_limit=600), "interval", minutes=5, id="backup_scan", max_instances=1, coalesce=True)
 
-    scheduler.add_job(_deferred_assign_job, "interval", seconds=60, id="deferred_assign", max_instances=1, coalesce=True)
+    scheduler.add_job(partial(_run_job, "deferred_assign", _deferred_assign_job), "interval", seconds=60, id="deferred_assign", max_instances=1, coalesce=True)
 
-    scheduler.add_job(_login_log_cleanup_job, "cron", hour=3, minute=10, id="login_log_cleanup", max_instances=1, coalesce=True)
+    scheduler.add_job(partial(_run_job, "login_log_cleanup", _login_log_cleanup_job), "cron", hour=3, minute=10, id="login_log_cleanup", max_instances=1, coalesce=True)
 
-    scheduler.add_job(_asset_expire_job, "cron", hour=9, minute=5, id="asset_expire", max_instances=1, coalesce=True)
+    scheduler.add_job(partial(_run_job, "asset_expire", _asset_expire_job), "cron", hour=9, minute=5, id="asset_expire", max_instances=1, coalesce=True)
 
     cfg = get_config().report
 
@@ -706,7 +772,7 @@ def start() -> None:
 
             scheduler.add_job(
 
-                _daily_report_job, "cron", hour=int(hh), minute=int(mm),
+                partial(_run_job, "daily_report", _daily_report_job), "cron", hour=int(hh), minute=int(mm),
 
                 id="daily_report", max_instances=1, coalesce=True,
 
@@ -720,13 +786,13 @@ def start() -> None:
 
     lic_cfg = get_config().licenses
 
-    scheduler.add_job(_license_alert_job, "cron", hour=9, minute=30, id="license_alert", max_instances=1, coalesce=True)
+    scheduler.add_job(partial(_run_job, "license_alert", _license_alert_job), "cron", hour=9, minute=30, id="license_alert", max_instances=1, coalesce=True)
 
     # 会议室：预约开始提醒（每分钟）+ 巡检超期扫描（每 6 小时）
 
-    scheduler.add_job(_meeting_reminder_job, "interval", minutes=1, id="meeting_reminder", max_instances=1, coalesce=True)
+    scheduler.add_job(partial(_run_job, "meeting_reminder", _meeting_reminder_job), "interval", minutes=1, id="meeting_reminder", max_instances=1, coalesce=True)
 
-    scheduler.add_job(_inspection_due_job, "interval", hours=6, id="inspection_due", max_instances=1, coalesce=True)
+    scheduler.add_job(partial(_run_job, "inspection_due", _inspection_due_job, soft_limit=1800), "interval", hours=6, id="inspection_due", max_instances=1, coalesce=True)
 
     net_cfg = get_config().network
 
@@ -734,7 +800,7 @@ def start() -> None:
 
         scheduler.add_job(
 
-            _device_probe_job, "interval", seconds=max(60, net_cfg.probe_interval_seconds),
+            partial(_run_job, "device_probe", _device_probe_job), "interval", seconds=max(60, net_cfg.probe_interval_seconds),
 
             id="device_probe", max_instances=1, coalesce=True,
 
