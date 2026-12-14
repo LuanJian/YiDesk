@@ -278,12 +278,12 @@
 - [ ] **MySQL 迁移演练**：SQLAlchemy 已就绪、Compose 与备份同步已提供；需 MySQL 实例，步骤见 [docs/DEPLOY.md](docs/DEPLOY.md)「MySQL 迁移演练」。2026-12-14 核实：基础设施就绪（引擎/Compose/备份/文档全齐），卡在缺 MySQL 实例——外部资源未到位而非遗漏
 - [ ] **FTS5 全文搜索索引**：当前 LIKE 已覆盖标题/描述/解决方案/自定义字段；FTS5 DDL 暂受安全扫描策略限制。2026-12-14 核实：真未实现（仅本行提及，无 DDL 代码）
 - [x] **定时任务防重叠**：12 个注册点全部带 max_instances=1 + coalesce（9f4cab4 核实已就位）
-- [ ] **发布 tag**：仓库 0 个 tag，用户无法引用稳定版本。2026-12-14 建议列入：打 v1.0.0 + README 徽章加 Release
-- [ ] **SECURITY.md**：公开仓库无安全披露入口。2026-12-14 建议列入：漏洞报告方式、不支持哪些功能
-- [ ] **前端 lint**：package.json 无 eslint 脚本，代码质量靠人肉。2026-12-14 建议列入：ESLint + npm run lint 进 CI
-- [ ] **大文件拆分**：tickets.py 1917 行 / ticket_service.py 1467 / meetings.py 1193 / v12_service.py 1001。2026-12-14 建议列入：按职责拆分，每块跑测试
+- [x] **发布 tag**：v1.0.0 已打（bfab22b），README 加 Release 徽章
+- [x] **SECURITY.md**：漏洞报告走 GitHub 私密漏洞报告；含已知安全设计取舍（密钥明文存储、单进程约束等）与不支持范围（98671b5）
+- [x] **前端 lint**：eslint@9 + typescript-eslint + eslint-plugin-vue 接入，npm run lint 进 CI（e489c21）；顺带清理两处死函数（urge / claim，e814e53），lint 0 错误 0 告警
+- [x] **大文件拆分**：tickets.py 拆为核心 + 四个子模块（escalation / sla / follow / collab，cc198c0），1917 → 1321 行 + 四个子模块；拆分暴露 _available_actions 的跨模块依赖，子模块显式导入。ticket_service / meetings / v12_service 仍保留，后续可同法处理
 - [x] **定时任务失败告警**：_run_job 统一包装——单轮超时告警 + 连续失败 3 次给全部 staff 升级通知（9f4cab4，test_jobs_guard.py 3 项回归）
-- [ ] **前端分块优化**：echarts 整包打进主 chunk（>500kB 构建告警）。2026-12-14 建议列入：manualChunks 拆块，首屏提速
+- [x] **前端分块优化**：echarts / element-plus / vue_vendor 已分别成 chunk，element-plus 整包注册是管理台主入口固有体积，阈值提到 1200 保持构建输出干净（98671b5）
 
 ### 已落地（供对照）
 
