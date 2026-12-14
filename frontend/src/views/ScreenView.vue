@@ -78,7 +78,7 @@
 
           <div class="panel-title">近 30 天 新建 / 解决 / 差评</div>
 
-          <div ref="trendRef" class="chart"></div>
+          <div ref="trendRef" class="chart" />
 
         </div>
 

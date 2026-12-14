@@ -2,7 +2,8 @@
 
   <div>
 
-    <el-alert type="warning" :closable="false" show-icon style="margin-bottom: 12px"
+    <el-alert
+type="warning" :closable="false" show-icon style="margin-bottom: 12px"
 
       title="备份文件包含全部业务数据与账号信息，请妥善保管。恢复为覆盖式操作：JSON 数据包在线重建（不含附件文件）；SQLite 整库包含附件但恢复后需重启服务。" />
 
@@ -64,7 +65,8 @@
 
       </template>
 
-      <el-alert type="info" :closable="false" show-icon style="margin-bottom: 10px"
+      <el-alert
+type="info" :closable="false" show-icon style="margin-bottom: 10px"
 
         title="备份产出后可推送到远端：FTPS（TLS 加密）或 SMB3（Samba 共享，加密）。凭据仅存服务端、不回显；立即备份与定时计划均可选择推送目标。" />
 
@@ -366,7 +368,8 @@
 
     <el-dialog v-model="targetVisible" :title="targetForm.id ? '编辑目标' : '新增备份目标'" width="520px">
 
-      <el-alert type="warning" :closable="false" show-icon style="margin-bottom: 12px"
+      <el-alert
+type="warning" :closable="false" show-icon style="margin-bottom: 12px"
 
         title="凭据仅存服务端、保存后不回显。FTP 走 FTPS（TLS 加密），SMB 走 SMB3 加密共享。" />
 
@@ -415,7 +418,8 @@
 
         <el-form-item label="远端路径">
 
-          <el-input v-model="targetForm.remote_path"
+          <el-input
+v-model="targetForm.remote_path"
 
             :placeholder="targetForm.protocol === 'smb' ? '首段为共享名，如 yidesk/daily' : '远端目录，如 /backups/daily'" />
 

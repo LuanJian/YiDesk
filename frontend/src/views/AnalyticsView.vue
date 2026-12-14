@@ -52,11 +52,11 @@
 
         <el-select v-model="department" placeholder="全部部门" clearable filterable allow-create style="width: 140px" @change="load">
 
-          <el-option v-for="d in departments" :key="d" :label="d" :value="d" />
+          <el-option v-for="dept in departments" :key="dept" :label="dept" :value="dept" />
 
         </el-select>
 
-        <div style="flex: 1"></div>
+        <div style="flex: 1" />
 
         <el-button v-if="auth.isAdmin" plain :loading="exporting" @click="exportCsv">
 
@@ -138,7 +138,7 @@
 
           <template #header><b>高频问题 Top（占总量百分比）</b></template>
 
-          <div ref="hotRef" class="chart-lg"></div>
+          <div ref="hotRef" class="chart-lg" />
 
         </el-card>
 
@@ -150,7 +150,7 @@
 
           <template #header><b>趋势（新建 / 解决 / 平均解决时长）</b></template>
 
-          <div ref="trendRef" class="chart-lg"></div>
+          <div ref="trendRef" class="chart-lg" />
 
         </el-card>
 
@@ -166,7 +166,7 @@
 
           <template #header><b>分类占比</b></template>
 
-          <div ref="catRef" class="chart"></div>
+          <div ref="catRef" class="chart" />
 
         </el-card>
 
@@ -178,7 +178,7 @@
 
           <template #header><b>优先级分布</b></template>
 
-          <div ref="priRef" class="chart"></div>
+          <div ref="priRef" class="chart" />
 
         </el-card>
 
@@ -190,7 +190,7 @@
 
           <template #header><b>满意度分布</b></template>
 
-          <div ref="satRef" class="chart"></div>
+          <div ref="satRef" class="chart" />
 
         </el-card>
 
@@ -264,7 +264,7 @@
 
       <template #header><b>处理人问题构成（按解决量）</b></template>
 
-      <div ref="mixRef" class="chart-wide"></div>
+      <div ref="mixRef" class="chart-wide" />
 
     </el-card>
 

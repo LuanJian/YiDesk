@@ -28,7 +28,7 @@
 
         <el-button type="primary" @click="load">搜索</el-button>
 
-        <div style="flex: 1"></div>
+        <div style="flex: 1" />
 
         <el-button v-if="auth.isStaff" type="primary" plain @click="openEditor(null)">
 
@@ -171,7 +171,7 @@
 
                 <template v-for="(line, i) in contentLines" :key="i">
 
-                  <img v-if="isImageLine(line)" :src="isImageLine(line)!" class="kb-img" alt="配图" />
+                  <img v-if="isImageLine(line)" :src="isImageLine(line)!" class="kb-img" alt="配图">
 
                   <template v-else>{{ line }}</template>
 
@@ -251,7 +251,7 @@
 
             <el-button size="small" plain :loading="imgUploading" @click="pickImage">插入图片</el-button>
 
-            <input ref="imgInput" type="file" accept="image/png,image/jpeg,image/gif,image/webp" style="display: none" @change="onPickImage" />
+            <input ref="imgInput" type="file" accept="image/png,image/jpeg,image/gif,image/webp" style="display: none" @change="onPickImage">
 
             <span class="muted" style="font-size: 12px; margin-left: 8px">粘贴或插入的截图上传后以独立一行链接嵌入正文，匿名 FAQ 同样可见</span>
 

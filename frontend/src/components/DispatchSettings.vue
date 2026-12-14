@@ -4,7 +4,8 @@
 
     <!-- 说明合并为单行 title（原 title+description 两行） -->
 
-    <el-alert type="warning" :closable="false" show-icon style="margin-bottom: 14px"
+    <el-alert
+type="warning" :closable="false" show-icon style="margin-bottom: 14px"
 
       :title="`智能分派${info.dispatch_auto_assign ? '已开启' : '未开启'}（config.yaml: dispatch.auto_assign），建单时按「分类规则 → 值班表」顺序自动指派工程师`" />
 

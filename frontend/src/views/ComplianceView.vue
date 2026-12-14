@@ -311,7 +311,8 @@
 
       <template #header><b>终端代理脚本（Windows PowerShell）</b></template>
 
-      <el-alert type="warning" :closable="false" show-icon class="agent-tip"
+      <el-alert
+type="warning" :closable="false" show-icon class="agent-tip"
 
         title="部署步骤见 docs/CONFIG.md「台账与合规巡检」章节；脚本自动检查病毒库/补丁/磁盘加密，人工项在上方「手工登记」。" />
 

@@ -24,7 +24,8 @@
 
     <div class="pub-body">
 
-      <el-alert type="warning" :closable="false" show-icon style="margin-bottom: 12px"
+      <el-alert
+type="warning" :closable="false" show-icon style="margin-bottom: 12px"
 
         :title="`公司允许安装的软件目录（${filtered.length} 款），点击「申请安装」发起安装工单；未列出的软件请联系 IT。`" />
 

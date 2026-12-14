@@ -58,7 +58,7 @@
 
             <el-button type="primary" @click="loadSoftwares">查询</el-button>
 
-            <div style="flex: 1"></div>
+            <div style="flex: 1" />
 
             <el-button v-if="auth.isAdmin" type="primary" plain @click="openSwEditor(null)">
 
@@ -263,7 +263,7 @@
 
             <el-button type="primary" @click="load">查询</el-button>
 
-            <div style="flex: 1"></div>
+            <div style="flex: 1" />
 
             <el-button v-if="auth.isAdmin" type="primary" plain @click="openEditor(null)">
 

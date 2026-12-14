@@ -1501,25 +1501,6 @@ async function previewAtt(att: any) {
   }
 
 }
-
-async function urge() {
-
-  try {
-
-    await post(`/api/tickets/${ticketId}/urge`)
-
-    ElMessage.success('已催办，工程师会收到提醒')
-
-    await load()
-
-  } catch (e: any) {
-
-    ElMessage.error(e.message)
-
-  }
-
-}
-
 async function mergeInto(s: any) {
 
   try {

@@ -18,7 +18,8 @@
 
     <div class="pub-body">
 
-      <el-alert type="warning" :closable="false" show-icon style="margin-bottom: 12px"
+      <el-alert
+type="warning" :closable="false" show-icon style="margin-bottom: 12px"
 
         title="遇到问题可先在此自查，无法解决再提交工单。" />
 

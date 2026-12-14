@@ -22,7 +22,7 @@
 
         <el-button type="primary" @click="load">查询</el-button>
 
-        <div style="flex: 1"></div>
+        <div style="flex: 1" />
 
         <el-button type="primary" plain @click="openEditor(null)">
 
@@ -217,7 +217,7 @@
 
       <div v-if="qrTag" class="qr-box">
 
-        <img v-if="qrDataUrl" :src="qrDataUrl" alt="QR" class="qr-img" />
+        <img v-if="qrDataUrl" :src="qrDataUrl" alt="QR" class="qr-img">
 
         <div class="qr-name">{{ qrTag.name }}</div>
 

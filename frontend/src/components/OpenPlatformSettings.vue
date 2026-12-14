@@ -2,7 +2,8 @@
 
   <div>
 
-    <el-alert type="warning" :closable="false" show-icon style="margin-bottom: 12px"
+    <el-alert
+type="warning" :closable="false" show-icon style="margin-bottom: 12px"
 
       title="Webhook：工单事件（创建/更新/解决/关闭）以 HMAC-SHA256 签名 POST 到订阅地址，失败自动重试最多 5 次；默认仅允许 https 且拒绝内网地址（config.yaml 可放开内网）。" />
 
@@ -78,7 +79,7 @@
 
           <span class="hint">供 ITSM/CRM 以 X-API-Key 头调用 GET /api/open/tickets 拉取工单；明文仅创建时显示一次</span>
 
-          <div style="flex: 1"></div>
+          <div style="flex: 1" />
 
           <el-button size="small" type="primary" plain @click="openKey(null)"><el-icon><Key /></el-icon>&nbsp;新建 API Key</el-button>
 
@@ -116,7 +117,8 @@
 
       <template #header><b>监控告警转工单</b></template>
 
-      <el-alert type="warning" :closable="false" show-icon style="margin-bottom: 12px"
+      <el-alert
+type="warning" :closable="false" show-icon style="margin-bottom: 12px"
 
         title="接收 Prometheus Alertmanager、Zabbix 或通用 JSON Webhook。相同指纹的告警合并进未结工单；恢复时若工单仍待受理则自动关闭，处理中只留痕。" />
 

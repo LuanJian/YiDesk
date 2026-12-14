@@ -14,7 +14,7 @@
 
           <span class="muted">各会议室数据见下方卡片 · 使用率按工作时段 08:00–20:00 折算</span>
 
-          <div style="flex: 1"></div>
+          <div style="flex: 1" />
 
           <el-button v-if="!isMobile" type="primary" plain @click="openEditor(null)">
 
@@ -88,7 +88,7 @@
 
           <div class="hm-row hm-head">
 
-            <span class="hm-corner"></span>
+            <span class="hm-corner" />
 
             <span class="hm-col" v-for="h in 12" :key="h">{{ h + 7 }}时</span>
 
@@ -216,7 +216,8 @@
 
               <span class="ck-ellipsis">每 {{ cycleValueOf(r) }} {{ cycleLabelOf(r) }} · {{ cycleProgressOf(r) }}</span>
 
-              <el-tag v-if="inspectionOverdue(r)" type="danger" size="small" effect="plain"
+              <el-tag
+v-if="inspectionOverdue(r)" type="danger" size="small" effect="plain"
 
                 title="已超期：将自动生成巡检工单并派给现场运维">已超期</el-tag>
 
@@ -433,7 +434,7 @@
 
           <span class="equip-chip" v-for="e in current.equipment_list" :key="e.name">
 
-            <i class="equip-dot" :class="{ bad: e.status === '损坏', warn: e.status === '维修中' }"></i>
+            <i class="equip-dot" :class="{ bad: e.status === '损坏', warn: e.status === '维修中' }" />
 
             {{ e.name }}<template v-if="e.count > 1">×{{ e.count }}</template>
 
@@ -555,7 +556,8 @@
 
     <el-dialog v-model="backfillVisible" :title="`检查补录 · ${current?.name || ''}`" width="560px" :close-on-click-modal="false">
 
-      <el-alert type="warning" :closable="false" show-icon style="margin-bottom: 14px"
+      <el-alert
+type="warning" :closable="false" show-icon style="margin-bottom: 14px"
 
         title="后台补录用于现场不便扫码时补登检查记录，会标记为「后台补录」来源。" />
 
@@ -619,7 +621,7 @@
 
       <div style="text-align: center">
 
-        <img v-if="qrDataUrl" :src="qrDataUrl" alt="会议室二维码" style="width: 300px; height: 300px" />
+        <img v-if="qrDataUrl" :src="qrDataUrl" alt="会议室二维码" style="width: 300px; height: 300px">
 
         <div class="muted" style="margin-top: 10px">
 

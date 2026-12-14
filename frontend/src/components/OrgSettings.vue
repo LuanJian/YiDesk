@@ -2,7 +2,8 @@
 
   <div>
 
-    <el-alert type="warning" :closable="false" show-icon style="margin-bottom: 12px"
+    <el-alert
+type="warning" :closable="false" show-icon style="margin-bottom: 12px"
 
       title="部门为全局字典：软件目录与用户管理引用此处；登记软件时的新部门会自动沉淀，也可手动维护。" />
 

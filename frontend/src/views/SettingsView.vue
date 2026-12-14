@@ -241,7 +241,8 @@
 
           </div>
 
-          <el-alert type="warning" :closable="false" show-icon class="gd-warn"
+          <el-alert
+type="warning" :closable="false" show-icon class="gd-warn"
 
             title="重置影响" description="重置后旧密钥与该账号已准入的设备立即失效，需将新链接重新分发给使用者。" />
 
@@ -315,7 +316,7 @@
 
         <!-- 统计条移入工具行右侧（原独立一行） -->
 
-        <div style="flex: 1"></div>
+        <div style="flex: 1" />
 
         <div v-if="logStatGroups.length" class="log-stat-bar">
 
@@ -392,7 +393,8 @@
 
     <el-tab-pane label="SLA 规则" name="sla">
 
-      <el-alert type="warning" :closable="false" show-icon style="margin-bottom: 12px"
+      <el-alert
+type="warning" :closable="false" show-icon style="margin-bottom: 12px"
 
         title="按优先级设定响应与解决时限（分钟）；剩余时限低于 20% 时自动预警。详见 docs/CONFIG.md「SLA 工作日历」章节。" />
 
@@ -460,7 +462,8 @@
 
       <!-- 说明移至页签顶部（原夹在系统信息表格之后） -->
 
-      <el-alert type="warning" :closable="false" show-icon style="margin-bottom: 12px"
+      <el-alert
+type="warning" :closable="false" show-icon style="margin-bottom: 12px"
 
         title="渠道凭据在 config.yaml 中配置，修改后需重启服务生效。三家平台的申请步骤见 docs/DEPLOY.md「三平台接入指引」。" />
 
@@ -550,7 +553,8 @@
 
       <h4 style="margin: 0 0 12px">邮件推送</h4>
 
-      <el-alert type="warning" :closable="false" show-icon style="margin-bottom: 12px"
+      <el-alert
+type="warning" :closable="false" show-icon style="margin-bottom: 12px"
 
         title="未绑定 IM 的用户将通过 SMTP 邮箱接收通知；配置后点击「发送测试」验证。" />
 
@@ -612,7 +616,8 @@
 
       <h4 style="margin: 0 0 12px">PushPlus 全平台推送</h4>
 
-      <el-alert type="warning" :closable="false" show-icon style="margin-bottom: 12px"
+      <el-alert
+type="warning" :closable="false" show-icon style="margin-bottom: 12px"
 
         title="一次对接全平台收通知：token 从 pushplus.plus「一对一推送」获取，需实名认证；接收人邮箱字段填 PushPlus 用户标识，消息额度详见平台官网，请勾选消息推送范围。" />
 
@@ -628,7 +633,8 @@
 
           <div class="smtp-host-row">
 
-            <el-input v-model="pushplusForm.token" type="password" show-password
+            <el-input
+v-model="pushplusForm.token" type="password" show-password
 
               :placeholder="pushplusForm.token_masked ? `已配置：${pushplusForm.token_masked}，留空保留` : 'PushPlus 官网获取'" style="width: 340px" />
 

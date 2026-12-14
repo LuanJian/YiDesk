@@ -56,7 +56,7 @@
 
         <el-button type="primary" @click="load">查询</el-button>
 
-        <div class="filter-spacer" style="flex: 1"></div>
+        <div class="filter-spacer" style="flex: 1" />
 
         <el-dropdown class="filter-action" trigger="click" @command="toggleColumn">
 
@@ -665,8 +665,6 @@ const exportMode = ref<'day' | 'month' | 'year' | 'all'>('day')
 
 const exportDate = ref(new Date().toISOString().slice(0, 10))
 
-const claimingId = ref<number | null>(null)
-
 // 批量操作（仅工单管理页签）
 
 const selectedTickets = ref<any[]>([])
@@ -825,7 +823,7 @@ const OPTIONAL_COLUMNS = [
 
 //  分类列默认隐藏：老用户 localStorage 无 v2 标记时应用新默认（一次性迁移）
 
-const HIDDEN_DEFAULT = '[\"created\",\"category\"]'
+const HIDDEN_DEFAULT = '["created","category"]'
 
 const hiddenCols = ref<string[]>((() => {
 
@@ -868,32 +866,6 @@ function toggleColumn(key: string) {
   else hiddenCols.value.push(key)
 
   persistCols()
-
-}
-
-/** 一键转办：认领他人的加急工单到自己名下 */
-
-async function claim(row: any) {
-
-  claimingId.value = row.id
-
-  try {
-
-    await post(`/api/tickets/${row.id}/claim`)
-
-    ElMessage.success(`已认领：工单 ${row.no} 到您名下，可开始沟通处理`)
-
-    await load()
-
-  } catch (e: any) {
-
-    ElMessage.error(e.message)
-
-  } finally {
-
-    claimingId.value = null
-
-  }
 
 }
 
@@ -1133,7 +1105,7 @@ function buildRowClassMap() {
 
   })
 
-  groups.forEach((arr, root) => {
+  groups.forEach((arr) => {
 
     if (arr.length <= 1) return
 

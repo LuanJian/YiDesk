@@ -214,7 +214,8 @@
 
     <el-dialog v-model="setupVisible" title="完成初始安全设置" width="480px" :close-on-click-modal="false">
 
-      <el-alert type="warning" :closable="false" show-icon style="margin-bottom: 14px"
+      <el-alert
+type="warning" :closable="false" show-icon style="margin-bottom: 14px"
 
         title="当前仍在使用部署时的初始密码，请立即设置正式密码。" />
 

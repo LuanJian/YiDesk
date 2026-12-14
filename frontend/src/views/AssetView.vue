@@ -42,7 +42,7 @@
 
         <el-button type="primary" @click="load">查询</el-button>
 
-        <div style="flex: 1"></div>
+        <div style="flex: 1" />
 
         <el-button v-if="auth.can('assets.write')" plain :loading="probingAll" @click="detectAll">
 

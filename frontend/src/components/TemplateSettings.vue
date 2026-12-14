@@ -2,7 +2,8 @@
 
   <div>
 
-    <el-alert type="warning" :closable="false" show-icon style="margin-bottom: 14px"
+    <el-alert
+type="warning" :closable="false" show-icon style="margin-bottom: 14px"
 
       title="按分类配置工单模板：员工建单选择该分类时，动态渲染自定义字段（提交值随工单保存并在详情展示）。" />
 
