@@ -66,12 +66,6 @@
 
             </el-table-column>
 
-            <el-table-column prop="updated_at" label="更新时间" min-width="110">
-
-              <template #default="{ row }">{{ (row.updated_at || '').slice(0, 10) }}</template>
-
-            </el-table-column>
-
           </el-table>
 
         <el-pagination
