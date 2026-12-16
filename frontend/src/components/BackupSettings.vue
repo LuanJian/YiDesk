@@ -27,7 +27,7 @@ type="warning" :closable="false" show-icon style="margin-bottom: 12px"
 
         <el-select v-model="runTargetId" clearable placeholder="备份到远端（可选）" style="width: 200px">
 
-          <el-option v-for="t in targets" :key="t.id" :label="`${t.name}（${t.protocol === 'smb' ? 'SMB' : 'FTPS'}）`" :value="t.id" />
+          <el-option v-for="t in targets" :key="t.id" :label="`${t.name}（${protocolLabel(t.protocol)}）`" :value="t.id" />
 
         </el-select>
 
@@ -90,9 +90,9 @@ type="info" :closable="false" show-icon style="margin-bottom: 10px"
 
           <template #default="{ row }">
 
-            {{ row.protocol === 'smb' ? 'SMB' : 'FTPS' }}
+            {{ protocolLabel(row.protocol) }}
 
-            <span class="muted">（{{ row.protocol === 'smb' ? 'SMB3' : 'TLS' }}）</span>
+            <span class="muted">（{{ protocolHint(row.protocol) }}）</span>
 
           </template>
 
@@ -338,7 +338,7 @@ type="info" :closable="false" show-icon style="margin-bottom: 10px"
 
           <el-select v-model="planForm.target_id" clearable placeholder="不推送（仅本地）" style="width: 220px">
 
-            <el-option v-for="t in targets" :key="t.id" :label="`${t.name}（${t.protocol === 'smb' ? 'SMB' : 'FTPS'}）`" :value="t.id" />
+            <el-option v-for="t in targets" :key="t.id" :label="`${t.name}（${protocolLabel(t.protocol)}）`" :value="t.id" />
 
           </el-select>
 
@@ -389,6 +389,10 @@ type="warning" :closable="false" show-icon style="margin-bottom: 12px"
 
             <el-radio-button value="smb">SMB（Samba）</el-radio-button>
 
+            <el-radio-button value="sftp">SFTP</el-radio-button>
+
+            <el-radio-button value="webdav">WebDAV</el-radio-button>
+
           </el-radio-group>
 
         </el-form-item>
@@ -401,7 +405,7 @@ type="warning" :closable="false" show-icon style="margin-bottom: 12px"
 
         <el-form-item label="端口">
 
-          <el-input v-model="targetForm.port" placeholder="留空用默认（FTPS 21 / SMB 445）" />
+          <el-input v-model="targetForm.port" placeholder="留空用默认（FTPS 21 / SMB 445 / SFTP 22 / WebDAV 443）" />
 
         </el-form-item>
 
@@ -423,7 +427,7 @@ v-model="targetForm.remote_path"
 
             :placeholder="targetForm.protocol === 'smb' ? '首段为共享名，如 yidesk/daily' : '远端目录，如 /backups/daily'" />
 
-          <div class="hint">SMB：首段填共享名，其余为共享内目录；FTPS：填远端目录</div>
+          <div class="hint">SMB：首段填共享名，其余为共享内目录；FTPS/SFTP/WebDAV：填远端目录</div>
 
         </el-form-item>
 
@@ -464,6 +468,24 @@ const files = ref<any[]>([])
 const plans = ref<any[]>([])
 
 const targets = ref<any[]>([])
+
+// 远程备份协议的展示名与加密口径（均为加密传输，无明文 FTP）
+
+const PROTOCOL_LABELS: Record<string, string> = { ftp: 'FTPS', smb: 'SMB', sftp: 'SFTP', webdav: 'WebDAV' }
+
+const PROTOCOL_HINTS: Record<string, string> = { ftp: 'TLS', smb: 'SMB3', sftp: 'SSH', webdav: 'HTTPS' }
+
+function protocolLabel(p: string): string {
+
+  return PROTOCOL_LABELS[p] || p
+
+}
+
+function protocolHint(p: string): string {
+
+  return PROTOCOL_HINTS[p] || ''
+
+}
 
 const runFormat = ref('sqlite')
 

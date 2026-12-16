@@ -453,9 +453,9 @@ class BackupPlan(Base):
 
 class BackupTarget(Base):
 
-    """远程备份目标：FTPS / SMB 远端地址（均为加密传输），立即备份与定时计划均可推送。
+    """远程备份目标：FTPS / SMB / SFTP / WebDAV 远端地址（均为加密传输），立即备份与定时计划均可推送。
 
-    凭据仅存服务端：FTPS/SMB 连接需明文口令，故存明文（与 SMTP/PushPlus 口径一致），
+    凭据仅存服务端：连接需明文口令，故存明文（与 SMTP/PushPlus 口径一致），
     接口回显一律只给「已配置」布尔，绝不返回口令材料。数据库文件含敏感信息，需妥善保管。
 
     """
@@ -466,11 +466,11 @@ class BackupTarget(Base):
 
     name: Mapped[str] = mapped_column(String(64))
 
-    protocol: Mapped[str] = mapped_column(String(16))  # ftp（FTPS）/ smb（SMB3），不提供明文 FTP
+    protocol: Mapped[str] = mapped_column(String(16))  # ftp（FTPS）/ smb（SMB3）/ sftp（SSH）/ webdav（HTTPS），不提供明文 FTP
 
     host: Mapped[str] = mapped_column(String(255))
 
-    port: Mapped[int | None] = mapped_column(Integer, nullable=True)  # 留空按协议默认（FTPS 21 / SMB 445）
+    port: Mapped[int | None] = mapped_column(Integer, nullable=True)  # 留空按协议默认（FTPS 21 / SMB 445 / SFTP 22 / WebDAV 443）
 
     encrypted: Mapped[bool] = mapped_column(Boolean, default=True)  # 恒为 True：仅支持加密传输；列保留以兼容旧库，投递时不读取
 

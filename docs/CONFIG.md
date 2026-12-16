@@ -228,10 +228,10 @@ powershell -ExecutionPolicy Bypass -File AdJobRunner.ps1 -Server "http://工单�
 - JSON 数据包不含附件文件（附件仅随整库 zip）；CSV 仅报表留档不作为恢复源
 - 建议组合：每天凌晨整库 zip 保留 7 份 + 每周 JSON 保留 4 份；上线后立即备份一次并异地保存
 
-**远程备份目标**：备份产出后可推送到远端。系统设置 → 数据备份 → 「远程备份目标」新增，支持两种加密传输协议：**FTPS**（TLS 加密，`ftp`）与 **SMB3**（Samba 共享加密，`smb`）。立即备份可勾选推送目标；定时计划编辑可为每条计划绑定一个目标，产出后自动推送、失败记录到目标的 `last_error`。
+**远程备份目标**：备份产出后可推送到远端。系统设置 → 数据备份 → 「远程备份目标」新增，支持四种加密传输协议：**FTPS**（TLS，`ftp`）、**SMB3**（Samba，`smb`）、**SFTP**（SSH，`sftp`）、**WebDAV**（HTTPS，`webdav`）。立即备份可勾选推送目标；定时计划编辑可为每条计划绑定一个目标，产出后自动推送、失败记录到目标的 `last_error`。
 
 - 凭据仅存服务端，接口与界面只回显「已配置」，绝不返回口令明文；数据库文件含敏感信息，需妥善保管
-- FTPS：`remote_path` 填远端目录（如 `/backups/daily`）；SMB：`remote_path` **首段为共享名**、其余为共享内目录（如 `yidesk/daily`）
+- FTPS/SFTP/WebDAV：`remote_path` 填远端目录（如 `/backups/daily`）；SMB：`remote_path` **首段为共享名**、其余为共享内目录（如 `yidesk/daily`）
 - 可用「测试」按钮推送一个临时探针文件验证连通与凭据有效性；备份文件仍同时落本地 `data/backups/`，远程为额外投递
 
 ## 数据导出

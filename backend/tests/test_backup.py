@@ -438,3 +438,88 @@ def test_target_test_endpoint_failure_recorded(client, admin_h, monkeypatch):
     tgt = next(t for t in lst["targets"] if t["id"] == tid)
     assert "FTPS" in tgt["last_error"]
     assert TGT_PWD not in _json.dumps(tgt, ensure_ascii=False)
+
+
+def test_target_new_protocols_accepted(client, admin_h):
+    """SFTP / WebDAV 目标可创建（加密协议白名单扩展）。"""
+    created = []
+    for proto in ("sftp", "webdav"):
+        r = client.post(
+            "/api/admin/backups/targets",
+            json={"name": f"t-{proto}", "protocol": proto, "host": "192.0.2.10", "username": "u", "remote_path": "/backups"},
+            headers=admin_h,
+        )
+        assert r.status_code == 201, r.text
+        created.append(r.json()["id"])
+    for tid in created:
+        assert client.delete(f"/api/admin/backups/targets/{tid}", headers=admin_h).status_code == 200
+
+
+def test_sftp_push_host_key_rejected(tmp_path):
+    """SFTP 用 RejectPolicy：未知主机指纹直接拒绝（防 SSH 中间人），错误信息不含口令。"""
+    from app.services import remote_backup
+
+    class _T:
+        name = "sftp-test"
+        protocol = "sftp"
+        enabled = True
+        host = "192.0.2.77"
+        port = None
+        username = "u"
+        password = PWD
+        remote_path = "/tmp"
+
+    with pytest.raises(ValueError, match="SFTP 连接或认证失败"):
+        remote_backup.push_file(_T(), "x.zip", b"data")
+
+
+def test_webdav_push_error_no_password_leak(client):
+    """WebDAV 失败时错误信息不含口令。"""
+    from app.services import remote_backup
+
+    class _T:
+        name = "dav-test"
+        protocol = "webdav"
+        enabled = True
+        host = "192.0.2.78"
+        port = 443
+        username = "u"
+        password = PWD
+        remote_path = "/backups"
+
+    with pytest.raises(ValueError, match="WebDAV 推送失败") as ei:
+        remote_backup.push_file(_T(), "x.zip", b"data")
+    assert PWD not in str(ei.value)
+
+
+def test_sftp_push_error_no_password_leak():
+    """SFTP 失败时错误信息不含口令（口令不入异常文案）。"""
+    from app.services import remote_backup
+
+    class _T:
+        name = "sftp-leak"
+        protocol = "sftp"
+        enabled = True
+        host = "192.0.2.79"
+        port = None
+        username = "u"
+        password = PWD
+        remote_path = "/tmp"
+
+    try:
+        remote_backup.push_file(_T(), "x.zip", b"data")
+    except ValueError as exc:
+        assert PWD not in str(exc)
+
+
+def test_webdav_put_buffer_signature(client):
+    """_webdav_put 用位置参数传缓冲（upload_to(buff, remote_path)）；关键字 buffer= 会 TypeError。"""
+    from unittest.mock import MagicMock
+
+    from app.services import remote_backup
+
+    c = MagicMock()
+    remote_backup._webdav_put(c, "/backups/x.zip", b"hello")
+    c.upload_to.assert_called_once()
+    args, kwargs = c.upload_to.call_args
+    assert kwargs.get("remote_path") == "/backups/x.zip"

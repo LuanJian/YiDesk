@@ -120,7 +120,7 @@
 | **开放 API + Webhook** | 工单事件 HMAC-SHA256 签名 POST 到订阅地址，失败自动重试；默认仅 https 且拒绝内网地址（SSRF）；只读 `GET /api/open/tickets`（X-API-Key）供 ITSM/CRM 拉取；**监控告警转工单**（Prometheus/Zabbix/通用 Webhook，指纹去重聚合并关联资产）；管理台「开放平台」页可视化管理 |
 | **审批节点** | 模板可开「主管审批」：建单先入「待审批」，管理员通过才进入待受理（SLA 从通过起算），驳回即关闭，发起人可撤回 |
 | **AD 域操作联动** | 审批通过按模板配置生成 AD 任务，域内代理机（`scripts/AdJobRunner.ps1`）执行脚本并回写工单事件；服务端零进程执行 |
-| **数据备份与恢复** | · 三种备份：整库 zip（SQLite 快照+附件）/ JSON 全量数据包 / 工单 CSV<br>· 多条定时计划（每天/每周/每月+时间+保留份数轮换）；备份列表下载/删除<br>· **远程备份目标**（FTPS / SMB3，加密传输）：立即备份与定时计划均可推送，凭据仅存服务端<br>· 恢复=SQLite zip 覆盖库文件（需重启）或 JSON 在线重建（保留原 ID）；支持上传备份文件恢复<br>· 恢复需二次输入确认口令（`backup_recover_confirm_password` 可配，留空回退默认值 RECOVER）并防路径穿越 |
+| **数据备份与恢复** | · 三种备份：整库 zip（SQLite 快照+附件）/ JSON 全量数据包 / 工单 CSV<br>· 多条定时计划（每天/每周/每月+时间+保留份数轮换）；备份列表下载/删除<br>· **远程备份目标**（FTPS / SMB3 / SFTP / WebDAV，加密传输）：立即备份与定时计划均可推送，凭据仅存服务端<br>· 恢复=SQLite zip 覆盖库文件（需重启）或 JSON 在线重建（保留原 ID）；支持上传备份文件恢复<br>· 恢复需二次输入确认口令（`backup_recover_confirm_password` 可配，留空回退默认值 RECOVER）并防路径穿越 |
 
 ### 权限与安全
 

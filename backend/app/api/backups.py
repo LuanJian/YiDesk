@@ -63,9 +63,9 @@ def _validate_target(b: dict) -> None:
 
     b = b or {}
 
-    if b.get("protocol") not in ("ftp", "smb"):
+    if b.get("protocol") not in ("ftp", "smb", "sftp", "webdav"):
 
-        raise HTTPException(status_code=400, detail="protocol 必须是 ftp/smb（均为加密传输：FTPS / SMB3）")
+        raise HTTPException(status_code=400, detail="protocol 必须是 ftp/smb/sftp/webdav（均为加密传输：FTPS / SMB3 / SFTP / WebDAV）")
 
     if not (b.get("host") or "").strip():
 
