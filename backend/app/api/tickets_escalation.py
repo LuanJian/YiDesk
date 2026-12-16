@@ -165,6 +165,10 @@ def claim_urgent(ticket_id: int, db: Session = Depends(get_db), user: User = Dep
 
             db.refresh(ticket)
 
+            from app.services.ws_service import notify_ticket_changed
+
+            notify_ticket_changed("ticket.escalated", db, ticket.id)
+
             # 主工单认领时，全部关联源单一并转给同一工程师
 
             for m in db.scalars(select(Ticket).where(Ticket.merged_into_id == ticket.id, Ticket.status != STATUS_CLOSED)).all():

@@ -252,6 +252,11 @@ async def lifespan(app: FastAPI):
 
     jobs.start()
 
+    # WebSocket 广播后台任务：消费变更事件队列，推给在线管理台连接
+    from app.services.ws_service import manager as ws_manager
+
+    await ws_manager.start()
+
     logger.info("%s 启动完成", get_config().app_name)
 
     yield
@@ -259,6 +264,8 @@ async def lifespan(app: FastAPI):
     jobs.shutdown()
 
     registry.stop_all()
+
+    await ws_manager.stop()
 
 def create_app() -> FastAPI:
 
@@ -271,6 +278,8 @@ def create_app() -> FastAPI:
     from app.models.qr import QrTag  # noqa: F401 注册 qr_tags 到 metadata（create_all 建表）
 
     from app.models.login_log import LoginLog  # noqa: F401 注册登录日志到 metadata（create_all 建表）
+
+    from app.models.asset_part import AssetPart  # noqa: F401 注册部件台账 asset_parts 到 metadata（create_all 建表）
 
     from app.models.rate_hit import RateHit  # noqa: F401 注册频率限制表
 

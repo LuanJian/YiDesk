@@ -828,6 +828,12 @@ def merge_ticket(db: Session, *, source: Ticket, target: Ticket, actor: User) ->
 
     db.refresh(source)
 
+    from app.services.ws_service import notify_ticket_changed
+
+    notify_ticket_changed("ticket.merged", db, source.id)
+
+    notify_ticket_changed("ticket.transitioned", db, target.id)
+
 # ---------- 知识库推荐 ----------
 
 _TOKEN_RE = re.compile(r"[\u4e00-\u9fff]{2,}|[A-Za-z0-9]{2,}")

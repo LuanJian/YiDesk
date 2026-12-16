@@ -356,6 +356,10 @@ def create_ticket(
 
     _emit_webhook(db, "ticket.created", t)
 
+    from app.services.ws_service import notify_ticket_changed
+
+    notify_ticket_changed("ticket.created", db, t.id)
+
     return t
 
 def _emit_webhook(db: Session, event: str, ticket: Ticket) -> None:
@@ -862,6 +866,10 @@ def apply_transition(
 
     _emit_webhook(db, "ticket.updated", ticket)
 
+    from app.services.ws_service import notify_ticket_changed
+
+    notify_ticket_changed("ticket.transitioned", db, ticket.id)
+
     if to_status == STATUS_RESOLVED:
 
         _emit_webhook(db, "ticket.resolved", ticket)
@@ -978,6 +986,10 @@ def assign_ticket(
 
     db.refresh(ticket)
 
+    from app.services.ws_service import notify_ticket_changed
+
+    notify_ticket_changed("ticket.assigned", db, ticket.id)
+
     return ev
 
 def add_comment(db: Session, *, ticket: Ticket, actor: User, content: str) -> TicketEvent:
@@ -997,6 +1009,10 @@ def add_comment(db: Session, *, ticket: Ticket, actor: User, content: str) -> Ti
     db.commit()
 
     db.refresh(ev)
+
+    from app.services.ws_service import notify_ticket_changed
+
+    notify_ticket_changed("ticket.commented", db, ticket.id)
 
     return ev
 

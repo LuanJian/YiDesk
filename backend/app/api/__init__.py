@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from app.api import admin, alerts, analytics, assets, attachments, auth, audit, backups, callbacks, compliance, devices, dispatch, export, knowledge, licenses, meetings, open as open_api, org, public, qr, softwares, stats, tickets, tickets_collab, tickets_escalation, tickets_follow, tickets_sla, users
+from app.api import admin, alerts, analytics, assets, attachments, auth, audit, backups, callbacks, compliance, devices, dispatch, export, knowledge, licenses, meetings, open as open_api, org, public, qr, softwares, stats, tickets, tickets_collab, tickets_escalation, tickets_follow, tickets_sla, users, ws
 
 api_router = APIRouter()
 
@@ -63,3 +63,6 @@ api_router.include_router(alerts.router, prefix="/alerts", tags=["监控告警"]
 api_router.include_router(alerts.admin_router, prefix="/admin", tags=["监控告警"])
 
 api_router.include_router(open_api.ad_router, prefix="/ad", tags=["AD联动"])
+
+# WebSocket 实时推送通道（管理台专用；/api/ws 带 JWT 鉴权）
+api_router.include_router(ws.router, tags=["WebSocket"])
