@@ -97,6 +97,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { echarts, type ECharts } from '@/echarts'
 
 import { get } from '@/api/http'
+import { connect, offWsEvent, onWsEvent } from '@/api/ws'
 
 const nowText = ref('')
 
@@ -244,6 +245,12 @@ onMounted(() => {
 
   restartTimer()
 
+  // WS 推送驱动即时刷新；轮询保留为断线兜底
+
+  connect()
+
+  ;['ticket.created', 'ticket.transitioned', 'ticket.commented', 'ticket.assigned', 'ticket.merged', 'ticket.escalated'].forEach((t) => onWsEvent(t as any, load))
+
   window.addEventListener('resize', resize)
 
 })
@@ -257,6 +264,8 @@ function resize() {
 onBeforeUnmount(() => {
 
   if (timer) window.clearInterval(timer)
+
+  ;['ticket.created', 'ticket.transitioned', 'ticket.commented', 'ticket.assigned', 'ticket.merged', 'ticket.escalated'].forEach((t) => offWsEvent(t as any, load))
 
   window.removeEventListener('resize', resize)
 

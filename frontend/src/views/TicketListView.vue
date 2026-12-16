@@ -585,6 +585,7 @@ import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
 import { download, get, post } from '@/api/http'
+import { connect, offWsEvent, onWsEvent, wsConnected } from '@/api/ws'
 
 import { useAuthStore } from '@/stores/auth'
 
@@ -1003,6 +1004,32 @@ let listTimer: number | undefined
 
 let silentBusy = false
 
+const wsEventTypes = ['ticket.created', 'ticket.transitioned', 'ticket.commented', 'ticket.assigned', 'ticket.merged', 'ticket.escalated']
+
+const wsHandlers = wsEventTypes.map(() => silentRefresh)
+
+/** 静默刷新列表：WS 收到工单变更时调用；并发时合并，避免重复请求 */
+
+async function silentRefresh(): Promise<void> {
+
+  if (silentBusy) return
+
+  silentBusy = true
+
+  try {
+
+    await load({ silent: true })
+
+  } catch { /* ignore */ }
+
+  finally {
+
+    silentBusy = false
+
+  }
+
+}
+
 onMounted(async () => {
 
   try {
@@ -1025,13 +1052,21 @@ onMounted(async () => {
 
   await load()
 
-  listTimer = window.setInterval(() => load({ silent: true }), 45000)
+  // WS 连接成功则由推送驱动刷新；轮询保留为断线兜底
+
+  connect()
+
+  wsEventTypes.forEach((t, i) => onWsEvent(t as any, wsHandlers[i]))
+
+  listTimer = window.setInterval(() => { if (!wsConnected()) load({ silent: true }) }, 45000)
 
 })
 
 onUnmounted(() => {
 
   if (listTimer != null) window.clearInterval(listTimer)
+
+  wsEventTypes.forEach((t, i) => offWsEvent(t as any, wsHandlers[i]))
 
 })
 
