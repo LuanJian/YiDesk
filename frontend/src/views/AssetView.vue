@@ -305,6 +305,8 @@
 
       <div class="hist-actions">
 
+        <el-button v-if="auth.can('assets.write')" type="primary" plain size="small" @click="openBom(histAsset)">部件台账</el-button>
+
         <el-dropdown trigger="click" @command="doAction">
 
           <el-button type="primary" plain size="small">执行操作</el-button>
@@ -367,7 +369,45 @@
 
     </el-drawer>
 
-    <!--  维修拆装部件登记弹窗（送修/修复完成时） -->
+    <!-- 部件级配置台账（硬件 BOM）：逐部件登记型号与序列号 -->
+
+    <el-drawer v-model="bomVisible" :title="`部件台账 · ${bomAsset?.asset_tag || ''} ${bomAsset?.name || ''}`" size="560px" append-to-body>
+
+      <div class="hist-actions">
+
+        <el-button v-if="auth.can('assets.write')" type="primary" plain size="small" @click="openBomEdit(null)">新增部件</el-button>
+
+        <el-button size="small" @click="loadBom(bomAsset.id)">刷新</el-button>
+
+      </div>
+
+      <el-table :data="bomParts" size="small" style="width: 100%">
+
+        <el-table-column prop="part_type" label="类型" width="80" />
+
+        <el-table-column prop="name" label="名称/型号" min-width="150" show-overflow-tooltip />
+
+        <el-table-column prop="sn" label="序列号" min-width="120" show-overflow-tooltip />
+
+        <el-table-column v-if="auth.can('assets.write')" label="操作" width="120" fixed="right">
+
+          <template #default="{ row }">
+
+            <el-button link type="primary" size="small" @click="openBomEdit(row)">编辑</el-button>
+
+            <el-button link type="danger" size="small" @click="removeBomPart(row)">删除</el-button>
+
+          </template>
+
+        </el-table-column>
+
+      </el-table>
+
+      <el-empty v-if="!bomParts.length" description="暂无部件登记，点上方新增" :image-size="60" />
+
+    </el-drawer>
+
+    <!-- 维修拆装部件登记弹窗（送修/修复完成时） -->
 
     <el-dialog v-model="partDialogVisible" :title="pendingAction === 'repair' ? '送修登记（含拆装部件溯源）' : '修复完成登记（含更换部件）'" width="680px" append-to-body>
 
@@ -412,6 +452,58 @@
         <el-button @click="partDialogVisible = false">取消</el-button>
 
         <el-button type="primary" @click="confirmParts">确认登记</el-button>
+
+      </template>
+
+    </el-dialog>
+
+    <!-- 部件台账：新增/编辑弹窗 -->
+
+    <el-dialog v-model="bomEditVisible" :title="bomEditForm.id ? '编辑部件' : '新增部件'" width="560px" append-to-body>
+
+      <el-form label-width="70px">
+
+        <el-form-item label="类型">
+
+          <el-select v-model="bomEditForm.part_type" style="width: 100%">
+
+            <el-option v-for="t in PART_TYPE_OPTIONS" :key="t" :label="t" :value="t" />
+
+          </el-select>
+
+        </el-form-item>
+
+        <el-form-item label="名称/型号">
+
+          <el-input v-model="bomEditForm.name" placeholder="部件名称或型号（如 Intel i5-12400 / 16G DDR4）" />
+
+        </el-form-item>
+
+        <el-form-item label="序列号">
+
+          <el-input v-model="bomEditForm.sn" placeholder="序列号 SN（选填）" />
+
+        </el-form-item>
+
+        <el-form-item label="备注">
+
+          <el-input v-model="bomEditForm.note" type="textarea" :rows="2" />
+
+        </el-form-item>
+
+        <el-form-item label="排序">
+
+          <el-input-number v-model="bomEditForm.sort_order" :min="0" :max="999" />
+
+        </el-form-item>
+
+      </el-form>
+
+      <template #footer>
+
+        <el-button @click="bomEditVisible = false">取消</el-button>
+
+        <el-button type="primary" @click="saveBomPart">保存</el-button>
 
       </template>
 
@@ -486,6 +578,20 @@ const histVisible = ref(false)
 const histAsset = ref<any>(null)
 
 const histEvents = ref<any[]>([])
+
+// 部件级配置台账（BOM）
+
+const bomVisible = ref(false)
+
+const bomAsset = ref<any>(null)
+
+const bomParts = ref<any[]>([])
+
+const bomEditVisible = ref(false)
+
+const bomEditForm = reactive<any>({ id: 0, part_type: 'CPU', name: '', sn: '', note: '', sort_order: 0 })
+
+const PART_TYPE_OPTIONS = ['CPU', '内存', '硬盘', '显卡', '网卡', '主板', '电源', '其他']
 
 const probingAll = ref(false)
 
@@ -714,6 +820,138 @@ async function loadHistory(id: number) {
   } catch (e: any) {
 
     ElMessage.error(e.message)
+
+  }
+
+}
+
+// ---- 部件级配置台账（BOM） ----
+
+async function openBom(row: any) {
+
+  bomAsset.value = row
+
+  bomVisible.value = true
+
+  await loadBom(row.id)
+
+}
+
+async function loadBom(id: number) {
+
+  try {
+
+    bomParts.value = (await get(`/api/assets/${id}/parts`)).items
+
+  } catch (e: any) {
+
+    ElMessage.error(e.message)
+
+  }
+
+}
+
+function openBomEdit(part: any) {
+
+  if (part) {
+
+    bomEditForm.id = part.id
+
+    bomEditForm.part_type = part.part_type
+
+    bomEditForm.name = part.name
+
+    bomEditForm.sn = part.sn || ''
+
+    bomEditForm.note = part.note || ''
+
+    bomEditForm.sort_order = part.sort_order ?? 0
+
+  } else {
+
+    bomEditForm.id = 0
+
+    bomEditForm.part_type = 'CPU'
+
+    bomEditForm.name = ''
+
+    bomEditForm.sn = ''
+
+    bomEditForm.note = ''
+
+    bomEditForm.sort_order = (bomParts.value.length ? Math.max(...bomParts.value.map((p) => p.sort_order || 0)) + 1 : 0)
+
+  }
+
+  bomEditVisible.value = true
+
+}
+
+async function saveBomPart() {
+
+  if (!bomEditForm.name.trim()) {
+
+    ElMessage.warning('请填写部件名称/型号')
+
+    return
+
+  }
+
+  const body = {
+
+    part_type: bomEditForm.part_type,
+
+    name: bomEditForm.name.trim(),
+
+    sn: bomEditForm.sn.trim(),
+
+    note: bomEditForm.note,
+
+    sort_order: bomEditForm.sort_order || 0,
+
+  }
+
+  try {
+
+    if (bomEditForm.id) {
+
+      await patch(`/api/assets/${bomAsset.value.id}/parts/${bomEditForm.id}`, body)
+
+    } else {
+
+      await post(`/api/assets/${bomAsset.value.id}/parts`, body)
+
+    }
+
+    ElMessage.success('已保存')
+
+    bomEditVisible.value = false
+
+    await loadBom(bomAsset.value.id)
+
+  } catch (e: any) {
+
+    ElMessage.error(e.message)
+
+  }
+
+}
+
+async function removeBomPart(part: any) {
+
+  try {
+
+    await ElMessageBox.confirm(`确认删除部件「${part.name}」？`, '删除确认', { type: 'warning' })
+
+    await del(`/api/assets/${bomAsset.value.id}/parts/${part.id}`)
+
+    ElMessage.success('已删除')
+
+    await loadBom(bomAsset.value.id)
+
+  } catch (e: any) {
+
+    if (e !== 'cancel' && e?.message) ElMessage.error(e.message)
 
   }
 
