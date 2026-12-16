@@ -20,13 +20,15 @@ from app.core.permissions import require_perm
 
 from app.models.asset_event import ACTIONS, AssetEvent
 
+from app.models.asset_part import PART_TYPES, AssetPart
+
 from app.models.database import get_db
 
 from app.models.knowledge import Asset
 
 from app.models.user import User
 
-from app.schemas.common import AssetIn
+from app.schemas.common import AssetIn, AssetPartIn, AssetPartPatchIn
 
 router = APIRouter()
 
@@ -497,3 +499,119 @@ def asset_events(asset_id: int, db: Session = Depends(get_db), _: User = Depends
     )
 
     return {"items": [e.to_dict() for e in rows]}
+
+
+@router.get("/{asset_id}/parts")
+
+def list_parts(asset_id: int, db: Session = Depends(get_db), _: User = Depends(require_perm("assets.read"))):
+
+    """部件配置台账（BOM）：某资产的全部部件，按顺序展示（staff 可查）。"""
+
+    if not db.get(Asset, asset_id):
+
+        raise HTTPException(status_code=404, detail="资产不存在")
+
+    rows = list(
+
+        db.scalars(
+
+            select(AssetPart).where(AssetPart.asset_id == asset_id).order_by(AssetPart.sort_order, AssetPart.id)
+
+        ).all()
+
+    )
+
+    return {"items": [p.to_dict() for p in rows]}
+
+
+@router.post("/{asset_id}/parts", status_code=201)
+
+def create_part(asset_id: int, body: AssetPartIn, db: Session = Depends(get_db), operator: User = Depends(require_perm("assets.write"))):
+
+    """新增部件：登记 CPU/内存/硬盘等的型号与序列号。"""
+
+    asset = db.get(Asset, asset_id)
+
+    if not asset:
+
+        raise HTTPException(status_code=404, detail="资产不存在")
+
+    if body.part_type not in PART_TYPES:
+
+        raise HTTPException(status_code=400, detail=f"部件类型无效（可选：{'/'.join(PART_TYPES)}）")
+
+    part = AssetPart(
+
+        asset_id=asset_id,
+
+        part_type=body.part_type,
+
+        name=body.name,
+
+        sn=body.sn,
+
+        note=body.note,
+
+        sort_order=body.sort_order,
+
+    )
+
+    db.add(part)
+
+    db.commit()
+
+    db.refresh(part)
+
+    return part.to_dict()
+
+
+@router.patch("/{asset_id}/parts/{part_id}")
+
+def update_part(asset_id: int, part_id: int, body: AssetPartPatchIn, db: Session = Depends(get_db), operator: User = Depends(require_perm("assets.write"))):
+
+    """修改部件信息（型号/序列号/备注/顺序）。"""
+
+    part = db.scalar(select(AssetPart).where(AssetPart.id == part_id, AssetPart.asset_id == asset_id))
+
+    if not part:
+
+        raise HTTPException(status_code=404, detail="部件不存在")
+
+    if body.part_type not in PART_TYPES:
+
+        raise HTTPException(status_code=400, detail=f"部件类型无效（可选：{'/'.join(PART_TYPES)}）")
+
+    part.part_type = body.part_type
+
+    part.name = body.name
+
+    part.sn = body.sn
+
+    part.note = body.note
+
+    part.sort_order = body.sort_order
+
+    db.commit()
+
+    db.refresh(part)
+
+    return part.to_dict()
+
+
+@router.delete("/{asset_id}/parts/{part_id}")
+
+def delete_part(asset_id: int, part_id: int, db: Session = Depends(get_db), operator: User = Depends(require_perm("assets.write"))):
+
+    """删除部件记录（从当前配置中移除，不影响历史维修留痕）。"""
+
+    part = db.scalar(select(AssetPart).where(AssetPart.id == part_id, AssetPart.asset_id == asset_id))
+
+    if not part:
+
+        raise HTTPException(status_code=404, detail="部件不存在")
+
+    db.delete(part)
+
+    db.commit()
+
+    return {"ok": True}

@@ -234,6 +234,30 @@ class AssetIn(BaseModel):
 
     expire_date: str | None = None  # 到期日期 YYYY-MM-DD（维保/租期）
 
+class AssetPartIn(BaseModel):
+
+    part_type: str = Field(min_length=1, max_length=32)
+
+    name: str = Field(min_length=1, max_length=128)
+
+    sn: str = ""
+
+    note: str = ""
+
+    sort_order: int = 0
+
+class AssetPartPatchIn(BaseModel):
+
+    part_type: str = Field(min_length=1, max_length=32)
+
+    name: str = Field(min_length=1, max_length=128)
+
+    sn: str = ""
+
+    note: str = ""
+
+    sort_order: int = 0
+
 # ---- Admin ----
 
 class SlaRuleIn(BaseModel):
