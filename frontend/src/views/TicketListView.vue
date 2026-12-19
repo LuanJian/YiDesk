@@ -40,15 +40,17 @@
 
         </el-tag>
 
-        <!-- 搜索框加宽（占位符「搜索标题 / 描述 / 发起人 / 工单编号」需 217px+前缀图标，原 240px 渲染 174px 被截断；300px 渲染 234px 完整显示） -->
+        <!-- 搜索框：占位符仅发起人/问题概述（编号已单列可点） -->
 
-        <el-input v-model="query.q" class="filter-q" placeholder="搜索标题/描述/发起人/工单编号" clearable style="width: 240px" @keyup.enter="load" @clear="load">
+        <el-input v-model="query.q" class="filter-q" placeholder="搜索发起人/问题概述" clearable style="width: 240px" @keyup.enter="load" @clear="load">
 
           <template #prefix><el-icon><Search /></el-icon></template>
 
         </el-input>
 
-        <el-select v-model="query.category" class="filter-category" placeholder="分类" clearable style="width: 140px" @change="load">
+        <!-- 分类下拉：宽度适配内容（最长选项「其他问题」），选后完整显示 -->
+
+        <el-select v-model="query.category" class="filter-category" placeholder="分类" clearable style="width: auto; min-width: 104px" @change="load">
 
           <el-option v-for="c in categories" :key="c" :label="c" :value="c" />
 
@@ -310,7 +312,17 @@
 
         </el-table-column>
 
-        <el-table-column v-if="!isMobile && !hiddenCols.includes('category')" prop="category" label="问题分类" min-width="92" class-name="col-sm-hide" />
+        <!-- 问题分类列：点击直接筛选同分类（提高操作效率） -->
+
+        <el-table-column v-if="!isMobile && !hiddenCols.includes('category')" label="问题分类" min-width="92" class-name="col-sm-hide col-category">
+
+          <template #default="{ row }">
+
+            <span class="cat-link" :class="{ active: query.category === row.category }" @click="filterByCategory(row.category)">{{ row.category }}</span>
+
+          </template>
+
+        </el-table-column>
 
         <el-table-column prop="title" label="问题概述" :min-width="isMobile ? 96 : 420" show-overflow-tooltip class-name="col-title" />
 
@@ -620,6 +632,18 @@ function filterByPerson(person: any, type: 'creator' | 'assignee') {
   query.page = 1
 
   tab.value = 'open'
+
+  load()
+
+}
+
+function filterByCategory(category: string) {
+
+  // 再次点击同一分类 = 取消筛选；点击不同分类 = 切换筛选
+
+  query.category = query.category === category ? null : category
+
+  query.page = 1
 
   load()
 
@@ -1468,7 +1492,15 @@ function priorityColor(p: string) {
   .status-tabs { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; }
   .status-tab-item { flex-shrink: 0; white-space: nowrap; }
 
-  /* 次要列在模板里不渲染。这里只兜住表格自身宽度，避免全局 720px
+  /* 分类列点击筛选：激活态高亮、悬停可点反馈 */
+
+.col-category .cat-link { cursor: pointer; color: #5a6478; transition: color 0.15s; }
+
+.col-category .cat-link:hover { color: #2f6fed; }
+
+.col-category .cat-link.active { color: #2f6fed; font-weight: 600; }
+
+/* 次要列在模板里不渲染。这里只兜住表格自身宽度，避免全局 720px
      min-width 把两列再撑出横向滚动；编号单行，概述溢出省略 */
   :deep(.el-table) { min-width: 0 !important; width: 100%; }
   :deep(.el-table__inner-wrapper),
