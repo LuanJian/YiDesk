@@ -389,12 +389,17 @@ type="warning" :closable="false" show-icon class="gd-warn"
 
     </el-tab-pane>
 
-    <!-- SLA 规则 -->
+    <!-- 智能分派与值班（SLA 规则并入本节） -->
 
-    <el-tab-pane label="SLA 规则" name="sla">
+    <el-tab-pane label="智能分派" name="dispatch">
+
+      <!-- SLA 规则：按优先级设定响应与解决时限 -->
+
+      <el-divider content-position="left">SLA 规则</el-divider>
 
       <el-alert
-type="warning" :closable="false" show-icon style="margin-bottom: 12px"
+
+        type="warning" :closable="false" show-icon style="margin-bottom: 12px"
 
         title="按优先级设定响应与解决时限（分钟）；剩余时限低于 20% 时自动预警。详见 docs/CONFIG.md「SLA 工作日历」章节。" />
 
@@ -430,11 +435,9 @@ type="warning" :closable="false" show-icon style="margin-bottom: 12px"
 
       <el-button type="primary" style="margin-top: 14px" :loading="slaSaving" @click="saveSla">保存规则</el-button>
 
-    </el-tab-pane>
+      <!-- 智能分派与值班 -->
 
-    <!-- 智能分派与值班 -->
-
-    <el-tab-pane label="智能分派" name="dispatch">
+      <el-divider content-position="left">智能分派</el-divider>
 
       <DispatchSettings />
 
