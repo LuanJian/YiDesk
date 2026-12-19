@@ -276,23 +276,33 @@ type="warning" :closable="false" show-icon class="gd-warn"
 
     <!-- 登录日志：独立标签页，安全审计 -->
 
-    <el-tab-pane label="登录日志" name="loginlogs" lazy>
+    <!-- 操作日志：登录日志（结果列：登录成功/登录失败）+ 操作审计合并 -->
+
+    <el-tab-pane label="操作日志" name="loginlogs" lazy>
 
       <!-- 布局对齐操作审计——筛选 toolbar 独立，表格 el-card 外框 -->
 
       <div class="toolbar" style="margin-bottom: 10px">
 
-        <!-- 列点击筛选标签（账号/姓名/IP），可关闭 -->
+        <!-- 列点击筛选标签（账号/姓名/IP 各自独立 v-if，避免 v-for 整体移除时 EP 过渡钩子卡住） -->
 
-        <el-tag v-for="chip in logFilterChips" :key="chip.key" closable type="primary" effect="plain" style="height: 32px; padding: 0 10px" @close="clearLogFilter(chip.key)">
+        <el-tag v-if="logQuery.username" closable type="primary" effect="plain" style="height: 32px; padding: 0 10px" @close="clearLogFilter('username')">
 
-          {{ chip.label }}
+          账号：{{ logQuery.username }}
 
         </el-tag>
 
-        <!-- 搜索框：支持账号 / 姓名 / 来源 IP（逗号分隔多条件） -->
+        <el-tag v-if="logQuery.name" closable type="primary" effect="plain" style="height: 32px; padding: 0 10px" @close="clearLogFilter('name')">
 
-        <el-input v-model="logQuery.q" placeholder="搜索账号/姓名/来源 IP" clearable style="width: 260px" @keyup.enter="loadLogs" @clear="loadLogs" />
+          姓名：{{ logQuery.name }}
+
+        </el-tag>
+
+        <el-tag v-if="logQuery.ip" closable type="primary" effect="plain" style="height: 32px; padding: 0 10px" @close="clearLogFilter('ip')">
+
+          来源 IP：{{ logQuery.ip }}
+
+        </el-tag>
 
         <el-date-picker
 
@@ -350,7 +360,7 @@ type="warning" :closable="false" show-icon class="gd-warn"
 
             <template #default="{ row }">
 
-              <el-tag :type="row.success ? 'success' : 'danger'" size="small" effect="plain">{{ row.success ? '成功' : '失败' }}</el-tag>
+              <el-tag :type="row.success ? 'success' : 'danger'" size="small" effect="plain">{{ row.success ? '登录成功' : '登录失败' }}</el-tag>
 
             </template>
 
@@ -415,11 +425,9 @@ type="warning" :closable="false" show-icon class="gd-warn"
 
       </el-card>
 
-    </el-tab-pane>
+      <!-- 操作审计（与登录日志合并为操作日志） -->
 
-    <!-- 操作审计（独立页迁回系统设置，置于登录日志与 SLA 规则之间） -->
-
-    <el-tab-pane v-if="auth.isAdmin" label="操作审计" name="audit" lazy>
+      <el-divider content-position="left">操作审计</el-divider>
 
       <AuditPanel />
 
@@ -992,17 +1000,7 @@ const logPage = ref(1)
 
 const logLoading = ref(false)
 
-const logQuery = reactive<any>({ q: '', username: '', name: '', ip: '', range: null, success: '' })
-
-// 列点击筛选标签（账号/姓名/IP 三列各有，由 logFilterChips 汇总展示）
-
-const logFilterChips = computed(() => {
-  const out: { key: string; label: string }[] = []
-  if (logQuery.username) out.push({ key: 'username', label: `账号：${logQuery.username}` })
-  if (logQuery.name) out.push({ key: 'name', label: `姓名：${logQuery.name}` })
-  if (logQuery.ip) out.push({ key: 'ip', label: `来源 IP：${logQuery.ip}` })
-  return out
-})
+const logQuery = reactive<any>({ username: '', name: '', ip: '', range: null, success: '' })
 
 // 失败原因归类统计（同筛选条件聚合，前端映射展示为顶部计数条）
 
@@ -1052,8 +1050,6 @@ function filterLog(field: 'username' | 'name' | 'ip', value: string) {
 
   else logQuery[field] = value
 
-  logQuery.q = ''  // 列筛选优先，清空搜索框避免双条件歧义
-
   logPage.value = 1
 
   loadLogs(false)
@@ -1082,10 +1078,7 @@ function loadLogs(reset = true) {
 
   p.set('page_size', '20')
 
-  // 搜索框整串传 q：后端对 账号(模糊)/姓名(模糊)/IP(模糊) 三字段 OR 查询；
-  // 列点击筛选走 username/name/ip 精确匹配字段（互不干扰）
-
-  if (logQuery.q) p.set('q', logQuery.q.trim())
+  // 列点击筛选走 username/name/ip 精确匹配字段（仅单一筛选，无需输入框检索）
 
   if (logQuery.username) p.set('username', logQuery.username.trim())
 
