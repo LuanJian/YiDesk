@@ -132,6 +132,90 @@ def test_audit_summary_and_events(client, admin_headers, employee_headers, au_us
     assert client.get(f"/api/admin/audit/events?{_qs()}", headers=employee_headers).status_code == 403
 
 
+def test_operation_logs_merged(client, admin_headers, employee_headers):
+    """操作日志：登录记录 + 操作审计合并为一张明细（最新在前），类型 / 账号 / 姓名 / IP 筛选与计数口径。"""
+    import secrets
+    from datetime import datetime
+
+    from app.models.database import create_session
+    from app.models.login_log import LoginLog
+
+    uname = "oplog" + secrets.token_hex(3)
+    ip = "10.51.0.1"
+    db = create_session()
+    try:
+        db.add_all([
+            LoginLog(username=uname, name="合并日志甲", ip=ip, success=True, reason=""),
+            LoginLog(username=uname, name="合并日志甲", ip=ip, success=False, reason="用户名或密码错误"),
+        ])
+        db.commit()
+    finally:
+        db.close()
+
+    # 管理员编辑一张工单 → 产生「编辑工单」审计事件（工单随模块夹具按分类清理）
+    t = client.post("/api/tickets", json={"title": "操作日志-合并用例", "category": CAT}, headers=employee_headers).json()
+    assert client.patch(f"/api/tickets/{t['id']}", json={"title": "操作日志-合并用例改"}, headers=admin_headers).status_code == 200
+    no = client.get(f"/api/tickets/{t['id']}", headers=admin_headers).json()["no"]
+
+    def stamp(item) -> datetime:
+        return datetime.fromisoformat(item["created_at"].replace("Z", "+00:00"))
+
+    base = "/api/admin/audit/operation-logs"
+    try:
+        # 1) 未筛选：两类来源都在、按时间倒序；计数含 登录成功 / 登录失败 / 编辑工单
+        data = client.get(base + "?page_size=100", headers=admin_headers).json()
+        assert {i["kind"] for i in data["items"]} == {"login", "audit"}
+        stamps = [stamp(i) for i in data["items"]]
+        assert stamps == sorted(stamps, reverse=True)
+        assert len(data["items"]) == min(data["total"], 100)
+        stats = {s["type"]: s["count"] for s in data["type_stats"]}
+        assert stats["login_success"] >= 1 and stats["login_fail"] >= 1 and stats["edit"] >= 1
+        assert any(r["reason"] == "用户名或密码错误" and not r["success"] for r in data["reason_stats"])
+
+        # 2) 点击账号筛选：登录记录与该账号的审计事件一起出现
+        data = client.get(f"{base}?username={uname}", headers=admin_headers).json()
+        assert data["total"] == 2 and all(i["username"] == uname and i["kind"] == "login" for i in data["items"])
+        data = client.get(f"{base}?username=admin&log_type=edit&page_size=100", headers=admin_headers).json()
+        assert data["items"] and all(i["kind"] == "audit" and i["username"] == "admin" for i in data["items"])
+        assert any(i["ticket_no"] == no for i in data["items"])
+
+        # 3) 姓名 / 来源 IP 精确筛选；审计事件没有来源 IP，按 IP 筛选时不参与
+        assert client.get(f"{base}?name=合并日志甲", headers=admin_headers).json()["total"] == 2
+        data = client.get(f"{base}?ip={ip}", headers=admin_headers).json()
+        assert data["total"] == 2 and all(i["kind"] == "login" and i["ip"] == ip for i in data["items"])
+
+        # 4) 类型筛选：只留登录失败；计数不受类型影响（仍为 成功 1 + 失败 1）
+        data = client.get(f"{base}?username={uname}&log_type=login_fail", headers=admin_headers).json()
+        assert data["total"] == 1 and data["items"][0]["detail"] == "用户名或密码错误"
+        assert {s["type"]: s["count"] for s in data["type_stats"]} == {"login_success": 1, "login_fail": 1}
+        data = client.get(f"{base}?log_type=edit&page_size=100", headers=admin_headers).json()
+        assert data["items"] and all(i["kind"] == "audit" and i["type"] == "edit" for i in data["items"])
+
+        # 5) 分页：逐页取完不重不漏
+        p1 = client.get(f"{base}?username={uname}&page_size=1&page=1", headers=admin_headers).json()
+        p2 = client.get(f"{base}?username={uname}&page_size=1&page=2", headers=admin_headers).json()
+        assert p1["total"] == p2["total"] == 2
+        ids = [i["id"] for i in p1["items"] + p2["items"]]
+        assert len(ids) == 2 and len(set(ids)) == 2
+
+        # 6) 日期范围：窗口外无记录
+        far = f"{base}?username={uname}&start=2000-01-01&end=2000-01-02"
+        assert client.get(far, headers=admin_headers).json()["total"] == 0
+
+        # 7) 参数校验与权限
+        assert client.get(base + "?log_type=unknown", headers=admin_headers).status_code == 400
+        assert client.get(base + "?start=2026-13-01", headers=admin_headers).status_code == 400
+        assert client.get(base, headers=employee_headers).status_code == 403
+    finally:
+        db = create_session()
+        try:
+            for row in db.query(LoginLog).filter(LoginLog.username == uname).all():
+                db.delete(row)
+            db.commit()
+        finally:
+            db.close()
+
+
 # ---- 数据导出范围与权限（收紧为仅管理员） ----
 
 def test_export_modes_and_permission(client, admin_headers, employee_headers, au_users):

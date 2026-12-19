@@ -307,15 +307,13 @@ type="warning" :closable="false" show-icon class="gd-warn"
 
     </el-tab-pane>
 
-    <!-- 登录日志：独立标签页，安全审计 -->
-
-    <!-- 操作日志：登录日志（结果列：登录成功/登录失败）+ 操作审计合并 -->
+    <!-- 操作日志：登录记录 + 操作审计合并为一张明细（最新在前）；点击 账号/姓名/IP 直接筛选 -->
 
     <el-tab-pane label="操作日志" name="loginlogs" lazy>
 
-      <!-- 布局对齐操作审计——筛选 toolbar 独立，表格 el-card 外框 -->
+      <!-- 筛选工具行：列点击筛选标签 + 日期范围 + 类型；统计条靠右，放不下时整条换行 -->
 
-      <div class="toolbar" style="margin-bottom: 10px">
+      <div class="toolbar log-toolbar" style="margin-bottom: 10px">
 
         <!-- 列点击筛选标签（账号/姓名/IP 各自独立 v-if，避免 v-for 整体移除时 EP 过渡钩子卡住） -->
 
@@ -353,29 +351,25 @@ type="warning" :closable="false" show-icon class="gd-warn"
 
           style="width: 260px"
 
-          @change="loadLogs"
+          @change="loadLogs()"
 
         />
 
-        <el-select v-model="logQuery.success" placeholder="全部结果" clearable style="width: 140px" @change="loadLogs">
+        <el-select v-model="logQuery.type" placeholder="全部类型" clearable style="width: 140px" @change="loadLogs()">
 
-          <el-option label="成功" value="1" />
-
-          <el-option label="失败" value="0" />
+          <el-option v-for="(label, k) in LOG_TYPES" :key="k" :label="label" :value="k" />
 
         </el-select>
 
-        <el-button type="primary" @click="loadLogs">查询</el-button>
+        <el-button type="primary" @click="loadLogs()">查询</el-button>
 
-        <!-- 统计条移入工具行右侧（原独立一行） -->
-
-        <div style="flex: 1" />
+        <!-- 统计条（靠右）：按类型计数，不受类型筛选影响；选中「登录失败」时展开失败原因细分 -->
 
         <div v-if="logStatGroups.length" class="log-stat-bar">
 
           <span v-for="g in logStatGroups" :key="g[0]" class="log-stat-item">
 
-            {{ g[0] }} <b :class="{ 'stat-bad': g[0] !== '登录成功' }">{{ g[1] }}</b>
+            {{ g[0] }} <b :class="{ 'stat-bad': g[2] }">{{ g[1] }}</b>
 
           </span>
 
@@ -385,15 +379,13 @@ type="warning" :closable="false" show-icon class="gd-warn"
 
       <el-card shadow="never">
 
-      <el-table :data="loginLogs" size="small" stripe v-loading="logLoading">
+        <el-table :data="opLogs" size="small" stripe v-loading="logLoading">
 
-          <!-- 结果列前置 -->
-
-          <el-table-column label="结果" width="80">
+          <el-table-column label="类型" width="90">
 
             <template #default="{ row }">
 
-              <el-tag :type="row.success ? 'success' : 'danger'" size="small" effect="plain">{{ row.success ? '登录成功' : '登录失败' }}</el-tag>
+              <el-tag :type="logTagType(row.type)" size="small" effect="plain">{{ row.type_label }}</el-tag>
 
             </template>
 
@@ -405,13 +397,13 @@ type="warning" :closable="false" show-icon class="gd-warn"
 
           </el-table-column>
 
-          <!-- 账号/姓名/来源 IP 列：点击单元格快速筛选（与工单列表分类筛选体验一致） -->
+          <!-- 账号/姓名/来源 IP 列：点击单元格快速筛选（与工单列表分类筛选体验一致）；系统事件无操作人，不可筛选 -->
 
           <el-table-column prop="username" label="账号" width="110" class-name="col-log-filter">
 
             <template #default="{ row }">
 
-              <span class="log-link" :class="{ active: logQuery.username === row.username }" @click="filterLog('username', row.username)">{{ row.username }}</span>
+              <span v-if="row.username" class="log-link" :class="{ active: logQuery.username === row.username }" @click="filterLog('username', row.username)">{{ row.username }}</span>
 
             </template>
 
@@ -421,7 +413,9 @@ type="warning" :closable="false" show-icon class="gd-warn"
 
             <template #default="{ row }">
 
-              <span class="log-link" :class="{ active: logQuery.name === row.name }" @click="filterLog('name', row.name)">{{ row.name }}</span>
+              <span v-if="row.username && row.name" class="log-link" :class="{ active: logQuery.name === row.name }" @click="filterLog('name', row.name)">{{ row.name }}</span>
+
+              <template v-else>{{ row.name }}</template>
 
             </template>
 
@@ -431,13 +425,25 @@ type="warning" :closable="false" show-icon class="gd-warn"
 
             <template #default="{ row }">
 
-              <span class="log-link" :class="{ active: logQuery.ip === row.ip }" @click="filterLog('ip', row.ip)">{{ row.ip }}</span>
+              <span v-if="row.ip" class="log-link" :class="{ active: logQuery.ip === row.ip }" @click="filterLog('ip', row.ip)">{{ row.ip }}</span>
 
             </template>
 
           </el-table-column>
 
-          <el-table-column prop="reason" label="说明" min-width="220" />
+          <!-- 工单：仅操作审计有；点击进入工单详情 -->
+
+          <el-table-column label="工单" :min-width="isMobile ? 110 : 140">
+
+            <template #default="{ row }">
+
+              <el-link v-if="row.ticket_id" type="primary" :underline="false" @click="$router.push(`/tickets/${row.ticket_id}`)">{{ row.ticket_no }}</el-link>
+
+            </template>
+
+          </el-table-column>
+
+          <el-table-column prop="detail" label="说明" min-width="220" show-overflow-tooltip />
 
         </el-table>
 
@@ -451,18 +457,11 @@ type="warning" :closable="false" show-icon class="gd-warn"
 
           layout="total, prev, pager, next"
 
-
           @current-change="loadLogs(false)"
 
         />
 
       </el-card>
-
-      <!-- 操作审计（与登录日志合并为操作日志） -->
-
-      <el-divider content-position="left">操作审计</el-divider>
-
-      <AuditPanel />
 
     </el-tab-pane>
 
@@ -941,8 +940,6 @@ import OpenPlatformSettings from '@/components/OpenPlatformSettings.vue'
 
 import BackupSettings from '@/components/BackupSettings.vue'
 
-import AuditPanel from '@/components/AuditPanel.vue'
-
 import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
@@ -1023,9 +1020,19 @@ onMounted(() => {
 
 })
 
-// 登录日志
+// 操作日志（登录记录 + 操作审计合并为一张明细，最新在前）
 
-const loginLogs = ref<any[]>([])
+const LOG_TYPES: Record<string, string> = {
+
+  login_success: '登录成功', login_fail: '登录失败',
+
+  edit: '编辑工单', assign: '指派/改派', sla_suspend: 'SLA 挂起',
+
+  sla_resume: 'SLA 恢复', merge: '合并', dispatch: '自动派单',
+
+}
+
+const opLogs = ref<any[]>([])
 
 const logTotal = ref(0)
 
@@ -1033,9 +1040,13 @@ const logPage = ref(1)
 
 const logLoading = ref(false)
 
-const logQuery = reactive<any>({ username: '', name: '', ip: '', range: null, success: '' })
+const logQuery = reactive<any>({ username: '', name: '', ip: '', range: null, type: '' })
 
-// 失败原因归类统计（同筛选条件聚合，前端映射展示为顶部计数条）
+// 统计条数据：type_stats 按类型计数（后端已排除类型筛选，切换类型时统计条不跳变）；
+
+// reason_stats 为登录记录的原因聚合，选中「登录失败」时用来展开失败原因细分
+
+const logTypeStats = ref<{ type: string; label: string; count: number }[]>([])
 
 const logReasonStats = ref<{ reason: string; success: boolean; count: number }[]>([])
 
@@ -1057,21 +1068,47 @@ function reasonGroup(reason: string, success: boolean): string {
 
 }
 
-const logStatGroups = computed(() => {
+// 统计条：[名称, 数量, 是否警示色]。默认按类型计数（与类型下拉同一顺序）；
 
-  const map = new Map<string, number>()
+// 选中「登录失败」时改展示失败原因细分（按数量降序）
 
-  for (const it of logReasonStats.value) {
+const logStatGroups = computed<[string, number, boolean][]>(() => {
 
-    const g = reasonGroup(it.reason, it.success)
+  if (logQuery.type === 'login_fail') {
 
-    map.set(g, (map.get(g) || 0) + it.count)
+    const map = new Map<string, number>()
+
+    for (const it of logReasonStats.value) {
+
+      if (it.success) continue
+
+      const g = reasonGroup(it.reason, false)
+
+      map.set(g, (map.get(g) || 0) + it.count)
+
+    }
+
+    return [...map.entries()].sort((a, b) => b[1] - a[1]).map(([g, n]) => [g, n, true])
 
   }
 
-  return [...map.entries()].sort((a, b) => b[1] - a[1])
+  return logTypeStats.value.map((it) => [it.label, it.count, it.type === 'login_fail'])
 
 })
+
+// 类型标签配色：登录成功/失败沿用绿/红，自动派单属系统行为用灰，其余审计类型默认主色
+
+function logTagType(type: string) {
+
+  if (type === 'login_success') return 'success'
+
+  if (type === 'login_fail') return 'danger'
+
+  if (type === 'dispatch') return 'info'
+
+  return ''
+
+}
 
 // 列点击筛选：账号/姓名/IP 三列单元格点击 → 精确过滤（再次点击同一值取消）
 
@@ -1127,13 +1164,15 @@ function loadLogs(reset = true) {
 
   }
 
-  if (logQuery.success) p.set('success', logQuery.success)
+  if (logQuery.type) p.set('log_type', logQuery.type)
 
-  get(`/api/users/login-logs?${p}`).then((res) => {
+  get(`/api/admin/audit/operation-logs?${p}`).then((res) => {
 
-    loginLogs.value = res.items
+    opLogs.value = res.items
 
     logTotal.value = res.total
+
+    logTypeStats.value = res.type_stats || []
 
     logReasonStats.value = res.reason_stats || []
 
@@ -1761,20 +1800,14 @@ async function loadSystem() {
 
 .row-actions :deep(.el-button + .el-button) { margin-left: 0 !important; }
 
-/* 登录日志归类统计条 */
+/* 操作日志归类统计条 */
 
-/* 列点击筛选（账号/姓名/IP）：可点反馈 + 激活态高亮，与工单列表分类筛选体验一致 */
+/* 操作日志筛选行：放不下时统计条整条换行；统计条始终靠右（同排时靠右，换行后也在行尾） */
 
-.col-log-filter .cell { cursor: pointer; }
-
-.col-log-filter .log-link { display: block; width: 100%; padding: 0 8px; cursor: pointer; color: #303133; transition: color 0.15s; }
-
-.col-log-filter .log-link:hover { color: #2f6fed; }
-
-.col-log-filter .log-link.active { color: #2f6fed; font-weight: 600; }
+.log-toolbar { flex-wrap: wrap; }
 
 .log-stat-bar {
-
+  margin-left: auto;
   display: flex; gap: 14px; flex-wrap: wrap; align-items: center;
 
   background: #f5f6f8; border-radius: 6px; padding: 6px 12px;
@@ -1786,6 +1819,16 @@ async function loadSystem() {
 .log-stat-item b { font-weight: 600; color: #303133; margin-left: 2px; }
 
 .log-stat-item b.stat-bad { color: #e6a23c; }
+
+/* 列点击筛选（账号/姓名/IP）：可点反馈 + 激活态高亮，与工单列表分类筛选体验一致 */
+
+.col-log-filter .cell { cursor: pointer; }
+
+.col-log-filter .log-link { display: block; width: 100%; padding: 0 8px; cursor: pointer; color: #303133; transition: color 0.15s; }
+
+.col-log-filter .log-link:hover { color: #2f6fed; }
+
+.col-log-filter .log-link.active { color: #2f6fed; font-weight: 600; }
 
 .muted { color: #909399; font-size: 12px; }
 
