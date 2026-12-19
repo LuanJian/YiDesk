@@ -6,7 +6,7 @@ import json
 
 from fastapi import APIRouter, Depends, HTTPException
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 
 from sqlalchemy.orm import Session
 
@@ -338,7 +338,13 @@ def reset_my_gate_key(db: Session = Depends(get_db), user: User = Depends(get_cu
 
 def list_login_logs(
 
+    q: str | None = None,
+
     username: str | None = None,
+
+    name: str | None = None,
+
+    ip: str | None = None,
 
     start: str | None = None,
 
@@ -358,7 +364,11 @@ def list_login_logs(
 
     """登录日志：成功/失败记录，仅管理员可查。
 
-    支持 账号（模糊）/日期范围/结果（成功/失败）多条件筛选。
+    q：搜索框整串，对 账号/姓名/来源 IP 三字段做 OR 模糊查询（快速查找）。
+
+    username/name/ip：列点击筛选，走精确匹配（与搜索互不干扰，避免误匹配）。
+
+    日期范围/结果（成功/失败）多条件筛选。
 
     """
 
@@ -370,9 +380,31 @@ def list_login_logs(
 
     filters = []
 
+    if q and q.strip():
+
+        kw = q.strip()
+
+        filters.append(or_(
+
+            LoginLog.username.contains(kw),
+
+            LoginLog.name.contains(kw),
+
+            LoginLog.ip.contains(kw),
+
+        ))
+
     if username and username.strip():
 
-        filters.append(LoginLog.username.contains(username.strip()))
+        filters.append(LoginLog.username == username.strip())
+
+    if name and name.strip():
+
+        filters.append(LoginLog.name == name.strip())
+
+    if ip and ip.strip():
+
+        filters.append(LoginLog.ip == ip.strip())
 
     if start or end:
 

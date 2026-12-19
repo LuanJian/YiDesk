@@ -110,6 +110,55 @@ def test_inspect_creates_and_dedupes(client, admin_headers, _t49_env):
     assert no in r2.json()["detail"]
 
 
+def test_login_logs_search_and_column_filters(client, admin_headers):
+    """搜索框 q 对 账号/姓名/IP 三字段 OR 模糊；列点击筛选走精确匹配。"""
+    import secrets
+
+    uname = "qsearch_" + secrets.token_hex(4)
+    # 造两条：一条可命中搜索（账号/姓名/IP 之一），一条不可命中
+    from app.models.database import session_factory
+    from app.models.login_log import LoginLog
+    db = session_factory()()
+    try:
+        db.add(LoginLog(username=uname, name="搜索测试甲", ip="10.9.9.1", success=True, reason=""))
+        db.add(LoginLog(username="qsearch_other", name="其他", ip="10.9.9.9", success=False, reason="用户名或密码错误"))
+        db.commit()
+    finally:
+        db.close()
+
+    # q 按姓名模糊命中第一条
+    r = client.get("/api/users/login-logs?q=" + "搜索测试甲", headers=admin_headers)
+    assert r.status_code == 200
+    items = r.json()["items"]
+    assert any(x["username"] == uname for x in items), "q 应按姓名模糊命中"
+
+    # q 按 IP 模糊命中第一条
+    r = client.get("/api/users/login-logs?q=10.9.9", headers=admin_headers)
+    assert any(x["username"] == uname for x in r.json()["items"])
+
+    # name 精确筛选只命中第一条
+    r = client.get("/api/users/login-logs?name=" + "搜索测试甲", headers=admin_headers)
+    assert all(x["name"] == "搜索测试甲" for x in r.json()["items"]), "name 应精确匹配"
+    assert any(x["username"] == uname for x in r.json()["items"])
+
+    # ip 精确筛选只命中第一条
+    r = client.get("/api/users/login-logs?ip=10.9.9.1", headers=admin_headers)
+    assert all(x["ip"] == "10.9.9.1" for x in r.json()["items"]), "ip 应精确匹配"
+
+    # username 精确筛选（列点击）
+    r = client.get("/api/users/login-logs?username=" + uname, headers=admin_headers)
+    assert all(x["username"] == uname for x in r.json()["items"])
+
+    # 清理测试数据
+    db = session_factory()()
+    try:
+        for row in db.query(LoginLog).filter(LoginLog.username.like("qsearch_%")).all():
+            db.delete(row)
+        db.commit()
+    finally:
+        db.close()
+
+
 def test_login_logs_reason_stats(client, admin_headers):
     """登录日志按 原因+结果 聚合返回；前端归类映射可正确分组。"""
     r = client.get("/api/users/login-logs?page_size=50", headers=admin_headers)

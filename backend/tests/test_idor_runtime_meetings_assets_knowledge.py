@@ -73,10 +73,16 @@ def test_employee_cannot_touch_other_user_booking(client, admin_headers, employe
     now_local = datetime.now(ZoneInfo("Asia/Shanghai"))
     start_hm = (now_local + timedelta(minutes=3)).strftime("%H:%M")
     end_hm = (now_local + timedelta(hours=2)).strftime("%H:%M")
-    today = date.today().isoformat()
+    # 临近午夜时窗口跨天（后端按同日时间字符串比较，结束早于开始会被拒）。
+    # 测试意图是「归属校验先于时段校验」，预约只需合法存在——跨天时改用明天 14:00-16:00（避开既有预约）。
+    if end_hm < start_hm:
+        book_date = (date.today() + timedelta(days=1)).isoformat()
+        start_hm, end_hm = "14:00", "16:00"
+    else:
+        book_date = date.today().isoformat()
     now_booking = client.post(
         "/api/meetings/bookings",
-        json={"room_id": rid, "date": today, "start_time": start_hm, "end_time": end_hm, "title": "管理员当天预约"},
+        json={"room_id": rid, "date": book_date, "start_time": start_hm, "end_time": end_hm, "title": "管理员当天预约"},
         headers=admin_headers,
     )
     assert now_booking.status_code == 201, now_booking.text
