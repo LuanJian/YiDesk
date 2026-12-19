@@ -1492,9 +1492,11 @@ function priorityColor(p: string) {
   .status-tabs { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; }
   .status-tab-item { flex-shrink: 0; white-space: nowrap; }
 
-  /* 分类列点击筛选：激活态高亮、悬停可点反馈 */
+  /* 分类列点击筛选：整个单元格可点（span 填满单元格），激活态高亮、悬停可点反馈 */
 
-.col-category .cat-link { cursor: pointer; color: #5a6478; transition: color 0.15s; }
+.col-category .cell { cursor: pointer; }
+
+.col-category .cat-link { display: block; width: 100%; padding: 0 12px; cursor: pointer; color: #5a6478; transition: color 0.15s; }
 
 .col-category .cat-link:hover { color: #2f6fed; }
 
