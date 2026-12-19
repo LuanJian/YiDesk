@@ -1502,6 +1502,19 @@ function priorityColor(p: string) {
 
 .muted { color: #909399; font-size: 12px; }
 
+/* 分类列点击筛选：整个单元格可点（span 填满单元格），激活态高亮、悬停可点反馈。
+   注意：必须放在媒体查询之外——桌面端才是主要使用场景，此前误放进移动端块导致桌面不生效 */
+
+.col-category .cell { cursor: pointer; }
+
+/* 负外边距抵消 .cell 的 12px 内边距，使 span 覆盖整个单元格宽度——点单元格任意位置均可触发 */
+
+.col-category .cat-link { display: block; margin: 0 -12px; padding: 0 12px; cursor: pointer; color: #5a6478; transition: color 0.15s; }
+
+.col-category .cat-link:hover { color: #2f6fed; }
+
+.col-category .cat-link.active { color: #2f6fed; font-weight: 600; }
+
 @media (max-width: 768px) {
 
   /* 状态页签：管理员移动端不需要「工单管理」，隐藏该页签；
@@ -1509,16 +1522,6 @@ function priorityColor(p: string) {
   .status-tab-manage { display: none !important; }
   .status-tabs { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; }
   .status-tab-item { flex-shrink: 0; white-space: nowrap; }
-
-  /* 分类列点击筛选：整个单元格可点（span 填满单元格），激活态高亮、悬停可点反馈 */
-
-.col-category .cell { cursor: pointer; }
-
-.col-category .cat-link { display: block; width: 100%; padding: 0 12px; cursor: pointer; color: #5a6478; transition: color 0.15s; }
-
-.col-category .cat-link:hover { color: #2f6fed; }
-
-.col-category .cat-link.active { color: #2f6fed; font-weight: 600; }
 
 /* 次要列在模板里不渲染。这里只兜住表格自身宽度，避免全局 720px
      min-width 把两列再撑出横向滚动；编号单行，概述溢出省略 */
