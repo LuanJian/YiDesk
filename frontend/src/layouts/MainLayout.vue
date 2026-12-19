@@ -647,6 +647,10 @@ async function changePwd() {
 
 .menu { border-right: none; flex: 1; }
 
+/* 菜单项水平内边距收紧（EP 默认 20px 在 210px 侧栏里偏宽） */
+
+.menu :deep(.el-menu-item) { padding: 0 16px; }
+
 .menu :deep(.el-menu-item.is-active) { background: #2f6fed !important; }
 
 .sidebar-footer { color: #5a6478; font-size: 11px; text-align: center; padding: 14px 0; }
