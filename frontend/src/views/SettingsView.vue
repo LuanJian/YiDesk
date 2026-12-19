@@ -106,35 +106,68 @@
 
         </el-table-column>
 
-        <el-table-column :width="isMobile ? 110 : 300" fixed="right">
+        <!-- 操作列（桌面端固定四个按钮位：编辑 / 密钥 / 请假 / 删除，不适用的置灰而非隐藏——
+             每行按钮数一致、纵向对齐、列内无空白；移动端沿用「隐藏不适用按钮」的紧凑布局） -->
+
+        <el-table-column :width="isMobile ? 110 : 228" fixed="right">
 
           <template #default="{ row }">
 
-            <el-button size="small" @click="openUser(row)">编辑</el-button>
+            <div class="row-actions">
 
-            <!-- 启用状态在「编辑」弹窗内设置（管理员账号不可停用） -->
+              <el-button size="small" @click="openUser(row)">编辑</el-button>
 
-            <!-- 密钥按钮移至请假前方（移动端隐藏，桌面端可见） -->
+              <!-- 启用状态在「编辑」弹窗内设置（管理员账号不可停用） -->
 
-            <el-button v-if="!isMobile && (row.role === 'admin' || row.role === 'engineer')" size="small" type="primary" plain @click="openGate(row)">密钥</el-button>
+              <!-- 密钥：仅管理员 / 工程师；移动端隐藏 -->
 
-            <el-button
+              <el-button
 
-              v-if="row.role === 'engineer'"
+                v-if="!isMobile"
 
-              size="small"
+                size="small" type="primary" plain
 
-              :type="row.status === 'leave' ? 'success' : 'warning'"
+                :disabled="!(row.role === 'admin' || row.role === 'engineer')"
 
-              plain
+                :title="row.role === 'admin' || row.role === 'engineer' ? '' : '仅管理员 / 工程师可设置安全密钥'"
 
-              @click="toggleLeave(row)"
+                @click="openGate(row)">密钥</el-button>
 
-            >{{ row.status === 'leave' ? '复工' : '请假' }}</el-button>
+              <!-- 请假 / 复工：仅工程师；移动端非工程师不显示 -->
 
-            <!-- 删除（软删除：保留工单历史关联；管理员账号不提供删除；移动端隐藏） -->
+              <el-button
 
-            <el-button v-if="!isMobile && row.role !== 'admin'" size="small" type="danger" plain @click="removeUser(row)">删除</el-button>
+                v-if="!isMobile || row.role === 'engineer'"
+
+                size="small"
+
+                :type="row.status === 'leave' ? 'success' : 'warning'"
+
+                plain
+
+                :disabled="row.role !== 'engineer'"
+
+                :title="row.role === 'engineer' ? '' : '仅工程师支持请假'"
+
+                @click="toggleLeave(row)"
+
+              >{{ row.status === 'leave' ? '复工' : '请假' }}</el-button>
+
+              <!-- 删除（软删除：保留工单历史关联；管理员账号不可删除；移动端隐藏） -->
+
+              <el-button
+
+                v-if="!isMobile"
+
+                size="small" type="danger" plain
+
+                :disabled="row.role === 'admin'"
+
+                :title="row.role === 'admin' ? '管理员账号不可删除' : ''"
+
+                @click="removeUser(row)">删除</el-button>
+
+            </div>
 
           </template>
 
@@ -1719,6 +1752,14 @@ async function loadSystem() {
 .settings { background: #fff; padding: 14px 18px; border-radius: 4px; }
 
 .toolbar { display: flex; gap: 10px; margin-bottom: 12px; }
+
+/* 用户管理操作列：固定四个按钮位（编辑/密钥/请假/删除），不适用的置灰而非隐藏——
+   每行按钮数一致、列内无空白；间距由 flex gap 控制（须清除 EP 按钮自带的 12px 左边距）。
+   注意：必须放在顶层，不能放进文件末尾的移动端 @media 块，否则桌面端不生效 */
+
+.row-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+
+.row-actions :deep(.el-button + .el-button) { margin-left: 0 !important; }
 
 /* 登录日志归类统计条 */
 
