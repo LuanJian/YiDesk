@@ -282,7 +282,17 @@ type="warning" :closable="false" show-icon class="gd-warn"
 
       <div class="toolbar" style="margin-bottom: 10px">
 
-        <el-input v-model="logQuery.username" placeholder="按账号筛选" clearable style="width: 240px" @keyup.enter="loadLogs" @clear="loadLogs" />
+        <!-- 列点击筛选标签（账号/姓名/IP），可关闭 -->
+
+        <el-tag v-for="chip in logFilterChips" :key="chip.key" closable type="primary" effect="plain" style="height: 32px; padding: 0 10px" @close="clearLogFilter(chip.key)">
+
+          {{ chip.label }}
+
+        </el-tag>
+
+        <!-- 搜索框：支持账号 / 姓名 / 来源 IP（逗号分隔多条件） -->
+
+        <el-input v-model="logQuery.q" placeholder="搜索账号/姓名/来源 IP" clearable style="width: 260px" @keyup.enter="loadLogs" @clear="loadLogs" />
 
         <el-date-picker
 
@@ -352,11 +362,37 @@ type="warning" :closable="false" show-icon class="gd-warn"
 
           </el-table-column>
 
-          <el-table-column prop="username" label="账号" width="110" />
+          <!-- 账号/姓名/来源 IP 列：点击单元格快速筛选（与工单列表分类筛选体验一致） -->
 
-          <el-table-column v-if="!isMobile" prop="name" label="姓名" width="110" />
+          <el-table-column prop="username" label="账号" width="110" class-name="col-log-filter">
 
-          <el-table-column v-if="!isMobile" prop="ip" label="来源 IP" width="130" />
+            <template #default="{ row }">
+
+              <span class="log-link" :class="{ active: logQuery.username === row.username }" @click="filterLog('username', row.username)">{{ row.username }}</span>
+
+            </template>
+
+          </el-table-column>
+
+          <el-table-column v-if="!isMobile" prop="name" label="姓名" width="110" class-name="col-log-filter">
+
+            <template #default="{ row }">
+
+              <span class="log-link" :class="{ active: logQuery.name === row.name }" @click="filterLog('name', row.name)">{{ row.name }}</span>
+
+            </template>
+
+          </el-table-column>
+
+          <el-table-column v-if="!isMobile" prop="ip" label="来源 IP" width="130" class-name="col-log-filter">
+
+            <template #default="{ row }">
+
+              <span class="log-link" :class="{ active: logQuery.ip === row.ip }" @click="filterLog('ip', row.ip)">{{ row.ip }}</span>
+
+            </template>
+
+          </el-table-column>
 
           <el-table-column prop="reason" label="说明" min-width="220" />
 
@@ -956,7 +992,17 @@ const logPage = ref(1)
 
 const logLoading = ref(false)
 
-const logQuery = reactive<any>({ username: '', range: null, success: '' })
+const logQuery = reactive<any>({ q: '', username: '', name: '', ip: '', range: null, success: '' })
+
+// 列点击筛选标签（账号/姓名/IP 三列各有，由 logFilterChips 汇总展示）
+
+const logFilterChips = computed(() => {
+  const out: { key: string; label: string }[] = []
+  if (logQuery.username) out.push({ key: 'username', label: `账号：${logQuery.username}` })
+  if (logQuery.name) out.push({ key: 'name', label: `姓名：${logQuery.name}` })
+  if (logQuery.ip) out.push({ key: 'ip', label: `来源 IP：${logQuery.ip}` })
+  return out
+})
 
 // 失败原因归类统计（同筛选条件聚合，前端映射展示为顶部计数条）
 
@@ -996,6 +1042,34 @@ const logStatGroups = computed(() => {
 
 })
 
+// 列点击筛选：账号/姓名/IP 三列单元格点击 → 精确过滤（再次点击同一值取消）
+
+function filterLog(field: 'username' | 'name' | 'ip', value: string) {
+
+  if (!value) return
+
+  if (logQuery[field] === value) logQuery[field] = ''
+
+  else logQuery[field] = value
+
+  logQuery.q = ''  // 列筛选优先，清空搜索框避免双条件歧义
+
+  logPage.value = 1
+
+  loadLogs(false)
+
+}
+
+function clearLogFilter(field: 'username' | 'name' | 'ip') {
+
+  logQuery[field] = ''
+
+  logPage.value = 1
+
+  loadLogs(false)
+
+}
+
 function loadLogs(reset = true) {
 
   if (reset) logPage.value = 1
@@ -1008,7 +1082,16 @@ function loadLogs(reset = true) {
 
   p.set('page_size', '20')
 
+  // 搜索框整串传 q：后端对 账号(模糊)/姓名(模糊)/IP(模糊) 三字段 OR 查询；
+  // 列点击筛选走 username/name/ip 精确匹配字段（互不干扰）
+
+  if (logQuery.q) p.set('q', logQuery.q.trim())
+
   if (logQuery.username) p.set('username', logQuery.username.trim())
+
+  if (logQuery.name) p.set('name', logQuery.name.trim())
+
+  if (logQuery.ip) p.set('ip', logQuery.ip.trim())
 
   if (logQuery.range?.length) {
 
@@ -1645,6 +1728,16 @@ async function loadSystem() {
 .toolbar { display: flex; gap: 10px; margin-bottom: 12px; }
 
 /* 登录日志归类统计条 */
+
+/* 列点击筛选（账号/姓名/IP）：可点反馈 + 激活态高亮，与工单列表分类筛选体验一致 */
+
+.col-log-filter .cell { cursor: pointer; }
+
+.col-log-filter .log-link { display: block; width: 100%; padding: 0 8px; cursor: pointer; color: #303133; transition: color 0.15s; }
+
+.col-log-filter .log-link:hover { color: #2f6fed; }
+
+.col-log-filter .log-link.active { color: #2f6fed; font-weight: 600; }
 
 .log-stat-bar {
 
