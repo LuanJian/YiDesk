@@ -647,9 +647,9 @@ async function changePwd() {
 
 .menu { border-right: none; flex: 1; }
 
-/* 菜单项水平内边距收紧（EP 默认 20px 在 210px 侧栏里偏宽） */
+/* 菜单项水平内边距收紧（EP 默认 20px 在 190px 侧栏里偏宽；EP 垂直菜单规则对 padding-left 有更高优先级，需 !important 压过） */
 
-.menu :deep(.el-menu-item) { padding: 0 16px; }
+.menu :deep(.el-menu-item) { padding: 0 16px !important; }
 
 .menu :deep(.el-menu-item.is-active) { background: #2f6fed !important; }
 
