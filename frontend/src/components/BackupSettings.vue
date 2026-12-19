@@ -7,6 +7,86 @@ type="warning" :closable="false" show-icon style="margin-bottom: 12px"
 
       title="备份文件包含全部业务数据与账号信息，请妥善保管。恢复为覆盖式操作：JSON 数据包在线重建（不含附件文件）；SQLite 整库包含附件但恢复后需重启服务。" />
 
+    <!-- 定时计划 -->
+
+    <el-card shadow="never" class="block">
+
+      <template #header>
+
+        <div class="row" style="justify-content: space-between">
+
+          <b>定时备份计划</b>
+
+          <el-button type="primary" plain size="small" @click="openPlan(null)"><el-icon><Plus /></el-icon>&nbsp;新增计划</el-button>
+
+        </div>
+
+      </template>
+
+      <el-table :data="plans" size="small" stripe class="plan-table">
+
+        <!-- 状态列前置 -->
+
+        <el-table-column label="状态" :min-width="isMobile ? 70 : 85">
+
+          <template #default="{ row }">
+
+            <el-tag :type="row.enabled ? 'success' : 'info'" size="small">{{ row.enabled ? '启用' : '停用' }}</el-tag>
+
+            <div v-if="row.last_error" class="hint" style="color: #f56c6c">{{ row.last_error }}</div>
+
+          </template>
+
+        </el-table-column>
+
+        <el-table-column prop="name" label="名称" :min-width="isMobile ? 100 : 130" />
+
+        <el-table-column v-if="!isMobile" label="格式" min-width="90">
+
+          <template #default="{ row }">{{ ({ sqlite: '整库 zip', json: 'JSON', csv: 'CSV' } as any)[row.format] }}</template>
+
+        </el-table-column>
+
+        <el-table-column v-if="!isMobile" label="频率" min-width="110">
+
+          <template #default="{ row }">
+
+            {{ ({ daily: '每天', weekly: '每周', monthly: '每月' } as any)[row.frequency] }}
+
+            <span v-if="row.frequency === 'weekly'">周{{ '一二三四五六日'[row.weekday] }}</span>
+
+            <span v-if="row.frequency === 'monthly'">每月{{ row.month_day }}日</span>
+
+          </template>
+
+        </el-table-column>
+
+        <el-table-column v-if="!isMobile" prop="time" label="时间" min-width="70" />
+
+        <el-table-column v-if="!isMobile" prop="keep_last" label="保留份数" min-width="80" />
+
+        <el-table-column v-if="!isMobile" prop="next_run" label="下次执行" min-width="150" />
+
+        <el-table-column :width="isMobile ? 150 : 290" fixed="right">
+
+          <template #default="{ row }">
+
+            <el-button size="small" type="primary" plain @click="runPlan(row)">立即执行</el-button>
+
+            <el-button size="small" @click="openPlan(row)">编辑</el-button>
+
+            <el-button v-if="!isMobile" size="small" @click="togglePlan(row)">{{ row.enabled ? '停用' : '启用' }}</el-button>
+
+            <el-button v-if="!isMobile" size="small" type="danger" plain @click="removePlan(row)">删除</el-button>
+
+          </template>
+
+        </el-table-column>
+
+      </el-table>
+
+    </el-card>
+
     <!-- 立即备份 -->
 
     <el-card shadow="never" class="block">
@@ -117,86 +197,6 @@ type="info" :closable="false" show-icon style="margin-bottom: 10px"
             <el-button v-if="!isMobile" size="small" @click="toggleTarget(row)">{{ row.enabled ? '停用' : '启用' }}</el-button>
 
             <el-button v-if="!isMobile" size="small" type="danger" plain @click="removeTarget(row)">删除</el-button>
-
-          </template>
-
-        </el-table-column>
-
-      </el-table>
-
-    </el-card>
-
-    <!-- 定时计划 -->
-
-    <el-card shadow="never" class="block">
-
-      <template #header>
-
-        <div class="row" style="justify-content: space-between">
-
-          <b>定时备份计划</b>
-
-          <el-button type="primary" plain size="small" @click="openPlan(null)"><el-icon><Plus /></el-icon>&nbsp;新增计划</el-button>
-
-        </div>
-
-      </template>
-
-      <el-table :data="plans" size="small" stripe class="plan-table">
-
-        <!-- 状态列前置 -->
-
-        <el-table-column label="状态" :min-width="isMobile ? 70 : 85">
-
-          <template #default="{ row }">
-
-            <el-tag :type="row.enabled ? 'success' : 'info'" size="small">{{ row.enabled ? '启用' : '停用' }}</el-tag>
-
-            <div v-if="row.last_error" class="hint" style="color: #f56c6c">{{ row.last_error }}</div>
-
-          </template>
-
-        </el-table-column>
-
-        <el-table-column prop="name" label="名称" :min-width="isMobile ? 100 : 130" />
-
-        <el-table-column v-if="!isMobile" label="格式" min-width="90">
-
-          <template #default="{ row }">{{ ({ sqlite: '整库 zip', json: 'JSON', csv: 'CSV' } as any)[row.format] }}</template>
-
-        </el-table-column>
-
-        <el-table-column v-if="!isMobile" label="频率" min-width="110">
-
-          <template #default="{ row }">
-
-            {{ ({ daily: '每天', weekly: '每周', monthly: '每月' } as any)[row.frequency] }}
-
-            <span v-if="row.frequency === 'weekly'">周{{ '一二三四五六日'[row.weekday] }}</span>
-
-            <span v-if="row.frequency === 'monthly'">每月{{ row.month_day }}日</span>
-
-          </template>
-
-        </el-table-column>
-
-        <el-table-column v-if="!isMobile" prop="time" label="时间" min-width="70" />
-
-        <el-table-column v-if="!isMobile" prop="keep_last" label="保留份数" min-width="80" />
-
-        <el-table-column v-if="!isMobile" prop="next_run" label="下次执行" min-width="150" />
-
-        <el-table-column :width="isMobile ? 150 : 290" fixed="right">
-
-          <template #default="{ row }">
-
-            <el-button size="small" type="primary" plain @click="runPlan(row)">立即执行</el-button>
-
-            <el-button size="small" @click="openPlan(row)">编辑</el-button>
-
-            <el-button v-if="!isMobile" size="small" @click="togglePlan(row)">{{ row.enabled ? '停用' : '启用' }}</el-button>
-
-            <el-button v-if="!isMobile" size="small" type="danger" plain @click="removePlan(row)">删除</el-button>
 
           </template>
 
