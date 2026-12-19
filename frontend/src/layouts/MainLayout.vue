@@ -2,7 +2,7 @@
 
   <el-container class="layout">
 
-    <!-- 桌面端侧栏宽度随内容（auto）：左右各留 16px，与图标到左边框的间距对称，不留下右侧空白带 -->
+    <!-- 桌面端侧栏宽度随内容（auto），由菜单行决定：文字左右两侧到边框等距（各 45px） -->
     <el-aside :width="isMobile ? (sidebarVisible ? '64px' : '0px') : 'auto'" class="sidebar" :class="{ collapsed: isMobile, hidden: isMobile && !sidebarVisible }">
 
       <div class="logo">
@@ -640,19 +640,26 @@ async function changePwd() {
 
   color: #fff; font-weight: 600; font-size: 16px;
 
-  display: flex; align-items: center; gap: 8px;
+  /* 间距 7px：Logo 文字与下方菜单文字同起点（距左边框均为 45px），两行文字都左右等距 */
+  display: flex; align-items: center; gap: 7px;
 
-  /* 左右内边距与菜单项一致（16px）：Logo 图标与下方菜单图标竖向对齐，右侧留白同宽 */
+  /* 左右内边距与菜单项一致（16px）：Logo 图标与下方菜单图标竖向对齐 */
   padding: 18px 16px; letter-spacing: 0.5px;
 
 }
 
 .menu { border-right: none; flex: 1; }
 
-/* 菜单项左右内边距均为 16px（侧栏宽度随内容，故文字到右边框的间距 = 图标到左边框的间距）；
+/* 菜单项基础内边距 16px（移动端 64px 折叠态使用）；
    EP 垂直菜单规则对 padding-left 有更高优先级，需 !important 压过，否则左 20 / 右 16 不对称 */
 
 .menu :deep(.el-menu-item) { padding: 0 16px !important; }
+
+/* 桌面端：右内边距 = 左内边距 + 图标宽 + 图标与文字间距（共 45px），使「文字」左右两侧到边框等距——
+   以文字为基准居中，而不是以图标为基准（那样文字会被挤到最右、整体过窄）。
+   仅 :not(.collapsed) 生效，移动端折叠态（64px）不受影响 */
+
+.sidebar:not(.collapsed) .menu :deep(.el-menu-item) { padding: 0 calc(16px + var(--el-menu-icon-width) + 5px) 0 16px !important; }
 
 .menu :deep(.el-menu-item.is-active) { background: #2f6fed !important; }
 
