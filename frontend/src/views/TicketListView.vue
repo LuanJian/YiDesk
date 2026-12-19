@@ -40,6 +40,14 @@
 
         </el-tag>
 
+        <!-- 点击分类列单元格后的分类筛选（可关闭；下拉选择同样驱动此标签） -->
+
+        <el-tag v-if="query.category" closable type="primary" effect="plain" style="height: 32px; padding: 0 10px" @close="clearCategoryFilter">
+
+          问题分类：{{ query.category }}
+
+        </el-tag>
+
         <!-- 搜索框：占位符仅发起人/问题概述（编号已单列可点） -->
 
         <el-input v-model="query.q" class="filter-q" placeholder="搜索发起人/问题概述" clearable style="width: 240px" @keyup.enter="load" @clear="load">
@@ -656,6 +664,16 @@ function clearPersonFilter() {
   query.creator_id = null
 
   query.assignee_id = null
+
+  query.page = 1
+
+  load()
+
+}
+
+function clearCategoryFilter() {
+
+  query.category = ''
 
   query.page = 1
 
