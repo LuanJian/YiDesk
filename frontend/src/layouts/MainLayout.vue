@@ -2,7 +2,7 @@
 
   <el-container class="layout">
 
-    <el-aside :width="isMobile ? (sidebarVisible ? '64px' : '0px') : '210px'" class="sidebar" :class="{ collapsed: isMobile, hidden: isMobile && !sidebarVisible }">
+    <el-aside :width="isMobile ? (sidebarVisible ? '64px' : '0px') : '190px'" class="sidebar" :class="{ collapsed: isMobile, hidden: isMobile && !sidebarVisible }">
 
       <div class="logo">
 
