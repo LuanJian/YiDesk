@@ -9,11 +9,19 @@ type="warning" :closable="false" show-icon style="margin-bottom: 14px"
 
       :title="`智能分派${info.dispatch_auto_assign ? '已开启' : '未开启'}（config.yaml: dispatch.auto_assign），建单时按「分类规则 → 值班表」顺序自动指派工程师`" />
 
-    <!-- 分类分派规则（工程师视角：选人 → 勾分类） -->
+    <!-- 分类分派规则（卡片框选，与数据备份页模块风格一致） -->
 
-    <h4>分类分派规则（选择工程师，勾选其负责的分类；勾选后该工程师进入此分类的轮询池）</h4>
+    <el-card shadow="never" class="block">
 
-    <el-card shadow="never" class="assign-card">
+      <template #header>
+
+        <div class="row" style="justify-content: space-between">
+
+          <b>分类分派规则（选择工程师，勾选其负责的分类）</b>
+
+        </div>
+
+      </template>
 
       <div class="assign-editor">
 
@@ -53,51 +61,61 @@ type="warning" :closable="false" show-icon style="margin-bottom: 14px"
 
       <div class="muted" style="font-size: 12px">取消勾选并保存 = 该工程师退出此分类轮询池；某分类无人负责时自动移除该分类规则（回退值班表轮询）。</div>
 
-    </el-card>
+      <el-table :data="engineerSummary" size="small" style="margin-top: 10px" class="dispatch-table">
 
-    <el-table :data="engineerSummary" size="small" style="margin-top: 10px" class="dispatch-table">
+        <el-table-column label="工程师" width="160">
 
-      <el-table-column label="工程师" width="160">
+          <template #default="{ row }">{{ row.name }}</template>
 
-        <template #default="{ row }">{{ row.name }}</template>
+        </el-table-column>
 
-      </el-table-column>
+        <el-table-column label="负责分类">
 
-      <el-table-column label="负责分类">
+          <template #default="{ row }">
 
-        <template #default="{ row }">
+            <template v-if="row.categories.length">
 
-          <template v-if="row.categories.length">
+              <el-tag v-for="c in row.categories" :key="c" size="small" style="margin-right: 6px">{{ c }}</el-tag>
 
-            <el-tag v-for="c in row.categories" :key="c" size="small" style="margin-right: 6px">{{ c }}</el-tag>
+            </template>
+
+            <span v-else class="muted">未分配（走值班表轮询）</span>
 
           </template>
 
-          <span v-else class="muted">未分配（走值班表轮询）</span>
+        </el-table-column>
 
-        </template>
+        <el-table-column label="操作" width="80">
 
-      </el-table-column>
+          <template #default="{ row }">
 
-      <el-table-column label="操作" width="80">
+            <el-button size="small" text type="primary" @click="editEngineer(row.id)">编辑</el-button>
 
-        <template #default="{ row }">
+          </template>
 
-          <el-button size="small" text type="primary" @click="editEngineer(row.id)">编辑</el-button>
+        </el-table-column>
 
-        </template>
+      </el-table>
 
-      </el-table-column>
+    </el-card>
 
-    </el-table>
+    <!-- 关键词派单规则（卡片框选） -->
 
-    <el-divider />
+    <el-card shadow="never" class="block">
 
-    <!-- 关键词派单规则 -->
+      <template #header>
 
-    <h4>关键词派单规则（标题/描述命中 → 直派工程师或改判分类，优先于分类规则）</h4>
+        <div class="row" style="justify-content: space-between">
 
-    <el-table :data="keywordRules" size="small" class="dispatch-table">
+          <b>关键词派单规则（标题/描述命中 → 直派工程师或改判分类，优先于分类规则）</b>
+
+          <el-button size="small" type="primary" plain @click="addKeywordRow"><el-icon><Plus /></el-icon>&nbsp;新增规则</el-button>
+
+        </div>
+
+      </template>
+
+      <el-table :data="keywordRules" size="small" class="dispatch-table">
 
       <el-table-column label="名称" min-width="120">
 
@@ -169,13 +187,23 @@ type="warning" :closable="false" show-icon style="margin-bottom: 14px"
 
     </el-table>
 
-    <el-button size="small" style="margin-top: 10px" @click="addKeywordRow">+ 新增关键词规则</el-button>
+    </el-card>
 
-    <el-divider />
+    <!-- 组织架构路由（卡片框选） -->
 
-    <!-- 组织架构路由 -->
+    <el-card shadow="never" class="block">
 
-    <h4>组织架构路由（提单部门 → 工程师池，优先于分类规则）</h4>
+      <template #header>
+
+        <div class="row" style="justify-content: space-between">
+
+          <b>组织架构路由（提单部门 → 工程师池，优先于分类规则）</b>
+
+          <el-button size="small" type="primary" plain @click="addDeptRouteRow"><el-icon><Plus /></el-icon>&nbsp;新增路由</el-button>
+
+        </div>
+
+      </template>
 
     <el-table :data="deptRoutes" size="small" class="dispatch-table">
 
@@ -229,13 +257,21 @@ type="warning" :closable="false" show-icon style="margin-bottom: 14px"
 
     </el-table>
 
-    <el-button size="small" style="margin-top: 10px" @click="addDeptRouteRow">+ 新增部门路由</el-button>
+    </el-card>
 
-    <el-divider />
+    <!-- 值班表（卡片框选） -->
 
-    <!-- 值班表 -->
+    <el-card shadow="never" class="block">
 
-    <h4>值班表（无分类规则时按当日值班轮询）</h4>
+      <template #header>
+
+        <div class="row" style="justify-content: space-between">
+
+          <b>值班表（无分类规则时按当日值班轮询）</b>
+
+        </div>
+
+      </template>
 
     <el-table :data="dutyRules" size="small" class="dispatch-table">
 
@@ -257,6 +293,8 @@ type="warning" :closable="false" show-icon style="margin-bottom: 14px"
 
     </el-table>
 
+    </el-card>
+
   </div>
 
 </template>
@@ -266,6 +304,8 @@ type="warning" :closable="false" show-icon style="margin-bottom: 14px"
 import { computed, onMounted, ref } from 'vue'
 
 import { ElMessage } from 'element-plus'
+
+import { Plus } from '@element-plus/icons-vue'
 
 import { get, patch, post, put, del } from '@/api/http'
 
@@ -519,7 +559,11 @@ async function saveDuty(row: any) {
 
 h4 { margin: 4px 0 10px; color: #303133; }
 
-.assign-card :deep(.el-card__body) { padding: 14px; }
+/* 模块卡片：各功能方块框选，与数据备份页模块风格一致 */
+
+.block { margin-bottom: 14px; }
+
+.block :deep(.el-card__header) { padding: 10px 14px; }
 
 .assign-editor { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 8px; }
 
