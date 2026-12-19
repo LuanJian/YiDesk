@@ -9,7 +9,7 @@ type="warning" :closable="false" show-icon style="margin-bottom: 14px"
 
     <div class="toolbar">
 
-      <el-button type="primary" plain @click="openEditor(null)"><el-icon><Plus /></el-icon>&nbsp;新建模板</el-button>
+      <el-button type="primary" plain size="small" @click="openEditor(null)"><el-icon><Plus /></el-icon>&nbsp;新建模板</el-button>
 
     </div>
 
@@ -205,7 +205,7 @@ type="warning" :closable="false" show-icon style="margin-bottom: 14px"
 
       </el-table>
 
-      <el-button size="small" style="margin-top: 8px" @click="addField">+ 添加字段</el-button>
+      <el-button size="small" text type="primary" style="margin-top: 8px" @click="addField"><el-icon><Plus /></el-icon>&nbsp;添加字段</el-button>
 
       <template #footer>
 

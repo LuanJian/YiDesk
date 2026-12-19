@@ -133,7 +133,7 @@
 
           <b>巡检项配置</b>
 
-          <el-button size="small" type="primary" plain @click="openItem(null)">新增巡检项</el-button>
+          <el-button size="small" type="primary" plain @click="openItem(null)"><el-icon><Plus /></el-icon>&nbsp;新增巡检项</el-button>
 
         </div>
 

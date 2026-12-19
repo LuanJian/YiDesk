@@ -375,7 +375,7 @@
 
       <div class="hist-actions">
 
-        <el-button v-if="auth.can('assets.write')" type="primary" plain size="small" @click="openBomEdit(null)">新增部件</el-button>
+        <el-button v-if="auth.can('assets.write')" type="primary" plain size="small" @click="openBomEdit(null)"><el-icon><Plus /></el-icon>&nbsp;新增部件</el-button>
 
         <el-button size="small" @click="loadBom(bomAsset.id)">刷新</el-button>
 
@@ -441,7 +441,7 @@
 
         </div>
 
-        <el-button size="small" text type="primary" @click="addPartRow">＋ 添加部件</el-button>
+        <el-button size="small" text type="primary" @click="addPartRow"><el-icon><Plus /></el-icon>&nbsp;添加部件</el-button>
 
         <div class="muted" style="font-size: 12px; margin-top: 6px">部件记录将永久留在该设备的生命周期时间线中，可随时溯源查询。</div>
 
