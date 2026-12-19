@@ -274,11 +274,11 @@
 
         </el-table-column>
 
-        <el-table-column label="工单编号" :width="isMobile ? 148 : undefined" :min-width="isMobile ? undefined : 132" class-name="col-no">
+        <el-table-column label="工单编号" :width="isMobile ? 148 : undefined" :min-width="isMobile ? undefined : 140" class-name="col-no">
 
           <template #default="{ row }">
 
-            <el-link :style="{ color: priorityColor(row.priority), fontWeight: 600 }" @click="$router.push(`/tickets/${row.id}`)">{{ row.no }}</el-link>
+            <el-link :style="{ color: priorityColor(row.priority), fontWeight: 600, whiteSpace: 'nowrap' }" @click="$router.push(`/tickets/${row.id}`)">{{ row.no }}</el-link>
 
           </template>
 
