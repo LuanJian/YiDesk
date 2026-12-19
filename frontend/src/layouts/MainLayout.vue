@@ -2,7 +2,8 @@
 
   <el-container class="layout">
 
-    <el-aside :width="isMobile ? (sidebarVisible ? '64px' : '0px') : '190px'" class="sidebar" :class="{ collapsed: isMobile, hidden: isMobile && !sidebarVisible }">
+    <!-- 桌面端侧栏宽度随内容（auto）：左右各留 16px，与图标到左边框的间距对称，不留下右侧空白带 -->
+    <el-aside :width="isMobile ? (sidebarVisible ? '64px' : '0px') : 'auto'" class="sidebar" :class="{ collapsed: isMobile, hidden: isMobile && !sidebarVisible }">
 
       <div class="logo">
 
@@ -641,13 +642,15 @@ async function changePwd() {
 
   display: flex; align-items: center; gap: 8px;
 
-  padding: 18px 20px; letter-spacing: 0.5px;
+  /* 左右内边距与菜单项一致（16px）：Logo 图标与下方菜单图标竖向对齐，右侧留白同宽 */
+  padding: 18px 16px; letter-spacing: 0.5px;
 
 }
 
 .menu { border-right: none; flex: 1; }
 
-/* 菜单项水平内边距收紧（EP 默认 20px 在 190px 侧栏里偏宽；EP 垂直菜单规则对 padding-left 有更高优先级，需 !important 压过） */
+/* 菜单项左右内边距均为 16px（侧栏宽度随内容，故文字到右边框的间距 = 图标到左边框的间距）；
+   EP 垂直菜单规则对 padding-left 有更高优先级，需 !important 压过，否则左 20 / 右 16 不对称 */
 
 .menu :deep(.el-menu-item) { padding: 0 16px !important; }
 
