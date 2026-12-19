@@ -213,8 +213,10 @@ def test_end_booking_early(client, admin_headers, employee_headers):
 
         b = db.get(MeetingBooking, bid)
         b.date = date.today()
-        b.start_time = (_dt.now() - timedelta(minutes=30)).strftime("%H:%M")
-        # 跨午夜保护：结束时刻若跨日则用 23:59（保持「进行中」且 end > start）
+        # 跨午夜保护：零点后 30 分钟内「开始时刻 = 现在 − 30 分」会落到前一天，改取 00:00（保持「进行中」且 start < end）
+        start_dt = _dt.now() - timedelta(minutes=30)
+        b.start_time = start_dt.strftime("%H:%M") if start_dt.date() == date.today() else "00:00"
+        # 结束时刻若跨日则用 23:59（保持「进行中」且 end > start）
         end_dt = _dt.now() + timedelta(minutes=30)
         b.end_time = end_dt.strftime("%H:%M") if end_dt.date() == date.today() else "23:59"
         db.commit()
