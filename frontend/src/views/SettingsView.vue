@@ -282,6 +282,8 @@ type="warning" :closable="false" show-icon class="gd-warn"
 
       <div class="toolbar" style="margin-bottom: 10px">
 
+        <el-input v-model="logQuery.username" placeholder="按账号筛选" clearable style="width: 240px" @keyup.enter="loadLogs" @clear="loadLogs" />
+
         <el-date-picker
 
           v-model="logQuery.range"
@@ -301,8 +303,6 @@ type="warning" :closable="false" show-icon class="gd-warn"
           @change="loadLogs"
 
         />
-
-        <el-input v-model="logQuery.username" placeholder="按账号筛选" clearable style="width: 240px" @keyup.enter="loadLogs" @clear="loadLogs" />
 
         <el-select v-model="logQuery.success" placeholder="全部结果" clearable style="width: 140px" @change="loadLogs">
 
