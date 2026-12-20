@@ -128,11 +128,15 @@
 
               <template #default="{ row }">
 
+              <div class="row-actions">
+
                 <el-button size="small" @click="openSwEditor(row)">编辑</el-button>
 
                 <el-button size="small" type="danger" plain @click="removeSw(row)">删除</el-button>
 
-              </template>
+              </div>
+
+            </template>
 
             </el-table-column>
 
@@ -329,11 +333,15 @@
 
               <template #default="{ row }">
 
+              <div class="row-actions">
+
                 <el-button size="small" @click="openEditor(row)">编辑</el-button>
 
                 <el-button size="small" type="danger" plain @click="remove(row)">删除</el-button>
 
-              </template>
+              </div>
+
+            </template>
 
             </el-table-column>
 

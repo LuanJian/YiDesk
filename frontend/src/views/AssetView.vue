@@ -146,25 +146,29 @@
 
         <el-table-column v-if="auth.can('assets.write')" :width="isMobile ? 130 : 280" fixed="right">
 
-          <template #default="{ row }">
+            <template #default="{ row }">
 
-            <el-button size="small" @click="openEditor(row)">编辑</el-button>
+              <div class="row-actions">
 
-            <el-button
+                <el-button size="small" @click="openEditor(row)">编辑</el-button>
 
-              v-if="row.status !== '报废' && row.status !== '闲置'"
+                <el-button
 
-              size="small"
+                  v-if="row.status !== '报废' && row.status !== '闲置'"
 
-              type="warning"
+                  size="small"
 
-              plain
+                  type="warning"
 
-              @click="recoverAsset(row)"
+                  plain
 
-            >回收</el-button>
+                  @click="recoverAsset(row)"
 
-            <el-button v-if="!isMobile" size="small" type="info" plain @click="showHistory(row)">历史</el-button>
+                >回收</el-button>
+
+                <el-button v-if="!isMobile" size="small" type="info" plain @click="showHistory(row)">历史</el-button>
+
+              </div>
 
             <el-button v-if="!isMobile" size="small" type="danger" plain @click="remove(row)">删除</el-button>
 
@@ -393,9 +397,13 @@
 
           <template #default="{ row }">
 
-            <el-button link type="primary" size="small" @click="openBomEdit(row)">编辑</el-button>
+            <div class="row-actions">
 
-            <el-button link type="danger" size="small" @click="removeBomPart(row)">删除</el-button>
+              <el-button link type="primary" size="small" @click="openBomEdit(row)">编辑</el-button>
+
+              <el-button link type="danger" size="small" @click="removeBomPart(row)">删除</el-button>
+
+            </div>
 
           </template>
 

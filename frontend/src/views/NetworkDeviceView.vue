@@ -124,9 +124,13 @@
 
             <template v-if="auth.can('devices.write')">
 
-              <el-button size="small" @click="openEditor(row)">编辑</el-button>
+              <div class="row-actions">
 
-              <el-button v-if="!isMobile" size="small" type="danger" plain @click="remove(row)">删除</el-button>
+                <el-button size="small" @click="openEditor(row)">编辑</el-button>
+
+                <el-button v-if="!isMobile" size="small" type="danger" plain @click="remove(row)">删除</el-button>
+
+              </div>
 
             </template>
 

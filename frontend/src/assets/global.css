@@ -6,6 +6,17 @@
   font-size: 12px;
 }
 
+/* 表格行内操作按钮组：各页面统一靠右，去掉 EP 按钮自带的左边距 */
+.row-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.row-actions .el-button + .el-button {
+  margin-left: 0;
+}
+
 /* 移动端弹窗宽度不超屏 */
 @media (max-width: 768px) {
   /* 侧栏默认收起，弹窗不再预留左侧避让（曾用 padding-left: 64px 导致收起后整体右偏） */

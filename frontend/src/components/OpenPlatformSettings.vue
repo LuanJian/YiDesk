@@ -87,7 +87,11 @@ type="warning" :closable="false" show-icon style="margin-bottom: 12px"
 
           <template #default="{ row }">
 
-            <el-button size="small" type="danger" plain @click="removeKey(row)">删除</el-button>
+            <div class="row-actions">
+
+              <el-button size="small" type="danger" plain @click="removeKey(row)">删除</el-button>
+
+            </div>
 
           </template>
 

@@ -103,9 +103,13 @@ type="warning" :closable="false" show-icon style="margin-bottom: 12px"
 
             <template #default="{ row }">
 
+            <div class="row-actions">
+
               <el-button size="small" type="primary" plain @click="openDetail(row)">查看更多</el-button>
 
-            </template>
+            </div>
+
+          </template>
 
           </el-table-column>
 

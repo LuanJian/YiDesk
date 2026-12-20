@@ -94,9 +94,13 @@
 
               <template #default="{ row }">
 
+              <div class="row-actions">
+
                 <el-button size="small" type="danger" plain @click="remediate(row)">整改建单</el-button>
 
-              </template>
+              </div>
+
+            </template>
 
             </el-table-column>
 
@@ -177,9 +181,13 @@
 
           <template #default="{ row }">
 
-            <el-button size="small" @click="openItem(row)">编辑</el-button>
+            <div class="row-actions">
 
-            <el-button size="small" type="danger" plain @click="removeItem(row)">删除</el-button>
+              <el-button size="small" @click="openItem(row)">编辑</el-button>
+
+              <el-button size="small" type="danger" plain @click="removeItem(row)">删除</el-button>
+
+            </div>
 
           </template>
 

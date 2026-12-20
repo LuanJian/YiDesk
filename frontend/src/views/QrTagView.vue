@@ -100,11 +100,15 @@
 
           <template #default="{ row }">
 
-            <el-button size="small" type="primary" plain @click="showQr(row)">二维码</el-button>
+            <div class="row-actions">
 
-            <el-button size="small" @click="openEditor(row)">编辑</el-button>
+              <el-button size="small" type="primary" plain @click="showQr(row)">二维码</el-button>
 
-            <el-button v-if="!isMobile" size="small" type="danger" plain @click="remove(row)">删除</el-button>
+              <el-button size="small" @click="openEditor(row)">编辑</el-button>
+
+              <el-button v-if="!isMobile" size="small" type="danger" plain @click="remove(row)">删除</el-button>
+
+            </div>
 
           </template>
 

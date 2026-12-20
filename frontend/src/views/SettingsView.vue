@@ -628,7 +628,7 @@ type="warning" :closable="false" show-icon style="margin-bottom: 12px"
 
         <div class="muted" style="font-size: 12px; margin-bottom: 12px">
 
-          PushPlus 是在钉钉 / 飞书 / 企业微信 / 邮件自建渠道之外新增的可选渠道：可与之并存（都启用则同时接收），也可只用其一；不启用 PushPlus 时对原有渠道无任何影响。
+          Token 从 <el-link type="primary" :underline="false" href="https://www.pushplus.plus" target="_blank" rel="noopener">PushPlus 官网</el-link> 获取（「一对一推送」页面，需实名认证）；不启用 PushPlus 时对原有渠道无任何影响。
 
         </div>
 
@@ -673,16 +673,24 @@ v-model="pushplusForm.token" type="password" show-password
 
           <el-form-item label="推送渠道">
 
-            <el-checkbox-group v-model="pushplusForm.channels">
+            <div v-for="g in PUSHPLUS_CHANNEL_GROUPS" :key="g.title" class="channel-group">
 
-              <el-checkbox v-for="c in PUSHPLUS_CHANNELS" :key="c.key" :value="c.key">{{ c.label }}</el-checkbox>
+              <div class="channel-group__title">{{ g.title }}</div>
 
-            </el-checkbox-group>
+              <el-checkbox-group v-model="pushplusForm.channels">
+
+                <el-checkbox v-for="c in g.items" :key="c.key" :value="c.key">{{ c.label }}</el-checkbox>
+
+              </el-checkbox-group>
+
+              <div v-if="g.note" class="muted" style="font-size: 12px; margin-top: 2px">{{ g.note }}</div>
+
+            </div>
 
             <div class="muted" style="width: 100%; font-size: 12px; margin-top: 4px">
 
               可多选，多渠道经 PushPlus 扇出（按渠道数计请求次数）；企业微信/Webhook/邮箱/QQ 需在 PushPlus
-              个人中心「渠道设置」预先创建配置编码并填到下方。短信/语音按条计费，谨慎勾选。
+              个人中心「渠道设置」预先创建配置编码并填到下方。
 
             </div>
 
@@ -742,7 +750,11 @@ v-model="pushplusForm.token" type="password" show-password
 
             <template #default="{ row }">
 
-              <el-button link type="primary" :loading="outboxRetrying === row.id" @click="retryOutbox(row)">重发</el-button>
+                <div class="row-actions">
+
+                <el-button link type="primary" :loading="outboxRetrying === row.id" @click="retryOutbox(row)">重发</el-button>
+
+              </div>
 
             </template>
 
@@ -1336,31 +1348,53 @@ const PUSHPLUS_KINDS = [
 
 ] as const
 
-// 官方渠道枚举（2026-11 文档口径）；webhook 一项覆盖钉钉/飞书/bark/Gotify 等
+// 官方渠道枚举（2026-11 文档口径）；webhook 一项覆盖钉钉/飞书/bark/Gotify 等；按 免费/付费 分组展示
 
-const PUSHPLUS_CHANNELS = [
+const PUSHPLUS_CHANNEL_GROUPS: { title: string; note?: string; items: { key: string; label: string }[] }[] = [
 
-  { key: 'wechat', label: '微信公众号' },
+  {
 
-  { key: 'app', label: '手机App' },
+    title: '免费渠道',
 
-  { key: 'extension', label: '浏览器插件/桌面端' },
+    items: [
 
-  { key: 'webhook', label: 'Webhook（钉钉/飞书/bark 等）' },
+      { key: 'wechat', label: '微信公众号' },
 
-  { key: 'cp', label: '企业微信应用' },
+      { key: 'app', label: '手机App' },
 
-  { key: 'qq', label: 'QQ 机器人' },
+      { key: 'extension', label: '浏览器插件/桌面端' },
 
-  { key: 'mail', label: '邮箱' },
+      { key: 'webhook', label: 'Webhook（钉钉/飞书/bark 等）' },
 
-  { key: 'clawbot', label: '微信 ClawBot' },
+      { key: 'cp', label: '企业微信应用' },
 
-  { key: 'cmcc', label: '移动 ClawBot' },
+      { key: 'qq', label: 'QQ 机器人' },
 
-  { key: 'sms', label: '短信（收费）' },
+      { key: 'mail', label: '邮箱' },
 
-  { key: 'voice', label: '语音（收费）' },
+      { key: 'clawbot', label: '微信 ClawBot' },
+
+      { key: 'cmcc', label: '移动 ClawBot' },
+
+    ],
+
+  },
+
+  {
+
+    title: '付费渠道',
+
+    note: '按条计费，谨慎勾选',
+
+    items: [
+
+      { key: 'sms', label: '短信' },
+
+      { key: 'voice', label: '语音' },
+
+    ],
+
+  },
 
 ] as const
 
@@ -1762,10 +1796,6 @@ async function loadSystem() {
    每行按钮数一致、列内无空白；间距由 flex gap 控制（须清除 EP 按钮自带的 12px 左边距）。
    注意：必须放在顶层，不能放进文件末尾的移动端 @media 块，否则桌面端不生效 */
 
-.row-actions { display: flex; gap: 6px; flex-wrap: wrap; }
-
-.row-actions :deep(.el-button + .el-button) { margin-left: 0 !important; }
-
 /* 操作日志归类统计条 */
 
 /* 操作日志筛选行：放不下时统计条整条换行；统计条始终靠右（同排时靠右，换行后也在行尾） */
@@ -1873,6 +1903,12 @@ async function loadSystem() {
 /* 邮件推送表单 */
 
 .smtp-host-row { display: flex; align-items: center; gap: 10px; width: 100%; }
+
+/* 推送渠道分组：标题 + 勾选 + 说明，两组之间留间距 */
+
+.channel-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; }
+
+.channel-group__title { font-weight: 600; font-size: 13px; }
 
 .mail-foot-row { display: flex; align-items: center; gap: 14px; }
 
