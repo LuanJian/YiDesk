@@ -2,62 +2,61 @@
 
   <div>
 
-    <el-alert
-type="warning" :closable="false" show-icon style="margin-bottom: 14px"
+    <ModuleCard title="工单模板" hint="按分类配置自定义字段：员工建单选择该分类时动态渲染，提交值随工单保存并在详情展示">
 
-      title="按分类配置工单模板：员工建单选择该分类时，动态渲染自定义字段（提交值随工单保存并在详情展示）。" />
+      <template #actions>
 
-    <div class="toolbar">
+        <el-button type="primary" plain size="small" @click="openEditor(null)"><el-icon><Plus /></el-icon>&nbsp;新建模板</el-button>
 
-      <el-button type="primary" plain size="small" @click="openEditor(null)"><el-icon><Plus /></el-icon>&nbsp;新建模板</el-button>
+      </template>
 
-    </div>
+      <el-table :data="templates" size="small" class="tpl-table">
 
-    <el-table :data="templates" size="small" class="tpl-table">
+        <el-table-column prop="name" label="模板名" min-width="140" />
 
-      <el-table-column prop="name" label="模板名" min-width="140" />
+        <el-table-column v-if="!isMobile" prop="category" label="分类" min-width="120" />
 
-      <el-table-column v-if="!isMobile" prop="category" label="分类" min-width="120" />
+        <el-table-column v-if="!isMobile" prop="priority" label="默认优先级" min-width="100" />
 
-      <el-table-column v-if="!isMobile" prop="priority" label="默认优先级" min-width="100" />
+        <el-table-column label="字段" :min-width="isMobile ? 90 : 220">
 
-      <el-table-column label="字段" :min-width="isMobile ? 90 : 220">
+          <template #default="{ row }">
 
-        <template #default="{ row }">
+            <el-tag v-for="f in row.fields" :key="f.key" size="small" effect="plain" style="margin-right: 4px">
 
-          <el-tag v-for="f in row.fields" :key="f.key" size="small" effect="plain" style="margin-right: 4px">
+              {{ f.label }}{{ f.required ? '*' : '' }}
 
-            {{ f.label }}{{ f.required ? '*' : '' }}
+            </el-tag>
 
-          </el-tag>
+          </template>
 
-        </template>
+        </el-table-column>
 
-      </el-table-column>
+        <el-table-column v-if="!isMobile" label="启用" min-width="70">
 
-      <el-table-column v-if="!isMobile" label="启用" min-width="70">
+          <template #default="{ row }">
 
-        <template #default="{ row }">
+            <el-tag :type="row.enabled ? 'success' : 'info'" size="small">{{ row.enabled ? '启用' : '停用' }}</el-tag>
 
-          <el-tag :type="row.enabled ? 'success' : 'info'" size="small">{{ row.enabled ? '启用' : '停用' }}</el-tag>
+          </template>
 
-        </template>
+        </el-table-column>
 
-      </el-table-column>
+        <el-table-column :width="isMobile ? 80 : 150" fixed="right">
 
-      <el-table-column :width="isMobile ? 80 : 150" fixed="right">
+          <template #default="{ row }">
 
-        <template #default="{ row }">
+            <el-button size="small" @click="openEditor(row)">编辑</el-button>
 
-          <el-button size="small" @click="openEditor(row)">编辑</el-button>
+            <el-button v-if="!isMobile" size="small" type="danger" plain @click="remove(row)">删除</el-button>
 
-          <el-button v-if="!isMobile" size="small" type="danger" plain @click="remove(row)">删除</el-button>
+          </template>
 
-        </template>
+        </el-table-column>
 
-      </el-table-column>
+      </el-table>
 
-    </el-table>
+    </ModuleCard>
 
     <!-- 编辑弹窗 -->
 
@@ -229,6 +228,8 @@ import { ElMessage } from 'element-plus'
 
 import { del, get, patch, post } from '@/api/http'
 
+import ModuleCard from '@/components/ModuleCard.vue'
+
 const isMobile = typeof window !== 'undefined' && window.matchMedia('(max-width: 768px)').matches
 
 const categories = ref<string[]>([])
@@ -340,8 +341,6 @@ async function remove(row: any) {
 </script>
 
 <style scoped>
-
-.toolbar { margin-bottom: 12px; }
 
 .fields-title { font-weight: 600; margin: 8px 0 6px; }
 

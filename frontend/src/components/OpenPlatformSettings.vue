@@ -7,19 +7,13 @@ type="warning" :closable="false" show-icon style="margin-bottom: 12px"
 
       title="Webhook：工单事件（创建/更新/解决/关闭）以 HMAC-SHA256 签名 POST 到订阅地址，失败自动重试最多 5 次；默认仅允许 https 且拒绝内网地址（config.yaml 可放开内网）。" />
 
-    <!-- 排版统一为 el-card 卡片结构（Webhook 订阅 / 只读 API Key 两块） -->
+    <!-- Webhook 订阅 / 只读 API Key / 监控告警转工单，三块均为 ModuleCard 模块卡片 -->
 
-    <el-card shadow="never" style="margin-bottom: 14px">
+    <ModuleCard title="Webhook 订阅">
 
-      <template #header>
+      <template #actions>
 
-        <div class="card-head">
-
-          <b>Webhook 订阅</b>
-
-          <el-button size="small" type="primary" plain @click="openEditor(null)"><el-icon><Plus /></el-icon>&nbsp;新建订阅</el-button>
-
-        </div>
+        <el-button size="small" type="primary" plain @click="openEditor(null)"><el-icon><Plus /></el-icon>&nbsp;新建订阅</el-button>
 
       </template>
 
@@ -67,23 +61,13 @@ type="warning" :closable="false" show-icon style="margin-bottom: 12px"
 
       </el-table>
 
-    </el-card>
+    </ModuleCard>
 
-    <el-card shadow="never">
+    <ModuleCard title="只读 API Key" hint="供 ITSM/CRM 以 X-API-Key 头调用 GET /api/open/tickets 拉取工单；明文仅创建时显示一次">
 
-      <template #header>
+      <template #actions>
 
-        <div class="card-head">
-
-          <b>只读 API Key</b>
-
-          <span class="hint">供 ITSM/CRM 以 X-API-Key 头调用 GET /api/open/tickets 拉取工单；明文仅创建时显示一次</span>
-
-          <div style="flex: 1" />
-
-          <el-button size="small" type="primary" plain @click="openKey(null)"><el-icon><Key /></el-icon>&nbsp;新建 API Key</el-button>
-
-        </div>
+        <el-button size="small" type="primary" plain @click="openKey(null)"><el-icon><Key /></el-icon>&nbsp;新建 API Key</el-button>
 
       </template>
 
@@ -111,11 +95,9 @@ type="warning" :closable="false" show-icon style="margin-bottom: 12px"
 
       </el-table>
 
-    </el-card>
+    </ModuleCard>
 
-    <el-card shadow="never" style="margin-top: 14px">
-
-      <template #header><b>监控告警转工单</b></template>
+    <ModuleCard title="监控告警转工单">
 
       <el-alert
 type="warning" :closable="false" show-icon style="margin-bottom: 12px"
@@ -178,7 +160,7 @@ type="warning" :closable="false" show-icon style="margin-bottom: 12px"
 
       </el-form>
 
-    </el-card>
+    </ModuleCard>
 
     <!-- 新建/编辑订阅 -->
 
@@ -289,6 +271,8 @@ import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
 import { del, get, patch, post, put } from '@/api/http'
+
+import ModuleCard from '@/components/ModuleCard.vue'
 
 const isMobile = typeof window !== 'undefined' && window.matchMedia('(max-width: 768px)').matches
 
@@ -551,8 +535,6 @@ async function removeKey(row: any) {
 <style scoped>
 
 .toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
-
-.card-head { display: flex; align-items: center; gap: 10px; }
 
 .hint { color: #909399; font-size: 12px; }
 

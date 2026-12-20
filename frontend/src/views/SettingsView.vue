@@ -546,45 +546,207 @@ type="warning" :closable="false" show-icon style="margin-bottom: 12px"
 
         title="渠道凭据在 config.yaml 中配置，修改后需重启服务生效。三家平台的申请步骤见 docs/DEPLOY.md「三平台接入指引」。" />
 
-      <el-row :gutter="14">
+      <ModuleCard title="渠道状态">
 
-        <el-col :span="8" v-for="ch in systemInfo.channels" :key="ch.name">
+        <el-row :gutter="14">
 
-          <el-card shadow="never" class="channel-card">
+          <el-col :span="8" v-for="ch in systemInfo.channels" :key="ch.name">
 
-            <div class="channel-head">
+            <el-card shadow="never" class="channel-card">
 
-              <b>{{ ch.display_name }}</b>
+              <div class="channel-head">
 
-              <el-tag :type="ch.ready ? 'success' : 'info'" size="small">{{ ch.ready ? '已连接' : '未连接' }}</el-tag>
+                <b>{{ ch.display_name }}</b>
+
+                <el-tag :type="ch.ready ? 'success' : 'info'" size="small">{{ ch.ready ? '已连接' : '未连接' }}</el-tag>
+
+              </div>
+
+              <div class="muted">{{ ch.mode }}</div>
+
+            </el-card>
+
+          </el-col>
+
+        </el-row>
+
+      </ModuleCard>
+
+      <ModuleCard title="系统信息">
+
+        <el-descriptions :column="2" border size="small">
+
+          <el-descriptions-item label="应用名">{{ systemInfo.app_name }}</el-descriptions-item>
+
+          <el-descriptions-item label="对外地址">{{ systemInfo.public_base_url }}</el-descriptions-item>
+
+          <el-descriptions-item label="数据库">{{ systemInfo.database_url }}</el-descriptions-item>
+
+          <el-descriptions-item label="通知队列">
+
+            <span>{{ systemInfo.outbox?.pending || 0 }} 条待投递 / {{ systemInfo.outbox?.failed || 0 }} 条失败</span>
+
+            <el-button link type="primary" style="margin-left: 8px" @click="openFailedOutbox">查看失败</el-button>
+
+          </el-descriptions-item>
+
+        </el-descriptions>
+
+      </ModuleCard>
+
+      <OpenPlatformSettings />
+
+      <!-- 邮件推送配置 -->
+
+      <ModuleCard title="邮件推送" hint="未绑定 IM 的用户将通过 SMTP 邮箱接收通知；配置后点击「发送测试」验证">
+
+        <el-form label-width="110px" size="small">
+
+          <!-- SMTP 服务器输入框与下方字段等宽；端口/启用/保存/测试右置同行 -->
+
+          <el-form-item label="SMTP 服务器">
+
+            <div class="smtp-host-row">
+
+              <el-input v-model="mailForm.smtp_host" placeholder="smtp.company.com" style="width: 340px" />
+
+              <el-input-number v-model="mailForm.smtp_port" :min="1" :max="65535" style="width: 130px" controls-position="right" />
+
+              <el-checkbox v-model="mailForm.use_tls">SSL/TLS</el-checkbox>
+
+              <el-divider direction="vertical" />
+
+              <span class="muted">启用邮件</span>
+
+              <el-switch v-model="mailForm.enabled" />
+
+              <el-button type="primary" :loading="mailSaving" @click="saveMail">保存配置</el-button>
+
+              <el-button :loading="mailTesting" @click="testMail">发送测试</el-button>
 
             </div>
 
-            <div class="muted">{{ ch.mode }}</div>
+          </el-form-item>
 
-          </el-card>
+          <el-form-item label="发件账号">
 
-        </el-col>
+            <el-input v-model="mailForm.username" placeholder="it-helpdesk@company.com" style="width: 340px" />
 
-      </el-row>
+            <span class="muted" style="margin-left: 10px">登录 SMTP 服务器所用账号，通常为邮箱地址</span>
 
-      <el-descriptions :column="2" border size="small" style="margin-top: 14px">
+          </el-form-item>
 
-        <el-descriptions-item label="应用名">{{ systemInfo.app_name }}</el-descriptions-item>
+          <el-form-item label="密码/授权码">
 
-        <el-descriptions-item label="对外地址">{{ systemInfo.public_base_url }}</el-descriptions-item>
+            <el-input v-model="mailForm.password" type="password" show-password :placeholder="mailForm.has_password ? '已配置，留空保留' : '邮箱密码或 SMTP 授权码'" style="width: 340px" />
 
-        <el-descriptions-item label="数据库">{{ systemInfo.database_url }}</el-descriptions-item>
+          </el-form-item>
 
-        <el-descriptions-item label="通知队列">
+          <el-form-item label="发件地址">
 
-          <span>{{ systemInfo.outbox?.pending || 0 }} 条待投递 / {{ systemInfo.outbox?.failed || 0 }} 条失败</span>
+            <el-input v-model="mailForm.from_addr" placeholder="默认与发件账号相同，可留空" style="width: 340px" />
 
-          <el-button link type="primary" style="margin-left: 8px" @click="openFailedOutbox">查看失败</el-button>
+            <span class="muted" style="margin-left: 10px">收件人看到的发件邮箱（与发件账号不同时才需填写）</span>
 
-        </el-descriptions-item>
+          </el-form-item>
 
-      </el-descriptions>
+        </el-form>
+
+      </ModuleCard>
+
+      <!-- PushPlus 全平台推送配置（自建渠道之外的可选新增渠道，可并存使用） -->
+
+      <ModuleCard title="PushPlus 全平台推送" hint="一次对接全平台收通知：token 从 pushplus.plus「一对一推送」获取，需实名认证；接收人邮箱字段填 PushPlus 用户标识，消息额度详见平台官网，请勾选消息推送范围。">
+
+        <div class="muted" style="font-size: 12px; margin-bottom: 12px">
+
+          PushPlus 是在钉钉 / 飞书 / 企业微信 / 邮件自建渠道之外新增的可选渠道：可与之并存（都启用则同时接收），也可只用其一；不启用 PushPlus 时对原有渠道无任何影响。
+
+        </div>
+
+        <el-form label-width="110px" size="small">
+
+          <el-form-item label="Token">
+
+            <div class="smtp-host-row">
+
+              <el-input
+v-model="pushplusForm.token" type="password" show-password
+
+                :placeholder="pushplusForm.token_masked ? `已配置：${pushplusForm.token_masked}，留空保留` : 'PushPlus 官网获取'" style="width: 340px" />
+
+              <span class="muted">启用推送</span>
+
+              <el-switch v-model="pushplusForm.enabled" />
+
+              <el-button type="primary" :loading="pushplusSaving" @click="savePushplus">保存配置</el-button>
+
+              <el-button :loading="pushplusTesting" @click="testPushplus">发送测试</el-button>
+
+            </div>
+
+          </el-form-item>
+
+          <el-form-item label="推送范围">
+
+            <el-checkbox-group v-model="pushplusForm.kinds">
+
+              <el-checkbox v-for="k in PUSHPLUS_KINDS" :key="k.key" :value="k.key">{{ k.label }}</el-checkbox>
+
+            </el-checkbox-group>
+
+            <div class="muted" style="width: 100%; font-size: 12px; margin-top: 4px">
+
+              仅勾选的类型会推送（IM/邮件不受影响）；日报、许可预警等运营类消息不推送。默认只推加急与 SLA 超时。
+
+            </div>
+
+          </el-form-item>
+
+          <el-form-item label="推送渠道">
+
+            <el-checkbox-group v-model="pushplusForm.channels">
+
+              <el-checkbox v-for="c in PUSHPLUS_CHANNELS" :key="c.key" :value="c.key">{{ c.label }}</el-checkbox>
+
+            </el-checkbox-group>
+
+            <div class="muted" style="width: 100%; font-size: 12px; margin-top: 4px">
+
+              可多选，多渠道经 PushPlus 扇出（按渠道数计请求次数）；企业微信/Webhook/邮箱/QQ 需在 PushPlus
+              个人中心「渠道设置」预先创建配置编码并填到下方。短信/语音按条计费，谨慎勾选。
+
+            </div>
+
+          </el-form-item>
+
+          <el-form-item label="渠道编码">
+
+            <el-input v-model="pushplusForm.option" placeholder="cp/webhook/mail/qq 的配置编码；多渠道逗号分隔，不用的留空占位（如 ,config1,）" style="width: 560px" />
+
+          </el-form-item>
+
+          <el-form-item label="内容模板">
+
+            <el-radio-group v-model="pushplusForm.template">
+
+              <el-radio value="html">HTML</el-radio>
+
+              <el-radio value="txt">纯文本</el-radio>
+
+              <el-radio value="markdown">Markdown</el-radio>
+
+              <el-radio value="json">JSON</el-radio>
+
+            </el-radio-group>
+
+          </el-form-item>
+
+        </el-form>
+
+      </ModuleCard>
+
+      <!-- 失败通知明细（挂在页签末尾，不影响卡片排版） -->
 
       <el-dialog v-model="outboxVisible" title="失败通知" :width="isMobile ? '100%' : 880">
 
@@ -600,7 +762,7 @@ type="warning" :closable="false" show-icon style="margin-bottom: 12px"
 
           <el-table-column v-if="!isMobile" prop="receiver_id" label="接收人" min-width="140" show-overflow-tooltip />
 
-          <el-table-column prop="ticket_no" :label="isMobile ? '工单' : '工单'" :width="isMobile ? 130 : 150" show-overflow-tooltip />
+          <el-table-column prop="ticket_no" label="工单" :width="isMobile ? 130 : 150" show-overflow-tooltip />
 
           <el-table-column prop="title" label="标题" :min-width="isMobile ? 90 : 160" show-overflow-tooltip />
 
@@ -621,170 +783,6 @@ type="warning" :closable="false" show-icon style="margin-bottom: 12px"
         </el-table>
 
       </el-dialog>
-
-      <el-divider style="margin: 16px 0" />
-
-      <OpenPlatformSettings />
-
-      <!-- 邮件推送配置 -->
-
-      <el-divider style="margin: 16px 0" />
-
-      <h4 style="margin: 0 0 12px">邮件推送</h4>
-
-      <el-alert
-type="warning" :closable="false" show-icon style="margin-bottom: 12px"
-
-        title="未绑定 IM 的用户将通过 SMTP 邮箱接收通知；配置后点击「发送测试」验证。" />
-
-      <el-form label-width="110px" size="small">
-
-        <!-- SMTP 服务器输入框与下方字段等宽；端口/启用/保存/测试右置同行 -->
-
-        <el-form-item label="SMTP 服务器">
-
-          <div class="smtp-host-row">
-
-            <el-input v-model="mailForm.smtp_host" placeholder="smtp.company.com" style="width: 340px" />
-
-            <el-input-number v-model="mailForm.smtp_port" :min="1" :max="65535" style="width: 130px" controls-position="right" />
-
-            <el-checkbox v-model="mailForm.use_tls">SSL/TLS</el-checkbox>
-
-            <el-divider direction="vertical" />
-
-            <span class="muted">启用邮件</span>
-
-            <el-switch v-model="mailForm.enabled" />
-
-            <el-button type="primary" :loading="mailSaving" @click="saveMail">保存配置</el-button>
-
-            <el-button :loading="mailTesting" @click="testMail">发送测试</el-button>
-
-          </div>
-
-        </el-form-item>
-
-        <el-form-item label="发件账号">
-
-          <el-input v-model="mailForm.username" placeholder="it-helpdesk@company.com" style="width: 340px" />
-
-          <span class="muted" style="margin-left: 10px">登录 SMTP 服务器所用账号，通常为邮箱地址</span>
-
-        </el-form-item>
-
-        <el-form-item label="密码/授权码">
-
-          <el-input v-model="mailForm.password" type="password" show-password :placeholder="mailForm.has_password ? '已配置，留空保留' : '邮箱密码或 SMTP 授权码'" style="width: 340px" />
-
-        </el-form-item>
-
-        <el-form-item label="发件地址">
-
-          <el-input v-model="mailForm.from_addr" placeholder="默认与发件账号相同，可留空" style="width: 340px" />
-
-          <span class="muted" style="margin-left: 10px">收件人看到的发件邮箱（与发件账号不同时才需填写）</span>
-
-        </el-form-item>
-
-      </el-form>
-
-      <!-- PushPlus 全平台推送配置（自建渠道之外的可选新增渠道，可并存使用） -->
-
-      <el-divider style="margin: 16px 0" />
-
-      <h4 style="margin: 0 0 12px">PushPlus 全平台推送</h4>
-
-      <el-alert
-type="warning" :closable="false" show-icon style="margin-bottom: 12px"
-
-        title="一次对接全平台收通知：token 从 pushplus.plus「一对一推送」获取，需实名认证；接收人邮箱字段填 PushPlus 用户标识，消息额度详见平台官网，请勾选消息推送范围。" />
-
-      <div class="muted" style="font-size: 12px; margin: -6px 0 12px 2px">
-
-        PushPlus 是在钉钉 / 飞书 / 企业微信 / 邮件自建渠道之外新增的可选渠道：可与之并存（都启用则同时接收），也可只用其一；不启用 PushPlus 时对原有渠道无任何影响。
-
-      </div>
-
-      <el-form label-width="110px" size="small">
-
-        <el-form-item label="Token">
-
-          <div class="smtp-host-row">
-
-            <el-input
-v-model="pushplusForm.token" type="password" show-password
-
-              :placeholder="pushplusForm.token_masked ? `已配置：${pushplusForm.token_masked}，留空保留` : 'PushPlus 官网获取'" style="width: 340px" />
-
-            <span class="muted">启用推送</span>
-
-            <el-switch v-model="pushplusForm.enabled" />
-
-            <el-button type="primary" :loading="pushplusSaving" @click="savePushplus">保存配置</el-button>
-
-            <el-button :loading="pushplusTesting" @click="testPushplus">发送测试</el-button>
-
-          </div>
-
-        </el-form-item>
-
-        <el-form-item label="推送范围">
-
-          <el-checkbox-group v-model="pushplusForm.kinds">
-
-            <el-checkbox v-for="k in PUSHPLUS_KINDS" :key="k.key" :value="k.key">{{ k.label }}</el-checkbox>
-
-          </el-checkbox-group>
-
-          <div class="muted" style="width: 100%; font-size: 12px; margin-top: 4px">
-
-            仅勾选的类型会推送（IM/邮件不受影响）；日报、许可预警等运营类消息不推送。默认只推加急与 SLA 超时。
-
-          </div>
-
-        </el-form-item>
-
-        <el-form-item label="推送渠道">
-
-          <el-checkbox-group v-model="pushplusForm.channels">
-
-            <el-checkbox v-for="c in PUSHPLUS_CHANNELS" :key="c.key" :value="c.key">{{ c.label }}</el-checkbox>
-
-          </el-checkbox-group>
-
-          <div class="muted" style="width: 100%; font-size: 12px; margin-top: 4px">
-
-            可多选，多渠道经 PushPlus 扇出（按渠道数计请求次数）；企业微信/Webhook/邮箱/QQ 需在 PushPlus
-            个人中心「渠道设置」预先创建配置编码并填到下方。短信/语音按条计费，谨慎勾选。
-
-          </div>
-
-        </el-form-item>
-
-        <el-form-item label="渠道编码">
-
-          <el-input v-model="pushplusForm.option" placeholder="cp/webhook/mail/qq 的配置编码；多渠道逗号分隔，不用的留空占位（如 ,config1,）" style="width: 560px" />
-
-        </el-form-item>
-
-        <el-form-item label="内容模板">
-
-          <el-radio-group v-model="pushplusForm.template">
-
-            <el-radio value="html">HTML</el-radio>
-
-            <el-radio value="txt">纯文本</el-radio>
-
-            <el-radio value="markdown">Markdown</el-radio>
-
-            <el-radio value="json">JSON</el-radio>
-
-          </el-radio-group>
-
-        </el-form-item>
-
-      </el-form>
 
     </el-tab-pane>
 
@@ -939,6 +937,8 @@ import TemplateSettings from '@/components/TemplateSettings.vue'
 import OpenPlatformSettings from '@/components/OpenPlatformSettings.vue'
 
 import BackupSettings from '@/components/BackupSettings.vue'
+
+import ModuleCard from '@/components/ModuleCard.vue'
 
 import { useAuthStore } from '@/stores/auth'
 

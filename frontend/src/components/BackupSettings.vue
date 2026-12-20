@@ -5,21 +5,15 @@
     <el-alert
 type="warning" :closable="false" show-icon style="margin-bottom: 12px"
 
-      title="备份文件包含全部业务数据与账号信息，请妥善保管。恢复为覆盖式操作：JSON 数据包在线重建（不含附件文件）；SQLite 整库包含附件但恢复后需重启服务。" />
+      title="备份文件包含全部业务数据与账号信息，请妥善保管。" />
 
     <!-- 定时计划 -->
 
-    <el-card shadow="never" class="block">
+    <ModuleCard title="定时备份计划">
 
-      <template #header>
+      <template #actions>
 
-        <div class="row" style="justify-content: space-between">
-
-          <b>定时备份计划</b>
-
-          <el-button type="primary" plain size="small" @click="openPlan(null)"><el-icon><Plus /></el-icon>&nbsp;新增计划</el-button>
-
-        </div>
+        <el-button type="primary" plain size="small" @click="openPlan(null)"><el-icon><Plus /></el-icon>&nbsp;新增计划</el-button>
 
       </template>
 
@@ -85,15 +79,13 @@ type="warning" :closable="false" show-icon style="margin-bottom: 12px"
 
       </el-table>
 
-    </el-card>
+    </ModuleCard>
 
     <!-- 立即备份 -->
 
-    <el-card shadow="never" class="block">
+    <ModuleCard title="立即备份">
 
       <div class="row">
-
-        <span class="label">立即备份：</span>
 
         <el-radio-group v-model="runFormat">
 
@@ -127,21 +119,15 @@ type="warning" :closable="false" show-icon style="margin-bottom: 12px"
 
       <div class="hint">上传恢复：.json 在线重建数据（无需重启）；.zip 覆盖整库与附件（需重启服务）。恢复/导入为覆盖式操作，请先立即备份当前数据。</div>
 
-    </el-card>
+    </ModuleCard>
 
     <!-- 远程备份目标（FTPS / SMB，均为加密传输） -->
 
-    <el-card shadow="never" class="block">
+    <ModuleCard title="远程备份目标">
 
-      <template #header>
+      <template #actions>
 
-        <div class="row" style="justify-content: space-between">
-
-          <b>远程备份目标</b>
-
-          <el-button type="primary" plain size="small" @click="openTarget(null)"><el-icon><Plus /></el-icon>&nbsp;新增目标</el-button>
-
-        </div>
+        <el-button type="primary" plain size="small" @click="openTarget(null)"><el-icon><Plus /></el-icon>&nbsp;新增目标</el-button>
 
       </template>
 
@@ -204,21 +190,15 @@ type="info" :closable="false" show-icon style="margin-bottom: 10px"
 
       </el-table>
 
-    </el-card>
+    </ModuleCard>
 
     <!-- 备份文件 -->
 
-    <el-card shadow="never" class="block">
+    <ModuleCard title="备份文件（data/backups/）">
 
-      <template #header>
+      <template #actions>
 
-        <div class="row" style="justify-content: space-between">
-
-          <b>备份文件（data/backups/）</b>
-
-          <el-button size="small" @click="load">刷新</el-button>
-
-        </div>
+        <el-button size="small" @click="load">刷新</el-button>
 
       </template>
 
@@ -272,7 +252,7 @@ type="info" :closable="false" show-icon style="margin-bottom: 10px"
 
       </el-table>
 
-    </el-card>
+    </ModuleCard>
 
     <!-- 计划编辑 -->
 
@@ -460,6 +440,8 @@ import { onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
 import { del, get, patch, post } from '@/api/http'
+
+import ModuleCard from '@/components/ModuleCard.vue'
 
 const isMobile = typeof window !== 'undefined' && window.matchMedia('(max-width: 768px)').matches
 
@@ -954,11 +936,7 @@ async function runPlan(row: any) {
 
 <style scoped>
 
-.block { margin-bottom: 14px; }
-
 .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-
-.label { font-size: 13px; color: #606266; }
 
 .hint { color: #909399; font-size: 12px; margin-top: 6px; }
 

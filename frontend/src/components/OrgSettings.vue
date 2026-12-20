@@ -11,31 +11,25 @@ type="warning" :closable="false" show-icon style="margin-bottom: 12px"
 
       <el-col v-for="col in columns" :key="col.type" :span="24">
 
-        <el-card shadow="never" class="org-card">
+        <ModuleCard :title="col.label">
 
-          <template #header>
+          <template #actions>
 
-            <div class="org-head">
+            <el-input
 
-              <b>{{ col.label }}</b>
+              v-model="col.draft" size="small" :placeholder="`新增${col.label}名称`"
 
-              <el-input
+              style="width: 200px" @keyup.enter="add(col)"
 
-                v-model="col.draft" size="small" :placeholder="`新增${col.label}名称`"
+            >
 
-                style="width: 200px" @keyup.enter="add(col)"
+              <template #append>
 
-              >
+                <el-button @click="add(col)">添加</el-button>
 
-                <template #append>
+              </template>
 
-                  <el-button @click="add(col)">添加</el-button>
-
-                </template>
-
-              </el-input>
-
-            </div>
+            </el-input>
 
           </template>
 
@@ -53,7 +47,7 @@ type="warning" :closable="false" show-icon style="margin-bottom: 12px"
 
           </div>
 
-        </el-card>
+        </ModuleCard>
 
       </el-col>
 
@@ -70,6 +64,7 @@ import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
 import { del, get, post } from '@/api/http'
+import ModuleCard from '@/components/ModuleCard.vue'
 
 const items = ref<any[]>([])
 
@@ -148,10 +143,6 @@ async function remove(t: any) {
 </script>
 
 <style scoped>
-
-.org-card { margin-bottom: 14px; }
-
-.org-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 
 .org-tags { display: flex; flex-wrap: wrap; gap: 8px; min-height: 32px; }
 

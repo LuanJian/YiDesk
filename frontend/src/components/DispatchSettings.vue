@@ -9,19 +9,9 @@ type="warning" :closable="false" show-icon style="margin-bottom: 14px"
 
       :title="`智能分派${info.dispatch_auto_assign ? '已开启' : '未开启'}（config.yaml: dispatch.auto_assign），建单时按「分类规则 → 值班表」顺序自动指派工程师`" />
 
-    <!-- 分类分派规则（卡片框选，与数据备份页模块风格一致） -->
+    <!-- 分类分派规则（模块卡片，外框与按钮版式统一见 ModuleCard） -->
 
-    <el-card shadow="never" class="block">
-
-      <template #header>
-
-        <div class="row" style="justify-content: space-between">
-
-          <b>分类分派规则（选择工程师，勾选其负责的分类）</b>
-
-        </div>
-
-      </template>
+    <ModuleCard title="分类分派规则（选择工程师，勾选其负责的分类）">
 
       <div class="assign-editor">
 
@@ -97,21 +87,15 @@ type="warning" :closable="false" show-icon style="margin-bottom: 14px"
 
       </el-table>
 
-    </el-card>
+    </ModuleCard>
 
-    <!-- 关键词派单规则（卡片框选） -->
+    <!-- 关键词派单规则 -->
 
-    <el-card shadow="never" class="block">
+    <ModuleCard title="关键词派单规则（标题/描述命中 → 直派工程师或改判分类，优先于分类规则）">
 
-      <template #header>
+      <template #actions>
 
-        <div class="row" style="justify-content: space-between">
-
-          <b>关键词派单规则（标题/描述命中 → 直派工程师或改判分类，优先于分类规则）</b>
-
-          <el-button size="small" type="primary" plain @click="addKeywordRow"><el-icon><Plus /></el-icon>&nbsp;新增规则</el-button>
-
-        </div>
+        <el-button size="small" type="primary" plain @click="addKeywordRow"><el-icon><Plus /></el-icon>&nbsp;新增规则</el-button>
 
       </template>
 
@@ -187,21 +171,15 @@ type="warning" :closable="false" show-icon style="margin-bottom: 14px"
 
     </el-table>
 
-    </el-card>
+    </ModuleCard>
 
-    <!-- 组织架构路由（卡片框选） -->
+    <!-- 组织架构路由 -->
 
-    <el-card shadow="never" class="block">
+    <ModuleCard title="组织架构路由（提单部门 → 工程师池，优先于分类规则）">
 
-      <template #header>
+      <template #actions>
 
-        <div class="row" style="justify-content: space-between">
-
-          <b>组织架构路由（提单部门 → 工程师池，优先于分类规则）</b>
-
-          <el-button size="small" type="primary" plain @click="addDeptRouteRow"><el-icon><Plus /></el-icon>&nbsp;新增路由</el-button>
-
-        </div>
+        <el-button size="small" type="primary" plain @click="addDeptRouteRow"><el-icon><Plus /></el-icon>&nbsp;新增路由</el-button>
 
       </template>
 
@@ -257,21 +235,11 @@ type="warning" :closable="false" show-icon style="margin-bottom: 14px"
 
     </el-table>
 
-    </el-card>
+    </ModuleCard>
 
-    <!-- 值班表（卡片框选） -->
+    <!-- 值班表 -->
 
-    <el-card shadow="never" class="block">
-
-      <template #header>
-
-        <div class="row" style="justify-content: space-between">
-
-          <b>值班表（无分类规则时按当日值班轮询）</b>
-
-        </div>
-
-      </template>
+    <ModuleCard title="值班表（无分类规则时按当日值班轮询）">
 
     <el-table :data="dutyRules" size="small" class="dispatch-table">
 
@@ -293,7 +261,7 @@ type="warning" :closable="false" show-icon style="margin-bottom: 14px"
 
     </el-table>
 
-    </el-card>
+    </ModuleCard>
 
   </div>
 
@@ -305,7 +273,7 @@ import { computed, onMounted, ref } from 'vue'
 
 import { ElMessage } from 'element-plus'
 
-import { Plus } from '@element-plus/icons-vue'
+import ModuleCard from '@/components/ModuleCard.vue'
 
 import { get, patch, post, put, del } from '@/api/http'
 
@@ -556,14 +524,6 @@ async function saveDuty(row: any) {
 </script>
 
 <style scoped>
-
-h4 { margin: 4px 0 10px; color: #303133; }
-
-/* 模块卡片：各功能方块框选，与数据备份页模块风格一致 */
-
-.block { margin-bottom: 14px; }
-
-.block :deep(.el-card__header) { padding: 10px 14px; }
 
 .assign-editor { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 8px; }
 
