@@ -667,17 +667,25 @@ v-model="pushplusForm.token" type="password" show-password
 
           <el-form-item label="推送渠道">
 
-            <div v-for="g in PUSHPLUS_CHANNEL_GROUPS" :key="g.title" class="channel-group">
+            <div class="channel-groups">
 
-              <div class="channel-group__title">{{ g.title }}</div>
+              <div v-for="g in PUSHPLUS_CHANNEL_GROUPS" :key="g.title" class="channel-group">
 
-              <el-checkbox-group v-model="pushplusForm.channels">
+                <div class="channel-group__title">
 
-                <el-checkbox v-for="c in g.items" :key="c.key" :value="c.key">{{ c.label }}</el-checkbox>
+                  {{ g.title }}
 
-              </el-checkbox-group>
+                  <span v-if="g.note" class="muted" style="font-weight: 400">{{ g.note }}</span>
 
-              <div v-if="g.note" class="muted" style="font-size: 12px; margin-top: 2px">{{ g.note }}</div>
+                </div>
+
+                <el-checkbox-group v-model="pushplusForm.channels" class="channel-group__items">
+
+                  <el-checkbox v-for="c in g.items" :key="c.key" :value="c.key" class="channel-group__item">{{ c.label }}</el-checkbox>
+
+                </el-checkbox-group>
+
+              </div>
 
             </div>
 
@@ -1898,11 +1906,17 @@ async function loadSystem() {
 
 .smtp-host-row { display: flex; align-items: center; gap: 10px; width: 100%; }
 
-/* 推送渠道分组：标题 + 勾选 + 说明，两组之间留间距 */
+/* 推送渠道：免费/付费两列列表，每列渠道逐行竖排；移动端堆叠 */
 
-.channel-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; }
+.channel-groups { display: flex; gap: 24px; align-items: flex-start; }
 
-.channel-group__title { font-weight: 600; font-size: 13px; }
+.channel-group { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+
+.channel-group__title { font-weight: 600; font-size: 13px; margin-bottom: 2px; }
+
+.channel-group__items { display: flex; flex-direction: column; gap: 6px; }
+
+.channel-group__item { width: 100%; }
 
 .mail-foot-row { display: flex; align-items: center; gap: 14px; }
 
@@ -1910,6 +1924,8 @@ async function loadSystem() {
 @media (max-width: 768px) {
 
   .settings { padding: 10px; }
+
+  .channel-groups { flex-direction: column; gap: 14px; }
 
   .toolbar { flex-wrap: wrap; }
 
