@@ -626,12 +626,6 @@ type="warning" :closable="false" show-icon style="margin-bottom: 12px"
 
       <ModuleCard title="PushPlus 全平台推送" hint="一次对接全平台收通知：token 从 pushplus.plus「一对一推送」获取，需实名认证；接收人邮箱字段填 PushPlus 用户标识，消息额度详见平台官网，请勾选消息推送范围。">
 
-        <div class="muted" style="font-size: 12px; margin-bottom: 12px">
-
-          Token 从 <el-link type="primary" :underline="false" href="https://www.pushplus.plus" target="_blank" rel="noopener">PushPlus 官网</el-link> 获取（「一对一推送」页面，需实名认证）；不启用 PushPlus 时对原有渠道无任何影响。
-
-        </div>
-
         <el-form label-width="110px" size="small">
 
           <el-form-item label="Token">
