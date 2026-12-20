@@ -286,7 +286,7 @@
 
               <el-button
 
-                v-if="canEditComment(ev)" size="small" text type="primary"
+                v-if="canEditComment(ev)" size="small"
 
                 style="margin-left: auto" @click="openEditComment(ev)"
 

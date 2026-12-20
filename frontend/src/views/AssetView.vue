@@ -50,7 +50,7 @@
 
         </el-button>
 
-        <el-button v-if="auth.can('assets.write')" type="primary" plain @click="openEditor(null)">
+        <el-button v-if="auth.can('assets.write')" type="primary" plain size="small" @click="openEditor(null)">
 
           <el-icon style="margin-right: 4px"><Plus /></el-icon>登记资产
 
@@ -381,7 +381,7 @@
 
         <el-button v-if="auth.can('assets.write')" type="primary" plain size="small" @click="openBomEdit(null)"><el-icon><Plus /></el-icon>&nbsp;新增部件</el-button>
 
-        <el-button size="small" @click="loadBom(bomAsset.id)">刷新</el-button>
+        <el-button size="small" plain @click="loadBom(bomAsset.id)">刷新</el-button>
 
       </div>
 
@@ -399,9 +399,9 @@
 
             <div class="row-actions">
 
-              <el-button link type="primary" size="small" @click="openBomEdit(row)">编辑</el-button>
+              <el-button size="small" @click="openBomEdit(row)">编辑</el-button>
 
-              <el-button link type="danger" size="small" @click="removeBomPart(row)">删除</el-button>
+              <el-button size="small" type="danger" plain @click="removeBomPart(row)">删除</el-button>
 
             </div>
 
@@ -445,7 +445,7 @@
 
           <el-input v-model="p.sn" placeholder="序列号 SN（选填）" style="width: 190px; flex-shrink: 0" />
 
-          <el-button text type="danger" @click="removePartRow(i)">删</el-button>
+          <el-button size="small" type="danger" plain @click="removePartRow(i)">删除</el-button>
 
         </div>
 

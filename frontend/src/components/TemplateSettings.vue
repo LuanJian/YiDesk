@@ -198,7 +198,7 @@
 
           <template #default="{ $index }">
 
-            <el-button size="small" type="danger" plain @click="form.fields.splice($index, 1)">删</el-button>
+            <el-button size="small" type="danger" plain @click="form.fields.splice($index, 1)">删除</el-button>
 
           </template>
 
@@ -206,7 +206,7 @@
 
       </el-table>
 
-      <el-button size="small" text type="primary" style="margin-top: 8px" @click="addField"><el-icon><Plus /></el-icon>&nbsp;添加字段</el-button>
+      <el-button size="small" type="primary" plain style="margin-top: 8px" @click="addField"><el-icon><Plus /></el-icon>&nbsp;添加字段</el-button>
 
       <template #footer>
 

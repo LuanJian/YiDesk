@@ -16,7 +16,7 @@
 
           <div style="flex: 1" />
 
-          <el-button v-if="!isMobile" type="primary" plain @click="openEditor(null)">
+          <el-button v-if="!isMobile" type="primary" plain size="small" @click="openEditor(null)">
 
             <el-icon style="margin-right: 4px"><Plus /></el-icon>新增会议室
 
@@ -255,7 +255,7 @@ v-if="inspectionOverdue(r)" type="danger" size="small" effect="plain"
 
             </el-dropdown>
 
-            <el-button v-if="!isMobile" size="small" type="primary" plain @click="openEditor(r)">编辑</el-button>
+            <el-button v-if="!isMobile" size="small" @click="openEditor(r)">编辑</el-button>
 
             <el-button v-if="!isMobile" size="small" type="danger" plain @click="remove(r)">删除</el-button>
 
@@ -316,11 +316,11 @@ v-if="inspectionOverdue(r)" type="danger" size="small" effect="plain"
 
               </el-select>
 
-              <el-button size="small" text type="danger" @click="form.equipment_list.splice(i, 1)">删除</el-button>
+              <el-button size="small" type="danger" plain @click="form.equipment_list.splice(i, 1)">删除</el-button>
 
             </div>
 
-            <el-button size="small" plain @click="form.equipment_list.push({ name: '', count: 1, status: '正常' })">
+            <el-button size="small" type="primary" plain @click="form.equipment_list.push({ name: '', count: 1, status: '正常' })">
 
               <el-icon style="margin-right: 4px"><Plus /></el-icon>添加设备
 
@@ -412,7 +412,7 @@ v-if="inspectionOverdue(r)" type="danger" size="small" effect="plain"
 
           <span class="bk-booker">{{ b.booker?.name }}</span>
 
-          <el-button size="small" text type="danger" @click="cancelBooking(b)">取消</el-button>
+          <el-button size="small" type="danger" plain @click="cancelBooking(b)">取消</el-button>
 
         </div>
 

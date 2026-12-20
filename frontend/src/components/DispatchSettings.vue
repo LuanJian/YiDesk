@@ -81,7 +81,7 @@ type="warning" :closable="false" show-icon style="margin-bottom: 14px"
 
             <div class="row-actions">
 
-              <el-button size="small" type="primary" plain @click="editEngineer(row.id)">编辑</el-button>
+              <el-button size="small" @click="editEngineer(row.id)">编辑</el-button>
 
             </div>
 
@@ -233,7 +233,7 @@ type="warning" :closable="false" show-icon style="margin-bottom: 14px"
 
             <el-button size="small" type="primary" plain @click="saveDeptRoute(row)">保存</el-button>
 
-            <el-button v-if="row.id" size="small" type="danger" plain @click="removeDeptRoute(row)">删</el-button>
+            <el-button v-if="row.id" size="small" type="danger" plain @click="removeDeptRoute(row)">删除</el-button>
 
           </div>
 

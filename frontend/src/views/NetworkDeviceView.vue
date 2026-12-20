@@ -48,7 +48,7 @@
 
         </el-button>
 
-        <el-button v-if="auth.can('devices.write')" type="primary" plain @click="openEditor(null)">
+        <el-button v-if="auth.can('devices.write')" type="primary" plain size="small" @click="openEditor(null)">
 
           <el-icon style="margin-right: 4px"><Plus /></el-icon>登记设备
 

@@ -96,7 +96,7 @@
 
             <span>预约情况（未来 14 天）</span>
 
-            <el-button size="small" text type="primary" @click="load">刷新</el-button>
+            <el-button size="small" plain @click="load">刷新</el-button>
 
           </template>
 
@@ -126,7 +126,7 @@
 
                 <el-button v-if="bookingPhase(b) === 'ongoing'" size="small" text type="warning" @click="endBooking(b)">提前结束</el-button>
 
-                <el-button v-else-if="bookingPhase(b) === 'upcoming'" size="small" text type="danger" @click="cancelBooking(b)">取消</el-button>
+                <el-button v-else-if="bookingPhase(b) === 'upcoming'" size="small" type="danger" plain @click="cancelBooking(b)">取消</el-button>
 
               </template>
 
@@ -320,7 +320,7 @@
 
           <span>{{ ticketListTitle }}</span>
 
-          <el-button size="small" text type="primary" @click="load">刷新</el-button>
+          <el-button size="small" plain @click="load">刷新</el-button>
 
         </template>
 

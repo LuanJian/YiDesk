@@ -60,7 +60,7 @@
 
             <div style="flex: 1" />
 
-            <el-button v-if="auth.isAdmin" type="primary" plain @click="openSwEditor(null)">
+            <el-button v-if="auth.isAdmin" type="primary" plain size="small" @click="openSwEditor(null)">
 
               <el-icon style="margin-right: 4px"><Plus /></el-icon>登记软件
 
@@ -269,7 +269,7 @@
 
             <div style="flex: 1" />
 
-            <el-button v-if="auth.isAdmin" type="primary" plain @click="openEditor(null)">
+            <el-button v-if="auth.isAdmin" type="primary" plain size="small" @click="openEditor(null)">
 
               <el-icon style="margin-right: 4px"><Plus /></el-icon>登记许可
 

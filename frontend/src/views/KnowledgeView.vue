@@ -30,7 +30,7 @@
 
         <div style="flex: 1" />
 
-        <el-button v-if="auth.isStaff" type="primary" plain @click="openEditor(null)">
+        <el-button v-if="auth.isStaff" type="primary" plain size="small" @click="openEditor(null)">
 
           <el-icon style="margin-right: 4px"><Plus /></el-icon>新建文章
 
