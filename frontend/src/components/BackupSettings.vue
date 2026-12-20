@@ -322,13 +322,13 @@ type="info" :closable="false" show-icon style="margin-bottom: 10px"
 
         <el-form-item label="备份到远端">
 
-          <el-select v-model="planForm.target_id" clearable placeholder="不推送（仅本地）" style="width: 220px">
+          <el-select v-model="planForm.target_id" clearable placeholder="不推送（仅本地）" style="width: 180px">
 
             <el-option v-for="t in targets" :key="t.id" :label="`${t.name}（${protocolLabel(t.protocol)}）`" :value="t.id" />
 
           </el-select>
 
-          <div class="hint">产出后自动推送到所选远端目标</div>
+          <span class="hint" style="margin-left: 8px">产出后自动推送到所选远端目标</span>
 
         </el-form-item>
 
