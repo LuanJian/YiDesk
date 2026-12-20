@@ -110,6 +110,10 @@ def get_sla_rules(db: Session = Depends(get_db), _: User = Depends(require_staff
 
     rules = list(db.scalars(select(SlaRule).order_by(SlaRule.id)).all())
 
+    # 按优先级顺序（low → medium → high → urgent）显示，而非按插入顺序
+
+    rules.sort(key=lambda r: PRIORITIES.index(r.priority) if r.priority in PRIORITIES else len(PRIORITIES))
+
     return {"items": [r.to_dict() for r in rules]}
 
 @router.put("/sla")
