@@ -79,7 +79,7 @@ type="warning" :closable="false" show-icon style="margin-bottom: 14px"
 
           <template #default="{ row }">
 
-            <el-button size="small" text type="primary" @click="editEngineer(row.id)">编辑</el-button>
+            <el-button size="small" type="primary" plain @click="editEngineer(row.id)">编辑</el-button>
 
           </template>
 
@@ -163,7 +163,7 @@ type="warning" :closable="false" show-icon style="margin-bottom: 14px"
 
           <el-button size="small" type="primary" plain @click="saveKeyword(row)">保存</el-button>
 
-          <el-button v-if="row.id" size="small" type="danger" plain @click="removeKeyword(row)">删</el-button>
+          <el-button v-if="row.id" size="small" type="danger" plain @click="removeKeyword(row)">删除</el-button>
 
         </template>
 

@@ -8,7 +8,7 @@
 
         <el-input v-model="userQ" placeholder="搜索用户" clearable style="width: 200px" @keyup.enter="loadUsers" @clear="loadUsers" />
 
-        <!--  新增筛选：角色 / 岗位 / 部门 -->
+        <!--  新增筛选：角色 / 部门 -->
 
         <el-select v-model="userFilter.role" placeholder="全部角色" clearable style="width: 140px" @change="loadUsers">
 
@@ -17,16 +17,6 @@
           <el-option label="工程师" value="engineer" />
 
           <el-option label="员工" value="employee" />
-
-        </el-select>
-
-        <el-select v-model="userFilter.ops_type" placeholder="全部岗位" clearable style="width: 140px" @change="loadUsers">
-
-          <el-option label="远程运维" value="remote" />
-
-          <el-option label="现场运维" value="field" />
-
-          <el-option label="其他" value="other" />
 
         </el-select>
 
@@ -46,7 +36,7 @@
 
       <el-table :data="pagedUsers" v-loading="userLoading" stripe size="small" class="settings-table">
 
-        <!--  列顺序：账户状态 → 账户 → 姓名 → 角色 → 部门 → 岗位 → IM绑定 → 操作 -->
+        <!--  列顺序：账户状态 → 账户 → 姓名 → 角色 → 部门 → IM绑定 → 操作 -->
 
         <el-table-column label="账户状态" width="90" fixed="left">
 
@@ -77,18 +67,6 @@
         </el-table-column>
 
         <el-table-column v-if="!isMobile" prop="department" label="部门" min-width="110" show-overflow-tooltip />
-
-        <el-table-column v-if="!isMobile" label="岗位" min-width="90">
-
-          <template #default="{ row }">
-
-            <span v-if="row.role === 'engineer'">{{ ({ remote: '远程运维', field: '现场运维', other: '综合处理' } as any)[row.ops_type || 'other'] }}</span>
-
-            <span v-else class="muted">-</span>
-
-          </template>
-
-        </el-table-column>
 
         <el-table-column v-if="!isMobile" label="IM 绑定" min-width="180">
 
@@ -413,9 +391,9 @@ type="warning" :closable="false" show-icon class="gd-warn"
 
             <template #default="{ row }">
 
-              <span v-if="row.username && row.name" class="log-link" :class="{ active: logQuery.name === row.name }" @click="filterLog('name', row.name)">{{ row.name }}</span>
+              <span v-if="row.name" class="log-link" :class="{ active: logQuery.name === row.name }" @click="filterLog('name', row.name)">{{ row.name }}</span>
 
-              <template v-else>{{ row.name }}</template>
+              <span v-else class="muted">-</span>
 
             </template>
 
@@ -433,7 +411,7 @@ type="warning" :closable="false" show-icon class="gd-warn"
 
           <!-- 工单：仅操作审计有；点击进入工单详情 -->
 
-          <el-table-column label="工单" :min-width="isMobile ? 110 : 140">
+          <el-table-column label="工单" width="140">
 
             <template #default="{ row }">
 
@@ -938,7 +916,7 @@ import { formatDateTime } from '@/utils/format'
 
 const orgDepts = ref<string[]>([])
 
-const userFilter = reactive({ role: '', ops_type: '', department: '' })
+const userFilter = reactive({ role: '', department: '' })
 
 async function loadOrgDepts() {
 
@@ -1490,11 +1468,9 @@ async function loadUsers() {
 
     const all = (await get(`/api/users${qs}`)).items
 
-    // 岗位/部门为前端过滤（后端无对应参数）
+    // 部门为前端过滤（后端无对应参数）
 
     users.value = all.filter((u: any) => {
-
-      if (userFilter.ops_type && (u.role !== 'engineer' || (u.ops_type || 'other') !== userFilter.ops_type)) return false
 
       if (userFilter.department && (u.department || '') !== userFilter.department) return false
 
