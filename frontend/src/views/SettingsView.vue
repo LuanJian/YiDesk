@@ -465,65 +465,55 @@ type="warning" :closable="false" show-icon class="gd-warn"
 
     </el-tab-pane>
 
-    <!-- 智能分派与值班（SLA 规则并入本节） -->
+    <!-- 智能分派：分派规则（DispatchSettings）→ 工单模板 → SLA 规则，均为模块卡片，不再用分隔线单独标注 -->
 
-    <el-tab-pane label="智能分派" name="dispatch">
-
-      <!-- SLA 规则：按优先级设定响应与解决时限 -->
-
-      <el-divider content-position="left">SLA 规则</el-divider>
-
-      <el-alert
-
-        type="warning" :closable="false" show-icon style="margin-bottom: 12px"
-
-        title="按优先级设定响应与解决时限（分钟）；剩余时限低于 20% 时自动预警。详见 docs/CONFIG.md「SLA 工作日历」章节。" />
-
-      <el-table :data="slaRules" size="small" class="sla-table">
-
-        <el-table-column label="优先级" :min-width="isMobile ? 70 : 200">
-
-          <template #default="{ row }">{{ row.priority_label }}</template>
-
-        </el-table-column>
-
-        <el-table-column label="响应时限（分钟）" :min-width="isMobile ? 130 : 260">
-
-          <template #default="{ row }">
-
-            <el-input-number v-model="row.response_minutes" :min="1" :max="10080" size="small" controls-position="right" />
-
-          </template>
-
-        </el-table-column>
-
-        <el-table-column label="解决时限（分钟）" :min-width="isMobile ? 130 : 260">
-
-          <template #default="{ row }">
-
-            <el-input-number v-model="row.resolve_minutes" :min="1" :max="43200" size="small" controls-position="right" />
-
-          </template>
-
-        </el-table-column>
-
-      </el-table>
-
-      <el-button type="primary" style="margin-top: 14px" :loading="slaSaving" @click="saveSla">保存规则</el-button>
-
-      <!-- 智能分派与值班 -->
-
-      <el-divider content-position="left">智能分派</el-divider>
+    <el-tab-pane label="智能分派" name="dispatch" lazy>
 
       <DispatchSettings />
 
-    </el-tab-pane>
-
-    <!-- 工单模板 -->
-
-    <el-tab-pane label="工单模板" name="templates">
-
       <TemplateSettings />
+
+      <!-- SLA 规则：按优先级设定响应与解决时限，保存按钮在卡片头 -->
+
+      <ModuleCard title="SLA 规则" hint="按优先级设定响应与解决时限（分钟）；剩余时限低于 20% 时自动预警，详见 docs/CONFIG.md「SLA 工作日历」">
+
+        <template #actions>
+
+          <el-button type="primary" size="small" :loading="slaSaving" @click="saveSla">保存规则</el-button>
+
+        </template>
+
+        <el-table :data="slaRules" size="small" class="sla-table">
+
+          <el-table-column label="优先级" :min-width="isMobile ? 70 : 200">
+
+            <template #default="{ row }">{{ row.priority_label }}</template>
+
+          </el-table-column>
+
+          <el-table-column label="响应时限（分钟）" :min-width="isMobile ? 130 : 260">
+
+            <template #default="{ row }">
+
+              <el-input-number v-model="row.response_minutes" :min="1" :max="10080" size="small" controls-position="right" />
+
+            </template>
+
+          </el-table-column>
+
+          <el-table-column label="解决时限（分钟）" :min-width="isMobile ? 130 : 260">
+
+            <template #default="{ row }">
+
+              <el-input-number v-model="row.resolve_minutes" :min="1" :max="43200" size="small" controls-position="right" />
+
+            </template>
+
+          </el-table-column>
+
+        </el-table>
+
+      </ModuleCard>
 
     </el-tab-pane>
 
