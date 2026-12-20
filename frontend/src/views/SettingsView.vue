@@ -514,7 +514,7 @@ type="warning" :closable="false" show-icon style="margin-bottom: 12px"
 
         title="渠道凭据在 config.yaml 中配置，修改后需重启服务生效。三家平台的申请步骤见 docs/DEPLOY.md「三平台接入指引」。" />
 
-      <ModuleCard title="渠道状态">
+      <ModuleCard title="渠道状态" hint="渠道凭据在 config.yaml 中配置，修改后需重启服务生效。三家平台的申请步骤见 docs/DEPLOY.md「三平台接入指引」。">
 
         <el-row :gutter="14">
 
