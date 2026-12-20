@@ -434,7 +434,7 @@ def test_engineer_freeze_flow(client, admin_headers, employee_headers):
         r = client.post("/api/auth/login", json={"username": username, "password": f"wrong{i}"})
         assert r.status_code == 401, r.text
     # 第 3 次失败后账户已被冻结
-    r = client.get("/api/users/login-logs", headers=admin_headers)
+    r = client.get("/api/admin/audit/operation-logs", headers=admin_headers)
     assert r.status_code == 200
 
     # 正确密码登录 → 冻结提示 401（明确告知联系管理员）

@@ -6,7 +6,7 @@ import json
 
 from fastapi import APIRouter, Depends, HTTPException
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, select
 
 from sqlalchemy.orm import Session
 
@@ -333,132 +333,6 @@ def reset_my_gate_key(db: Session = Depends(get_db), user: User = Depends(get_cu
     db.commit()
 
     return {"enabled": True, "key": key, "gate_url": _gate_link(key)}
-
-@router.get("/login-logs")
-
-def list_login_logs(
-
-    q: str | None = None,
-
-    username: str | None = None,
-
-    name: str | None = None,
-
-    ip: str | None = None,
-
-    start: str | None = None,
-
-    end: str | None = None,
-
-    success: str | None = None,
-
-    page: int = 1,
-
-    page_size: int = 20,
-
-    db: Session = Depends(get_db),
-
-    _: User = Depends(require_admin),
-
-):
-
-    """登录日志：成功/失败记录，仅管理员可查。
-
-    q：搜索框整串，对 账号/姓名/来源 IP 三字段做 OR 模糊查询（快速查找）。
-
-    username/name/ip：列点击筛选，走精确匹配（与搜索互不干扰，避免误匹配）。
-
-    日期范围/结果（成功/失败）多条件筛选。
-
-    """
-
-    from datetime import datetime, timedelta
-
-    from app.models.login_log import LoginLog
-
-    stmt = select(LoginLog).order_by(LoginLog.id.desc())
-
-    filters = []
-
-    if q and q.strip():
-
-        kw = q.strip()
-
-        filters.append(or_(
-
-            LoginLog.username.contains(kw),
-
-            LoginLog.name.contains(kw),
-
-            LoginLog.ip.contains(kw),
-
-        ))
-
-    if username and username.strip():
-
-        filters.append(LoginLog.username == username.strip())
-
-    if name and name.strip():
-
-        filters.append(LoginLog.name == name.strip())
-
-    if ip and ip.strip():
-
-        filters.append(LoginLog.ip == ip.strip())
-
-    if start or end:
-
-        try:
-
-            s = datetime.strptime(start, "%Y-%m-%d") if start else None
-
-            e = datetime.strptime(end, "%Y-%m-%d") if end else None
-
-            if s:
-
-                filters.append(LoginLog.created_at >= s)
-
-            if e:
-
-                filters.append(LoginLog.created_at < e + timedelta(days=1))
-
-        except ValueError as exc:
-
-            raise HTTPException(status_code=400, detail="日期格式应为 YYYY-MM-DD") from exc
-
-    if success == "1":
-
-        filters.append(LoginLog.success.is_(True))
-
-    elif success == "0":
-
-        filters.append(LoginLog.success.is_(False))
-
-    stmt = stmt.where(*filters)
-
-    total = db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
-
-    items = list(db.scalars(stmt.offset((max(page, 1) - 1) * page_size).limit(page_size)).all())
-
-    # 失败原因归类统计（同筛选条件按 原因+结果 聚合，前端映射展示）
-
-    reason_stats = [
-
-        {"reason": reason or "", "success": bool(succ), "count": count}
-
-        for reason, succ, count in db.execute(
-
-            select(LoginLog.reason, LoginLog.success, func.count())
-
-            .where(*filters)
-
-            .group_by(LoginLog.reason, LoginLog.success)
-
-        ).all()
-
-    ]
-
-    return {"items": [x.to_dict() for x in items], "total": total, "reason_stats": reason_stats}
 
 @router.get("/{user_id}/gate-key")
 

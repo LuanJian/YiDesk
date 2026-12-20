@@ -105,7 +105,7 @@ def test_reassign_requires_reason(client, admin_headers, employee_headers, au_us
 
 
 def test_audit_summary_and_events(client, admin_headers, employee_headers, au_users):
-    """summary 端点已删（前端只用 events 明细），断言全部走 events。"""
+    """审计明细走 operation-logs（旧 summary / events 端点已移除）；按类型过滤与权限。"""
     t1 = client.post("/api/tickets", json={"title": "审计汇总-编辑", "category": CAT}, headers=employee_headers).json()
     client.patch(f"/api/tickets/{t1['id']}", json={"title": "审计汇总-编辑改"}, headers=admin_headers)  # 编辑
     client.post(f"/api/tickets/{t1['id']}/assign", json={"engineer_id": au_users["e1"]}, headers=admin_headers)  # 首派
@@ -113,23 +113,21 @@ def test_audit_summary_and_events(client, admin_headers, employee_headers, au_us
     client.post(f"/api/tickets/{t1['id']}/sla-suspend", json={"note": "等配件"}, headers=admin_headers)  # 挂起
     client.post(f"/api/tickets/{t1['id']}/sla-resume", headers=admin_headers)  # 恢复
 
-    # summary 端点已移除（404）
+    # 旧 summary / events 端点已移除（404）
     assert client.get(f"/api/admin/audit/summary?{_qs()}", headers=admin_headers).status_code == 404
+    assert client.get(f"/api/admin/audit/events?{_qs()}", headers=admin_headers).status_code == 404
 
-    # 明细：类型过滤
-    evs = client.get(f"/api/admin/audit/events?{_qs(audit_type='assign')}", headers=admin_headers).json()
-    assert evs["total"] >= 2 and all(i["audit_type"] == "assign" for i in evs["items"])
-    assert any("改派给" in i["content"] and "原处理人" in i["content"] for i in evs["items"])
+    # 明细：类型过滤（log_type 取审计类型）
+    evs = client.get("/api/admin/audit/operation-logs?log_type=assign&page_size=100", headers=admin_headers).json()
+    assert evs["total"] >= 2 and all(i["type"] == "assign" and i["kind"] == "audit" for i in evs["items"])
+    assert any("改派给" in i["detail"] and "原处理人" in i["detail"] for i in evs["items"])
     # 明细：SLA 挂起/恢复类型存在
-    evs_sl = client.get(f"/api/admin/audit/events?{_qs(audit_type='sla_suspend')}", headers=admin_headers).json()
+    evs_sl = client.get("/api/admin/audit/operation-logs?log_type=sla_suspend", headers=admin_headers).json()
     assert evs_sl["total"] >= 1
-    evs_sr = client.get(f"/api/admin/audit/events?{_qs(audit_type='sla_resume')}", headers=admin_headers).json()
+    evs_sr = client.get("/api/admin/audit/operation-logs?log_type=sla_resume", headers=admin_headers).json()
     assert evs_sr["total"] >= 1
-    # 明细：关键词搜索
-    evs2 = client.get(f"/api/admin/audit/events?{_qs(q='改派给')}", headers=admin_headers).json()
-    assert evs2["total"] >= 1
     # 员工不可访问
-    assert client.get(f"/api/admin/audit/events?{_qs()}", headers=employee_headers).status_code == 403
+    assert client.get("/api/admin/audit/operation-logs", headers=employee_headers).status_code == 403
 
 
 def test_operation_logs_merged(client, admin_headers, employee_headers):
