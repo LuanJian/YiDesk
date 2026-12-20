@@ -1,6 +1,6 @@
 <template>
 
-  <el-tabs v-model="tab" class="settings" @tab-change="onTabChange">
+  <el-tabs v-model="tab" class="settings">
 
     <!-- 用户管理 -->
 

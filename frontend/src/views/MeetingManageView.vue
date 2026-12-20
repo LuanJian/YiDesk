@@ -1319,12 +1319,6 @@ async function openInspections(room: any) {
 
 .drawer-equip-title { font-size: 12px; color: #909399; margin-bottom: 8px; font-weight: 600; }
 
-.room-check .ck-line.ok { color: #67c23a; }
-
-.room-check .ck-line.fail { color: #f56c6c; font-weight: 600; }
-
-.room-check .ck-line.muted { color: #909399; }
-
 .room-ops { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 
 .room-ops .el-button { margin-left: 0; width: 100%; padding-left: 0; padding-right: 0; }

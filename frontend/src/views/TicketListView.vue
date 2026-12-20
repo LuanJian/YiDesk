@@ -432,12 +432,6 @@
 
             >{{ s.category }}（{{ s.confidence }}%）</el-tag>
 
-            <el-tag v-if="suggestPriority && !form.priority" size="small" type="warning" effect="plain" class="suggest-chip" @click="form.priority = suggestPriority">
-
-              建议优先级：{{ priorityLabel(suggestPriority) }}
-
-            </el-tag>
-
           </div>
 
         </el-form-item>
@@ -609,7 +603,7 @@ import { connect, offWsEvent, onWsEvent, wsConnected } from '@/api/ws'
 
 import { useAuthStore } from '@/stores/auth'
 import { isMobile } from '@/utils/device'
-import { formatDateTime, priorityLabel } from '@/utils/format'
+import { formatDateTime } from '@/utils/format'
 
 const auth = useAuthStore()
 
@@ -1334,8 +1328,6 @@ watch(() => [form.title, form.description], () => { if (createVisible.value) fet
 
 const suggestItems = ref<any[]>([])
 
-const suggestPriority = ref('')
-
 let sugTimer: any = null
 
 function fetchSuggest() {
@@ -1349,8 +1341,6 @@ function fetchSuggest() {
     get(`/api/tickets/classify-suggest?${q}`).then((res) => {
 
       suggestItems.value = res.items || []
-
-      suggestPriority.value = res.priority || ''
 
     }).catch(() => {})
 
