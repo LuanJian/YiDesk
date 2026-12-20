@@ -1028,11 +1028,9 @@ const logLoading = ref(false)
 
 const logQuery = reactive<any>({ username: '', name: '', ip: '', range: null, type: '' })
 
-// 统计条数据：type_stats 按类型计数（后端已排除类型筛选，切换类型时统计条不跳变）；
+// 统计条：选定类型后该类型的数量就是筛选后的 total（后端已按类型过滤，随日期范围与账号/姓名/IP 筛选变化）；
 
 // reason_stats 为登录记录的原因聚合，选中「登录失败」时用来展开失败原因细分
-
-const logTypeStats = ref<{ type: string; label: string; count: number }[]>([])
 
 const logReasonStats = ref<{ reason: string; success: boolean; count: number }[]>([])
 
@@ -1064,7 +1062,7 @@ const logStatGroups = computed<[string, number, boolean][]>(() => {
 
   if (!t) return []
 
-  const count = logTypeStats.value.find((it) => it.type === t)?.count ?? 0
+  const count = logTotal.value
 
   const out: [string, number, boolean][] = [[LOG_TYPES[t] || t, count, t === 'login_fail']]
 
@@ -1165,8 +1163,6 @@ function loadLogs(reset = true) {
     opLogs.value = res.items
 
     logTotal.value = res.total
-
-    logTypeStats.value = res.type_stats || []
 
     logReasonStats.value = res.reason_stats || []
 

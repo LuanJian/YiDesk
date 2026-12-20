@@ -411,37 +411,13 @@ def operation_logs(
 
     rows = merged[offset : offset + per]
 
-    succ_cnt = Counter(bool(x.success) for x in login_all)
-
     reason_cnt = Counter((x.reason or "", bool(x.success)) for x in login_all)
-
-    audit_cnt = Counter(at for _ev, at in audit_all)
-
-    counts = {
-
-        "login_success": succ_cnt.get(True, 0),
-
-        "login_fail": succ_cnt.get(False, 0),
-
-        **audit_cnt,
-
-    }
 
     return {
 
         "items": [_login_item(m[3]) if m[1] else _audit_item(m[3], m[4]) for m in rows],
 
         "total": len(login_listed) + len(audit_listed),
-
-        "type_stats": [
-
-            {"type": key, "label": label, "count": counts[key]}
-
-            for key, label in {**LOGIN_TYPES, **AUDIT_TYPES}.items()
-
-            if counts.get(key)
-
-        ],
 
         "reason_stats": [
 

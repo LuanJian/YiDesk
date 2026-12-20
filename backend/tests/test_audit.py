@@ -162,14 +162,15 @@ def test_operation_logs_merged(client, admin_headers, employee_headers):
 
     base = "/api/admin/audit/operation-logs"
     try:
-        # 1) 未筛选：两类来源都在、按时间倒序；计数含 登录成功 / 登录失败 / 编辑工单
+        # 1) 未筛选：两类来源都在、按时间倒序；各类型筛选的 total 与原因聚合可用
         data = client.get(base + "?page_size=100", headers=admin_headers).json()
         assert {i["kind"] for i in data["items"]} == {"login", "audit"}
         stamps = [stamp(i) for i in data["items"]]
         assert stamps == sorted(stamps, reverse=True)
         assert len(data["items"]) == min(data["total"], 100)
-        stats = {s["type"]: s["count"] for s in data["type_stats"]}
-        assert stats["login_success"] >= 1 and stats["login_fail"] >= 1 and stats["edit"] >= 1
+        assert "type_stats" not in data
+        for t in ("login_success", "login_fail", "edit"):
+            assert client.get(f"{base}?log_type={t}&page_size=100", headers=admin_headers).json()["total"] >= 1
         assert any(r["reason"] == "用户名或密码错误" and not r["success"] for r in data["reason_stats"])
 
         # 2) 点击账号筛选：登录记录与该账号的审计事件一起出现
@@ -184,10 +185,10 @@ def test_operation_logs_merged(client, admin_headers, employee_headers):
         data = client.get(f"{base}?ip={ip}", headers=admin_headers).json()
         assert data["total"] == 2 and all(i["kind"] == "login" and i["ip"] == ip for i in data["items"])
 
-        # 4) 类型筛选：只留登录失败；计数不受类型影响（仍为 成功 1 + 失败 1）
+        # 4) 类型筛选：只留登录失败（total 即该类型计数）；原因聚合不受类型筛选影响（成功 1 + 失败 1）
         data = client.get(f"{base}?username={uname}&log_type=login_fail", headers=admin_headers).json()
         assert data["total"] == 1 and data["items"][0]["detail"] == "用户名或密码错误"
-        assert {s["type"]: s["count"] for s in data["type_stats"]} == {"login_success": 1, "login_fail": 1}
+        assert sum(r["count"] for r in data["reason_stats"]) == 2
         data = client.get(f"{base}?log_type=edit&page_size=100", headers=admin_headers).json()
         assert data["items"] and all(i["kind"] == "audit" and i["type"] == "edit" for i in data["items"])
 
