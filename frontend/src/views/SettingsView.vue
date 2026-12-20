@@ -363,7 +363,7 @@ type="warning" :closable="false" show-icon class="gd-warn"
 
         <el-button type="primary" @click="loadLogs()">查询</el-button>
 
-        <!-- 统计条（靠右）：按类型计数，不受类型筛选影响；选中「登录失败」时展开失败原因细分 -->
+        <!-- 统计条（靠右）：仅在选定类型时显示该类型的数量；全部类型时不占位 -->
 
         <div v-if="logStatGroups.length" class="log-stat-bar">
 
@@ -1058,13 +1058,21 @@ function reasonGroup(reason: string, success: boolean): string {
 
 }
 
-// 统计条：[名称, 数量, 是否警示色]。默认按类型计数（与类型下拉同一顺序）；
+// 统计条：[名称, 数量, 是否警示色]。未选类型（全部类型）时不显示；选定类型时只显示该类型的数量
 
-// 选中「登录失败」时改展示失败原因细分（按数量降序）
+// （随日期范围、账号/姓名/IP 筛选变化），选「登录失败」时附带失败原因细分（按数量降序）
 
 const logStatGroups = computed<[string, number, boolean][]>(() => {
 
-  if (logQuery.type === 'login_fail') {
+  const t = logQuery.type
+
+  if (!t) return []
+
+  const count = logTypeStats.value.find((it) => it.type === t)?.count ?? 0
+
+  const out: [string, number, boolean][] = [[LOG_TYPES[t] || t, count, t === 'login_fail']]
+
+  if (t === 'login_fail') {
 
     const map = new Map<string, number>()
 
@@ -1078,11 +1086,11 @@ const logStatGroups = computed<[string, number, boolean][]>(() => {
 
     }
 
-    return [...map.entries()].sort((a, b) => b[1] - a[1]).map(([g, n]) => [g, n, true])
+    out.push(...[...map.entries()].sort((a, b) => b[1] - a[1]).map(([g, n]) => [g, n, true]))
 
   }
 
-  return logTypeStats.value.map((it) => [it.label, it.count, it.type === 'login_fail'])
+  return out
 
 })
 
