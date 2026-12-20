@@ -121,7 +121,7 @@ type="warning" :closable="false" show-icon style="margin-bottom: 12px"
 
     </ModuleCard>
 
-    <!-- 远程备份目标（FTPS / SMB，均为加密传输） -->
+    <!-- 远程备份目标；未配置远端时备份文件保存在本机 data/backups/ -->
 
     <ModuleCard title="远程备份目标">
 
@@ -134,7 +134,7 @@ type="warning" :closable="false" show-icon style="margin-bottom: 12px"
       <el-alert
 type="info" :closable="false" show-icon style="margin-bottom: 10px"
 
-        title="备份产出后可推送到远端：FTPS（TLS 加密）或 SMB3（Samba 共享，加密）。凭据仅存服务端、不回显；立即备份与定时计划均可选择推送目标。" />
+        title="未配置远端目标时，备份文件默认保存在本机 data/backups/ 目录；配置目标后，立即备份与定时计划可推送（FTPS / SMB3 / SFTP / WebDAV，加密传输）。凭据仅存服务端、不回显。" />
 
       <el-table :data="targets" size="small" stripe class="target-table">
 
@@ -202,6 +202,8 @@ type="info" :closable="false" show-icon style="margin-bottom: 10px"
 
       </template>
 
+      <div class="hint">备份文件保存在本机 data/backups/ 目录；配置「远程备份目标」后，立即备份与定时计划可同步推送（推送失败不影响本地备份）。</div>
+
       <el-table :data="files" size="small" stripe class="file-table">
 
         <el-table-column prop="filename" label="文件名" :min-width="isMobile ? 130 : 280" show-overflow-tooltip />
@@ -228,23 +230,27 @@ type="info" :closable="false" show-icon style="margin-bottom: 10px"
 
           <template #default="{ row }">
 
-            <el-button size="small" type="primary" plain @click="download(row)">下载</el-button>
+            <div class="file-ops">
 
-            <el-button
+              <el-button size="small" type="primary" plain @click="download(row)">下载</el-button>
 
-              v-if="row.format !== 'csv'"
+              <el-button
 
-              size="small"
+                v-if="row.format !== 'csv'"
 
-              type="warning"
+                size="small"
 
-              plain
+                type="warning"
 
-              @click="restore(row)"
+                plain
 
-            >恢复</el-button>
+                @click="restore(row)"
 
-            <el-button v-if="!isMobile" size="small" type="danger" plain @click="removeFile(row)">删除</el-button>
+              >恢复</el-button>
+
+              <el-button v-if="!isMobile" size="small" type="danger" plain @click="removeFile(row)">删除</el-button>
+
+            </div>
 
           </template>
 
@@ -939,6 +945,10 @@ async function runPlan(row: any) {
 .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 
 .hint { color: #909399; font-size: 12px; margin-top: 6px; }
+
+/* 操作按钮统一靠右 */
+
+.file-ops { display: flex; justify-content: flex-end; gap: 10px; }
 
 /* 移动端：计划/文件/目标表不强制 720px 最小宽，跟随容器收缩 */
 @media (max-width: 768px) {

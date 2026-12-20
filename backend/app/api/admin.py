@@ -22,7 +22,7 @@ from app.core.deps import require_admin, require_staff
 
 from app.models.database import get_db
 
-from app.models.system import DispatchRule, DutyRule, OutboxMessage, SlaRule, TicketTemplate
+from app.models.system import DispatchRule, DutyRule, OutboxMessage, SlaRule, TicketTemplate, WEEKDAY_LABELS
 
 from app.models.ticket import PRIORITIES, Ticket
 
@@ -196,9 +196,19 @@ def delete_dispatch_rule(rule_id: int, db: Session = Depends(get_db), _: User = 
 
 def list_duty_rules(db: Session = Depends(get_db), _: User = Depends(require_staff)):
 
-    rules = list(db.scalars(select(DutyRule).order_by(DutyRule.weekday)).all())
+    # 始终返回周一~周日七行：未配置的星期以空值班工程师占位，页面不再自行补默认行
 
-    return {"items": [r.to_dict() for r in rules]}
+    rules = {r.weekday: r for r in db.scalars(select(DutyRule)).all()}
+
+    items = []
+
+    for wd in range(7):
+
+        r = rules.get(wd)
+
+        items.append(r.to_dict() if r else {"weekday": wd, "weekday_label": WEEKDAY_LABELS[wd], "engineer_ids": []})
+
+    return {"items": items}
 
 @router.put("/duty-rules")
 
