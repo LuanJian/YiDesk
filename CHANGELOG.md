@@ -294,6 +294,19 @@
 > 内部迭代批次记录，最新在前。每批含需求背景、实现要点与验收结果。
 
 
+### 第八十三批（2026-12-20，Ponytail 安装、README 截图更新、旧接口清理）
+
+- **Ponytail 安装**：七个技能（ponytail / ponytail-review / ponytail-audit / ponytail-debt / ponytail-gain / ponytail-help / ponytail-task-to-pr）装入 `~/.zcode/skills/`（ZCode 用户技能目录，每个只有一个 SKILL.md，纯 markdown 无脚本依赖），ZCode 已识别；未放 AGENTS.md 到仓库
+
+- **README 截图**：旧「操作审计」截图（该页签已不存在）重截为「操作日志」——`docs/screenshots/operation-logs.png`（1920×1080，筛选 2026-12-19~12-20 + 登录失败，4 条全 127.0.0.1 不含内网 IP，顺带展示新统计条）；「系统设置（消息推送）」按新卡片布局重截；删除旧 `audit.png`，README 预览标题与图片路径同步
+
+- **旧接口清理**：删除已被 `/admin/audit/operation-logs` 取代的 `GET /admin/audit/events`（连同 `api/audit._range`、`audit_service.events` 与不再用的 `Query` 导入）和 `GET /users/login-logs`（连同 `or_` 导入）；测试改指 operation-logs（test_audit 断言旧端点 404 + operation-logs 类型过滤；test_v249 删两条只测旧接口的用例；test_roles 冻结流程查询改走 operation-logs）；README API 表同步
+
+- **催单与加急**：2026-11-15 第 11 批已将「催单 / 加急」统一为「加急」（详情页按钮调 `/escalate`），无需再加催单按钮；`POST /tickets/{id}/urge` 作为 API 保留（3 处后端测试覆盖，语义为只通知处理人不广播）
+
+- **实测**：pytest 226 passed、0 failed；服务重启后旧端点 404、`operation-logs` 200
+
+
 ### 第八十二批（2026-12-20，设置页模块卡片统一、工单模板并入智能分派、操作日志统计条精简、前端去重与既有缺陷修复）
 
 - **背景**：用户 12-20 的四点要求——设置各模块统一框选为卡片（SLA 规则归属智能分派、不再单独标注）、操作日志统计条精简、工单模板并入智能分派、排查重复冗余；另对 Ponytail（AI 编程规程）做了调研与实测评估

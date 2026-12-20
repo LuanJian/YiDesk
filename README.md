@@ -165,7 +165,7 @@
     <td align="center"><b>会议管理（会议室台账）</b><br><img src="docs/screenshots/meetings-rooms.png" alt="会议室台账" width="100%" /></td>
   </tr>
   <tr>
-    <td align="center"><b>操作审计</b><br><img src="docs/screenshots/audit.png" alt="操作审计" width="100%" /></td>
+    <td align="center"><b>操作日志</b><br><img src="docs/screenshots/operation-logs.png" alt="操作日志" width="100%" /></td>
     <td align="center"><b>系统设置（消息推送）</b><br><img src="docs/screenshots/settings-push.png" alt="消息推送" width="100%" /></td>
   </tr>
   <tr>
@@ -299,7 +299,7 @@ uvicorn app.main:app --host 127.0.0.1 --port 8300 --app-dir backend
 | 分组 | 端点 | 说明 |
 |---|---|---|
 | 认证 | `POST /auth/login`（已启用密钥的账号需持自己的安全密钥：准入 Cookie 或 body `gate_key`）、`GET /auth/me`（含 perms）、`POST /auth/change-password`、`POST /auth/finish-setup`（首次部署改密引导）、`GET /auth/platform-info` 与 `POST /auth/{dingtalk,feishu,wecom}-code`（登录页 OAuth 按钮数据与换码） | 登录 / 当前用户 / 改密 / 免登 |
-| 用户 | `GET/POST /users`、`PATCH/DELETE /users/{id}`、`GET /users/directory`、`GET/PATCH /users/me/notify-prefs`、`GET /users/login-logs`（仅管理员）、`GET/POST /users/me/gate-key[/reset]`（本人自助查看/重置密钥） | 管理员维护；directory 全员可查（代报修选人）；notify-prefs 为本人通知偏好；登录日志仅管理员（管理台已并入「操作日志」合并展示，接口保留）；gate-key 自助仅限本人 |
+| 用户 | `GET/POST /users`、`PATCH/DELETE /users/{id}`、`GET /users/directory`、`GET/PATCH /users/me/notify-prefs`、`GET/POST /users/me/gate-key[/reset]`（本人自助查看/重置密钥） | 管理员维护；directory 全员可查（代报修选人）；notify-prefs 为本人通知偏好；登录日志已并入「操作日志」（`GET /admin/audit/operation-logs`）；gate-key 自助仅限本人 |
 | 工单 | `GET/POST /tickets`、`GET /tickets/{id}`、`PATCH /tickets/{id}`、`GET /tickets/classify-suggest`（智能分类建议）、`GET /tickets/templates/by-category`（按分类取模板）、`GET /tickets/track`（匿名查询码跟进）、`POST /tickets/batch-assign`、`batch-close` | 列表（筛选/分页/搜索/urgent）、详情、编辑；批量指派 / 关闭仅管理员 |
 | 工单流转 | `POST /tickets/{id}/transition` | accept / cancel / submit_solution / reject_solution / confirm_resolved / close / reopen / approve / reject |
 | 工单协作 | `POST /tickets/{id}/comment`、`PATCH /tickets/{id}/comments/{event_id}`（评论编辑）、`/assign`（改派必填 reason）、`/rating`、`POST /tickets/{id}/urge`（催单，30 分钟频控）、`GET /tickets/{id}/similar`、`GET /tickets/{id}/knowledge-suggestions` | 评论、派单、评价、催单、相似列表、知识库推荐 |
@@ -314,7 +314,7 @@ uvicorn app.main:app --host 127.0.0.1 --port 8300 --app-dir backend
 | 许可/软件/设备/合规 | `/licenses`、`/softwares`、`/network-devices`、`/compliance`、`/org-tags`（部门与岗位字典） | 按岗位权限分级；软件目录与组织字典登录即可读，写仅管理员 |
 | 会议管理 | `/meetings/rooms` CRUD、`GET/POST /meetings/bookings`、`POST /meetings/bookings/recurring`、`POST /meetings/bookings/{id}/checkin`、`/end`、`GET /meetings/available`、`GET /meetings/stats`、`GET/POST /meetings/rooms/{id}/inspections`、`POST /meetings/rooms/{id}/inspect` | 预约 / 取消 / 提前结束 / 签到登录即可；会议室台账、统计、检查留痕与巡检建单需 staff |
 | 二维码 | `/qr-tags` CRUD、`/qr-tags/{id}/qr.png`、`GET /qr/{code}` | 管理与扫码页数据 |
-| 操作日志 | `GET /admin/audit/operation-logs`、`GET /admin/audit/events` | 仅管理员；`operation-logs` 为登录记录 + 操作审计的合并明细（最新在前），按日期 / 类型 / 账号 / 姓名 / IP 筛选并分页；`events` 为仅含审计事件的旧接口（时间正序，保留兼容） |
+| 操作日志 | `GET /admin/audit/operation-logs` | 仅管理员；登录记录 + 操作审计的合并明细（最新在前），按日期 / 类型 / 账号 / 姓名 / IP 筛选并分页 |
 | 数据备份 | `GET/POST /admin/backups`、`/plans` CRUD、`POST /admin/backups/plans/{plan_id}/run`（单条计划立即执行）、`/{file}/download`、`/restore/{file}`、`/import`、`/run`、`/targets` CRUD、`/targets/{id}/test` | 仅管理员；需确认口令（`backup_recover_confirm_password`，留空回退 RECOVER）；`/run` 与计划可带 `target_id` 推送到远端（FTPS/SMB3，凭据不回显） |
 | 开放平台 | `/webhooks` CRUD、`/webhooks/api-keys`、`POST /webhooks/{sub_id}/test`（测试发送）、`GET /webhooks/{sub_id}/deliveries`（投递记录）、`GET /open/tickets`、`/ad/jobs/*` | 订阅/Key/只读拉取/AD 代理 |
 | 监控告警 | `POST /alerts/webhook`、`GET/PUT /admin/alerts-config` | Prometheus/Zabbix/通用 JSON 入站（令牌鉴权，未启用 404）；配置保存写回 config.yaml |
