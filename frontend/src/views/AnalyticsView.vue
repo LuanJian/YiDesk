@@ -339,6 +339,7 @@ import { ElMessage } from 'element-plus'
 import { download, get } from '@/api/http'
 
 import { useAuthStore } from '@/stores/auth'
+import { localDate } from '@/utils/format'
 
 const auth = useAuthStore()
 
@@ -488,13 +489,11 @@ function initRange() {
 
   const today = new Date()
 
-  const iso = (dt: Date) => dt.toISOString().slice(0, 10)
-
   const s = new Date(today)
 
   s.setDate(s.getDate() - 29)
 
-  range.value = [iso(s), iso(today)]
+  range.value = [localDate(s), localDate(today)]
 
 }
 

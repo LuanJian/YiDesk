@@ -744,7 +744,7 @@ v-model="pushplusForm.token" type="password" show-password
 
           <el-table-column :width="isMobile ? 150 : 168">
 
-            <template #default="{ row }">{{ (row.created_at || '').replace('T', ' ').slice(0, 19) }}</template>
+            <template #default="{ row }">{{ formatDateTime(row.created_at) }}</template>
 
           </el-table-column>
 

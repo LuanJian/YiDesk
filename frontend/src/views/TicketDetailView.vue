@@ -1037,6 +1037,36 @@ const canUrge = computed(
 
 )
 
+// 加急：与 QrView 的加急同一接口；成功后重新加载详情，加急事件才会出现在处理记录里
+
+const escalating = ref(false)
+
+async function escalate() {
+
+  if (!ticket.value || escalating.value) return
+
+  escalating.value = true
+
+  try {
+
+    const d = await post(`/api/tickets/${ticket.value.id}/escalate`)
+
+    ElMessage.success(d.broadcast ? '已加急：已推送处理人，并提醒其他工程师可接手（30 分钟内勿重复加急）' : '已加急：已推送处理人尽快处理')
+
+    await load()
+
+  } catch (e: any) {
+
+    ElMessage.error(e.message)
+
+  } finally {
+
+    escalating.value = false
+
+  }
+
+}
+
 const canAssign = computed(() => auth.isStaff && isOpen.value)
 
 // ----  完结工单弹窗（finish=工程师完结 / confirm_resolved=提交人确认）：耗时决定必填项 ----

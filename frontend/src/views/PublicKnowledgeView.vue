@@ -87,7 +87,7 @@ type="warning" :closable="false" show-icon style="margin-bottom: 12px"
 
                     <span v-if="current.source">信息来源：{{ current.source }}</span>
 
-                    <span v-else>更新于 {{ (current.updated_at || '').slice(0, 10) }}</span>
+                    <span v-else>更新于 {{ formatDate(current.updated_at) }}</span>
 
                   </div>
 
@@ -134,6 +134,7 @@ import { computed, nextTick, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { get } from '@/api/http'
+import { formatDate } from '@/utils/format'
 
 const router = useRouter()
 

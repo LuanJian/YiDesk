@@ -603,7 +603,7 @@ import { connect, offWsEvent, onWsEvent, wsConnected } from '@/api/ws'
 
 import { useAuthStore } from '@/stores/auth'
 import { isMobile } from '@/utils/device'
-import { formatDateTime } from '@/utils/format'
+import { formatDateTime, localDate } from '@/utils/format'
 
 const auth = useAuthStore()
 
@@ -700,7 +700,7 @@ const exportVisible = ref(false)
 
 const exportMode = ref<'day' | 'month' | 'year' | 'all'>('day')
 
-const exportDate = ref(new Date().toISOString().slice(0, 10))
+const exportDate = ref(localDate())
 
 // 批量操作（仅工单管理页签）
 

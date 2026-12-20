@@ -114,7 +114,7 @@
 
                   :title="row.source_url || undefined"
 
-                  @click="row.source_url && window.open(row.source_url, '_blank')"
+                  @click="row.source_url && openSource(row.source_url)"
 
                 >{{ row.source_type }}</el-tag>
 
@@ -430,6 +430,14 @@ import { useAuthStore } from '@/stores/auth'
 import { isMobile } from '@/utils/device'
 
 const auth = useAuthStore()
+
+// 模板里拿不到 window（Vue 模板全局白名单没有它），来源标签的跳转放在这里
+
+function openSource(url: string) {
+
+  window.open(url, '_blank', 'noopener')
+
+}
 
 const LICENSE_TYPES = ['完全免费', '部分免费', '开源软件', '免费商用']
 

@@ -641,7 +641,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
 import { get, post, del } from '@/api/http'
-import { PRIORITY_LABELS, formatDateTime } from '@/utils/format'
+import { PRIORITY_LABELS, formatDateTime, localDate } from '@/utils/format'
 
 const route = useRoute()
 
@@ -781,7 +781,7 @@ const showCreator = computed(() => info.value?.kind === 'device' || !authed.valu
 
 const me = ref<any>(null)
 
-const bkForm = reactive<any>({ date: new Date().toISOString().slice(0, 10), start: '', end: '', title: '', weeks: 1 })
+const bkForm = reactive<any>({ date: localDate(), start: '', end: '', title: '', weeks: 1 })
 
 const booking = ref(false)
 
@@ -1197,7 +1197,7 @@ async function load() {
 
       }
 
-      bkForm.date = new Date().toISOString().slice(0, 10)
+      bkForm.date = localDate()
 
       // 重要设备维修中：扫码弹出公告提醒
 
