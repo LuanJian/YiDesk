@@ -338,7 +338,7 @@
 
         <el-table-column v-if="!isMobile && !hiddenCols.includes('created')" label="创建时间" min-width="160">
 
-          <template #default="{ row }">{{ fmtTime(row.created_at) }}</template>
+          <template #default="{ row }">{{ formatDateTime(row.created_at) }}</template>
 
         </el-table-column>
 
@@ -434,7 +434,7 @@
 
             <el-tag v-if="suggestPriority && !form.priority" size="small" type="warning" effect="plain" class="suggest-chip" @click="form.priority = suggestPriority">
 
-              建议优先级：{{ ({ urgent: '危急', high: '高', low: '低' } as any)[suggestPriority] }}
+              建议优先级：{{ priorityLabel(suggestPriority) }}
 
             </el-tag>
 
@@ -608,6 +608,8 @@ import { download, get, post } from '@/api/http'
 import { connect, offWsEvent, onWsEvent, wsConnected } from '@/api/ws'
 
 import { useAuthStore } from '@/stores/auth'
+import { isMobile } from '@/utils/device'
+import { formatDateTime, priorityLabel } from '@/utils/format'
 
 const auth = useAuthStore()
 
@@ -687,8 +689,6 @@ const query = reactive<any>({ q: '', status: '', category: '', priority: '', pag
 
 //  页签：工单管理(仅管理员，默认) / 等待处理 / 自建工单 / 转交工单 / 完结工单 / 接单广场
 // 移动端管理员不显示「工单管理」页签，默认进入「等待处理」；桌面端保持默认 manage
-
-const isMobile = typeof window !== 'undefined' && window.matchMedia('(max-width: 768px)').matches
 
 const tab = ref<'manage' | 'open' | 'transferred' | 'done' | 'mine' | 'pool'>(
 
@@ -1458,14 +1458,6 @@ async function submitCreate() {
 
 }
 
-function fmtTime(s: string | null) {
-
-  if (!s) return '-'
-
-  return new Date(s).toLocaleString('zh-CN', { hour12: false })
-
-}
-
 function priorityColor(p: string) {
 
   // A/B/C/D 四级配色增强——灰/绿/橙/红 梯度区分明显
@@ -1499,8 +1491,6 @@ function priorityColor(p: string) {
 .person-link:hover { text-decoration: underline; }
 
 .pager { margin-top: 0; }
-
-.muted { color: #909399; font-size: 12px; }
 
 /* 分类列点击筛选：整个单元格可点（span 填满单元格），激活态高亮、悬停可点反馈。
    注意：必须放在媒体查询之外——桌面端才是主要使用场景，此前误放进移动端块导致桌面不生效 */

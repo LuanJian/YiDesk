@@ -257,10 +257,9 @@ import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 
 import { get, post } from '@/api/http'
+import { isMobile } from '@/utils/device'
 
 const router = useRouter()
-
-const isMobile = typeof window !== 'undefined' && window.matchMedia('(max-width: 768px)').matches
 
 const items = ref<any[]>([])
 
@@ -449,8 +448,6 @@ async function goQuickTicket() {
 .filter-card { margin-bottom: 14px; }
 
 .filters { display: flex; gap: 10px; align-items: center; }
-
-.muted { color: #909399; font-size: 12px; }
 
 .desc-text {
 

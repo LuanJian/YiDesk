@@ -158,6 +158,6 @@ async function remove(t: any) {
 
 .org-tag .del:hover { color: #f56c6c; }
 
-.muted { color: #909399; font-size: 13px; }
+.muted { font-size: 13px; }
 
 </style>

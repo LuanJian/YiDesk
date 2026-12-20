@@ -115,7 +115,7 @@
 
                 <div class="meta-info muted">
 
-                  <span>更新于 {{ fmtTime(current.updated_at) }}</span>
+                  <span>更新于 {{ formatDateTime(current.updated_at) }}</span>
 
                   <template v-if="current.source">
 
@@ -288,6 +288,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { del, get, patch, post, upload } from '@/api/http'
 
 import { useAuthStore } from '@/stores/auth'
+import { formatDateTime } from '@/utils/format'
 
 const auth = useAuthStore()
 
@@ -538,14 +539,6 @@ async function remove(row: any) {
 
 }
 
-function fmtTime(s: string | null) {
-
-  if (!s) return '-'
-
-  return new Date(s).toLocaleString('zh-CN', { hour12: false })
-
-}
-
 </script>
 
 <style scoped>
@@ -623,8 +616,6 @@ function fmtTime(s: string | null) {
 }
 
 .pre-wrap { white-space: pre-wrap; word-break: break-word; }
-
-.muted { color: #909399; font-size: 12px; }
 
 /* 工单详情跳入：移动端只看这一篇，不占左侧列表和顶部搜索 */
 @media (max-width: 768px) {

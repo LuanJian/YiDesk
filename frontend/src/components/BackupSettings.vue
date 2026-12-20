@@ -220,7 +220,7 @@ type="info" :closable="false" show-icon style="margin-bottom: 10px"
 
         <el-table-column v-if="!isMobile" label="生成时间" min-width="170">
 
-          <template #default="{ row }">{{ new Date(row.created_at).toLocaleString('zh-CN', { hour12: false }) }}</template>
+          <template #default="{ row }">{{ formatDateTime(row.created_at) }}</template>
 
         </el-table-column>
 
@@ -442,8 +442,8 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { del, get, patch, post } from '@/api/http'
 
 import ModuleCard from '@/components/ModuleCard.vue'
-
-const isMobile = typeof window !== 'undefined' && window.matchMedia('(max-width: 768px)').matches
+import { isMobile } from '@/utils/device'
+import { formatDateTime } from '@/utils/format'
 
 const files = ref<any[]>([])
 

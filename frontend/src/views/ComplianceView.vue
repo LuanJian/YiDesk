@@ -361,10 +361,9 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { del, get, patch, post } from '@/api/http'
 
 import { useAuthStore } from '@/stores/auth'
+import { isMobile } from '@/utils/device'
 
 const auth = useAuthStore()
-
-const isMobile = typeof window !== 'undefined' && window.matchMedia('(max-width: 768px)').matches
 
 const ncPage = ref(1)
 
@@ -550,8 +549,6 @@ async function removeItem(row: any) {
 .stat-label { font-size: 12px; color: #909399; margin-top: 4px; line-height: 1.6; }
 
 .block { margin-bottom: 14px; }
-
-.muted { color: #909399; font-size: 12px; }
 
 /* 巡检项合规率行样式（与会议管理 peak-line 图表风格统一） */
 

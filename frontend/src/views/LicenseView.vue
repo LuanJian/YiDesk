@@ -427,10 +427,9 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { del, get, patch, post } from '@/api/http'
 
 import { useAuthStore } from '@/stores/auth'
+import { isMobile } from '@/utils/device'
 
 const auth = useAuthStore()
-
-const isMobile = typeof window !== 'undefined' && window.matchMedia('(max-width: 768px)').matches
 
 const LICENSE_TYPES = ['完全免费', '部分免费', '开源软件', '免费商用']
 
@@ -734,8 +733,6 @@ async function removeSw(row: any) {
 .filters { display: flex; gap: 10px; align-items: center; }
 
 .mono { font-family: Menlo, Consolas, monospace; font-size: 12px; color: #606266; }
-
-.muted { color: #909399; font-size: 12px; }
 
 .danger { color: #f56c6c; font-weight: 600; }
 

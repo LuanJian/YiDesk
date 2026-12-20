@@ -275,8 +275,6 @@ function openDetail(a: any) {
 
 .pre-wrap { white-space: pre-wrap; word-break: break-word; }
 
-.muted { color: #909399; font-size: 12px; }
-
 @media (max-width: 768px) {
 
   .brand-prefix { display: none; }

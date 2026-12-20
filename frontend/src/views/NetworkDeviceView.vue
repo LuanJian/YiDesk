@@ -90,7 +90,7 @@
 
         <el-table-column v-if="!isMobile" label="最近检测" min-width="170">
 
-          <template #default="{ row }"><span class="nowrap">{{ fmtTime(row.last_checked_at) }}</span></template>
+          <template #default="{ row }"><span class="nowrap">{{ formatDateTime(row.last_checked_at, '未检测') }}</span></template>
 
         </el-table-column>
 
@@ -250,10 +250,10 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { del, get, patch, post } from '@/api/http'
 
 import { useAuthStore } from '@/stores/auth'
+import { isMobile } from '@/utils/device'
+import { formatDateTime } from '@/utils/format'
 
 const auth = useAuthStore()
-
-const isMobile = typeof window !== 'undefined' && window.matchMedia('(max-width: 768px)').matches
 
 const loading = ref(false)
 
@@ -416,14 +416,6 @@ async function remove(row: any) {
 
 }
 
-function fmtTime(s: string | null) {
-
-  if (!s) return '未检测'
-
-  return new Date(s).toLocaleString('zh-CN', { hour12: false })
-
-}
-
 </script>
 
 <style scoped>
@@ -441,8 +433,6 @@ function fmtTime(s: string | null) {
 .mono { font-family: Menlo, Consolas, monospace; font-size: 12px; }
 
 .nowrap { white-space: nowrap; }
-
-.muted { color: #909399; font-size: 12px; }
 
 /* 移动端：设备表不强制 720px 最小宽，跟随容器收缩；筛选行折行 */
 @media (max-width: 768px) {

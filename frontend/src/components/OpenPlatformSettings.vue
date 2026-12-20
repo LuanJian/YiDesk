@@ -79,7 +79,7 @@ type="warning" :closable="false" show-icon style="margin-bottom: 12px"
 
         <el-table-column prop="created_at" label="创建时间" min-width="180">
 
-          <template #default="{ row }">{{ new Date(row.created_at).toLocaleString('zh-CN', { hour12: false }) }}</template>
+          <template #default="{ row }">{{ formatDateTime(row.created_at) }}</template>
 
         </el-table-column>
 
@@ -236,7 +236,7 @@ type="warning" :closable="false" show-icon style="margin-bottom: 12px"
 
         <el-table-column prop="sent_at" label="投递时间" min-width="170">
 
-          <template #default="{ row }">{{ row.sent_at ? new Date(row.sent_at).toLocaleString('zh-CN', { hour12: false }) : '-' }}</template>
+          <template #default="{ row }">{{ formatDateTime(row.sent_at) }}</template>
 
         </el-table-column>
 
@@ -273,8 +273,8 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { del, get, patch, post, put } from '@/api/http'
 
 import ModuleCard from '@/components/ModuleCard.vue'
-
-const isMobile = typeof window !== 'undefined' && window.matchMedia('(max-width: 768px)').matches
+import { isMobile } from '@/utils/device'
+import { formatDateTime } from '@/utils/format'
 
 const EVENTS = ['ticket.created', 'ticket.updated', 'ticket.resolved', 'ticket.closed']
 
@@ -534,8 +534,6 @@ async function removeKey(row: any) {
 
 <style scoped>
 
-.toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
-
 .hint { color: #909399; font-size: 12px; }
 
 .key-box {
@@ -546,12 +544,8 @@ async function removeKey(row: any) {
 
 }
 
-/* 移动端：三张表不强制 720px 最小宽；工具行折行；弹窗收至屏宽 */
+/* 移动端：三张表不强制 720px 最小宽；弹窗收至屏宽 */
 @media (max-width: 768px) {
-
-.toolbar { flex-wrap: wrap; }
-
-.toolbar > * { flex-shrink: 1; }
 
 .sub-table :deep(.el-scrollbar__wrap),
 .key-table :deep(.el-scrollbar__wrap),

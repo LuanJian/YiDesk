@@ -16,7 +16,11 @@
 
         <el-table-column v-if="!isMobile" prop="category" label="分类" min-width="120" />
 
-        <el-table-column v-if="!isMobile" prop="priority" label="默认优先级" min-width="100" />
+        <el-table-column v-if="!isMobile" label="默认优先级" min-width="100">
+
+          <template #default="{ row }">{{ priorityLabel(row.priority) }}</template>
+
+        </el-table-column>
 
         <el-table-column label="字段" :min-width="isMobile ? 90 : 220">
 
@@ -84,9 +88,7 @@
 
           <el-select v-model="form.priority" style="width: 160px">
 
-            <el-option label="低" value="low" /><el-option label="中" value="medium" />
-
-            <el-option label="高" value="high" /><el-option label="紧急" value="urgent" />
+            <el-option v-for="(label, key) in PRIORITY_LABELS" :key="key" :label="label" :value="key" />
 
           </el-select>
 
@@ -229,8 +231,8 @@ import { ElMessage } from 'element-plus'
 import { del, get, patch, post } from '@/api/http'
 
 import ModuleCard from '@/components/ModuleCard.vue'
-
-const isMobile = typeof window !== 'undefined' && window.matchMedia('(max-width: 768px)').matches
+import { isMobile } from '@/utils/device'
+import { PRIORITY_LABELS, priorityLabel } from '@/utils/format'
 
 const categories = ref<string[]>([])
 

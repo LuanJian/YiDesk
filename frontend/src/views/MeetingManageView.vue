@@ -188,7 +188,7 @@
 
               <span class="ck-label">最近检查</span>
 
-              <span v-if="r.latest_inspection" class="ck-ellipsis">{{ fmtTime(r.latest_inspection.inspected_at) }}（{{ r.latest_inspection.inspector?.name }}）</span>
+              <span v-if="r.latest_inspection" class="ck-ellipsis">{{ formatDateTime(r.latest_inspection.inspected_at) }}（{{ r.latest_inspection.inspector?.name }}）</span>
 
               <span v-else class="ck-muted">尚未进行设备检查</span>
 
@@ -458,7 +458,7 @@ v-if="inspectionOverdue(r)" type="danger" size="small" effect="plain"
 
         <div v-for="(row, i) in insItems" :key="row.id || i" class="ins-m-card">
 
-          <div class="ins-m-head">{{ fmtTime(row.inspected_at) }} · {{ row.inspector?.name || '-' }} · {{ row.source_label }}</div>
+          <div class="ins-m-head">{{ formatDateTime(row.inspected_at) }} · {{ row.inspector?.name || '-' }} · {{ row.source_label }}</div>
 
           <div class="ins-grid" v-if="(row.device_results || []).length">
 
@@ -490,7 +490,7 @@ v-if="inspectionOverdue(r)" type="danger" size="small" effect="plain"
 
         <el-table-column label="检查时间" width="150">
 
-          <template #default="{ row }">{{ fmtTime(row.inspected_at) }}</template>
+          <template #default="{ row }">{{ formatDateTime(row.inspected_at) }}</template>
 
         </el-table-column>
 
@@ -650,10 +650,10 @@ import { ArrowDown } from '@element-plus/icons-vue'
 import { del, get, patch, post } from '@/api/http'
 
 import { useAuthStore } from '@/stores/auth'
+import { isMobile } from '@/utils/device'
+import { formatDateTime } from '@/utils/format'
 
 const auth = useAuthStore()
-
-const isMobile = typeof window !== 'undefined' && window.matchMedia('(max-width: 768px)').matches
 
 const rooms = ref<any[]>([])
 
@@ -944,14 +944,6 @@ function deptPct(count: number) {
   const max = Math.max(...(roomStats.value.dept_freq || []).map((d) => d.count), 1)
 
   return Math.round((100 * count) / max)
-
-}
-
-function fmtTime(s: string | null) {
-
-  if (!s) return '-'
-
-  return new Date(s).toLocaleString('zh-CN', { hour12: false })
 
 }
 
@@ -1373,8 +1365,6 @@ async function openInspections(room: any) {
 
 .stat-label { font-size: 12px; color: #909399; margin-top: 4px; }
 
-.muted { color: #909399; font-size: 12px; }
-
 .bk-list { display: flex; flex-direction: column; gap: 8px; }
 
 .bk-row {
@@ -1429,7 +1419,5 @@ async function openInspections(room: any) {
   .ins-toolbar > button { margin-left: 0 !important; width: 100%; margin-bottom: 12px; }
 
 }
-
-.muted { color: #909399; }
 
 </style>

@@ -276,8 +276,7 @@ import { ElMessage } from 'element-plus'
 import ModuleCard from '@/components/ModuleCard.vue'
 
 import { get, patch, post, put, del } from '@/api/http'
-
-const isMobile = typeof window !== 'undefined' && window.matchMedia('(max-width: 768px)').matches
+import { isMobile } from '@/utils/device'
 
 const info = ref<any>({})
 
@@ -533,7 +532,7 @@ async function saveDuty(row: any) {
 
 .assign-actions { display: flex; flex-shrink: 0; }
 
-.muted { color: #909399; }
+.muted { font-size: inherit; } /* 颜色走全局 .muted；字号跟随所在单元格，不套全局 12px */
 
 /* 移动端：派单编辑表不强制 720px 最小宽，跟随容器收缩；列内控件自适应 */
 @media (max-width: 768px) {

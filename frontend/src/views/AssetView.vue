@@ -94,7 +94,7 @@
 
           <template #default="{ row }">
 
-            <span v-if="row.last_checked_at" class="nowrap">{{ fmtTime(row.last_checked_at) }}</span>
+            <span v-if="row.last_checked_at" class="nowrap">{{ formatDateTime(row.last_checked_at) }}</span>
 
             <span v-else class="muted">-</span>
 
@@ -337,7 +337,7 @@
 
       <el-timeline>
 
-        <el-timeline-item v-for="e in histEvents" :key="e.id" :timestamp="new Date(e.created_at).toLocaleString('zh-CN', { hour12: false })">
+        <el-timeline-item v-for="e in histEvents" :key="e.id" :timestamp="formatDateTime(e.created_at)">
 
           <b>{{ e.action_label }}</b>
 
@@ -522,14 +522,14 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { del, get, patch, post } from '@/api/http'
 
 import { useAuthStore } from '@/stores/auth'
+import { isMobile } from '@/utils/device'
+import { formatDateTime } from '@/utils/format'
 
 //  设备管理页签过滤：onlyCategories 限定展示类别（办公电脑/打印机），defaultCategory 为登记默认类型
 
 const props = defineProps<{ onlyCategories?: string[]; defaultCategory?: string }>()
 
 const auth = useAuthStore()
-
-const isMobile = typeof window !== 'undefined' && window.matchMedia('(max-width: 768px)').matches
 
 const statuses = ['在用', '维修中', '闲置', '报废']
 
@@ -678,16 +678,6 @@ async function load() {
     loading.value = false
 
   }
-
-}
-
-/** 时间格式化（与网络设备一致） */
-
-function fmtTime(s: string | null) {
-
-  if (!s) return '-'
-
-  return new Date(s).toLocaleString('zh-CN', { hour12: false })
 
 }
 
@@ -1066,8 +1056,6 @@ async function submitAction(action: string, note: string, parts: any[]) {
 .filters { display: flex; gap: 10px; align-items: center; }
 
 .hist-actions { margin-bottom: 12px; }
-
-.muted { color: #909399; font-size: 12px; }
 
 .nowrap { white-space: nowrap; }
 

@@ -284,14 +284,13 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { del, get, patch, post } from '@/api/http'
 
 import { getToken } from '@/api/http'
+import { isMobile } from '@/utils/device'
 
 // 下拉按字数少到多排列（位置码/设备码/会议室码/指定派单码）
 
 const KINDS: Record<string, string> = { location: '位置码', device: '设备码', room: '会议室码', assignee: '指定派单码' }
 
 const kindTag: Record<string, string> = { location: 'primary', device: 'warning', assignee: 'danger', room: 'danger' }
-
-const isMobile = typeof window !== 'undefined' && window.matchMedia('(max-width: 768px)').matches
 
 const loading = ref(false)
 

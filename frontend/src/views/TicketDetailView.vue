@@ -72,25 +72,25 @@
 
             <el-descriptions-item label="问题分类">{{ ticket.category }}</el-descriptions-item>
 
-            <el-descriptions-item label="创建时间"><span class="nowrap">{{ fmtTime(ticket.created_at) }}</span></el-descriptions-item>
+            <el-descriptions-item label="创建时间"><span class="nowrap">{{ formatDateTime(ticket.created_at) }}</span></el-descriptions-item>
 
             <!--  响应/解决时限拆分独立单元格，并展示实际响应/解决时间 -->
 
             <el-descriptions-item label="响应时限">
 
-              <span class="nowrap" :class="{ breach: overdue(ticket.sla_response_deadline) && !ticket.first_responded_at }">{{ fmtTime(ticket.sla_response_deadline) }}</span>
+              <span class="nowrap" :class="{ breach: overdue(ticket.sla_response_deadline) && !ticket.first_responded_at }">{{ formatDateTime(ticket.sla_response_deadline) }}</span>
 
             </el-descriptions-item>
 
             <el-descriptions-item label="解决时限">
 
-              <span class="nowrap" :class="{ breach: ticket.resolve_breached }">{{ fmtTime(ticket.sla_resolve_deadline) }}</span>
+              <span class="nowrap" :class="{ breach: ticket.resolve_breached }">{{ formatDateTime(ticket.sla_resolve_deadline) }}</span>
 
             </el-descriptions-item>
 
             <el-descriptions-item label="实际响应">
 
-              <span v-if="ticket.first_responded_at" class="nowrap">{{ fmtTime(ticket.first_responded_at) }}</span>
+              <span v-if="ticket.first_responded_at" class="nowrap">{{ formatDateTime(ticket.first_responded_at) }}</span>
 
               <span v-else class="muted">未响应</span>
 
@@ -98,7 +98,7 @@
 
             <el-descriptions-item label="实际解决">
 
-              <span v-if="ticket.resolved_at" class="nowrap" style="color: #67c23a">{{ fmtTime(ticket.resolved_at) }}</span>
+              <span v-if="ticket.resolved_at" class="nowrap" style="color: #67c23a">{{ formatDateTime(ticket.resolved_at) }}</span>
 
               <span v-else class="muted">未解决</span>
 
@@ -280,7 +280,7 @@
 
               <b class="actor">{{ ev.actor?.name || '系统' }}</b>
 
-              <span class="muted">{{ fmtTime(ev.created_at) }}</span>
+              <span class="muted">{{ formatDateTime(ev.created_at) }}</span>
 
               <el-tag v-if="ev.edited" size="small" type="info" effect="plain">已修改</el-tag>
 
@@ -324,7 +324,7 @@
 
               :key="ev.id"
 
-              :timestamp="fmtTime(ev.created_at)"
+              :timestamp="formatDateTime(ev.created_at)"
 
               :type="ev.type === 'transition' ? 'primary' : ev.type === 'comment' ? 'success' : ''"
 
@@ -664,7 +664,7 @@
 
           <el-radio-group v-model="editForm.priority">
 
-            <el-radio-button v-for="(label, key) in PRIORITY" :key="key" :value="key">{{ label }}</el-radio-button>
+            <el-radio-button v-for="(label, key) in PRIORITY_LABELS" :key="key" :value="key">{{ label }}</el-radio-button>
 
           </el-radio-group>
 
@@ -745,6 +745,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { download, fetchBlobUrl, get, patch, post, upload } from '@/api/http'
 
 import { useAuthStore } from '@/stores/auth'
+import { PRIORITY_LABELS, formatDateTime } from '@/utils/format'
 
 const auth = useAuthStore()
 
@@ -793,8 +794,6 @@ const sinkVisible = ref(false)
 const sinkForm = reactive<any>({ title: '', content: '', category: '常见问题' })
 
 // 编辑 / 关注 / SLA 挂起 / 搜索合并
-
-const PRIORITY: Record<string, string> = { low: '低', medium: '中', high: '高', urgent: '紧急' }
 
 const editVisible = ref(false)
 
@@ -1571,14 +1570,6 @@ function overdue(deadline: string | null) {
 
 }
 
-function fmtTime(s: string | null) {
-
-  if (!s) return '-'
-
-  return new Date(s).toLocaleString('zh-CN', { hour12: false })
-
-}
-
 function channelLabel(c: string) {
 
   return ({ web: 'Web 网页', dingtalk: '钉钉', feishu: '飞书', wecom: '企业微信', alert: '监控告警' } as any)[c] || c
@@ -1676,8 +1667,6 @@ function priorityType(p: string) {
 .event .actor { margin-right: 8px; }
 
 .breach { color: #f56c6c; font-weight: 600; }
-
-.muted { color: #909399; font-size: 12px; }
 
 .side-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; }
 

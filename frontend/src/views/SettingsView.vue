@@ -393,7 +393,7 @@ type="warning" :closable="false" show-icon class="gd-warn"
 
           <el-table-column prop="created_at" label="时间" width="160">
 
-            <template #default="{ row }">{{ new Date(row.created_at).toLocaleString('zh-CN', { hour12: false }) }}</template>
+            <template #default="{ row }">{{ formatDateTime(row.created_at) }}</template>
 
           </el-table-column>
 
@@ -930,13 +930,9 @@ import BackupSettings from '@/components/BackupSettings.vue'
 
 import ModuleCard from '@/components/ModuleCard.vue'
 
-import { useAuthStore } from '@/stores/auth'
-
-const auth = useAuthStore()
-
-const isMobile = typeof window !== 'undefined' && window.matchMedia('(max-width: 768px)').matches
-
 import OrgSettings from '@/components/OrgSettings.vue'
+import { isMobile } from '@/utils/device'
+import { formatDateTime } from '@/utils/format'
 
 //  部门字典联动：用户编辑部门改为下拉（选项来自「部门与岗位」字典），新部门保存后自动沉淀
 
@@ -1827,8 +1823,6 @@ async function loadSystem() {
 .col-log-filter .log-link:hover { color: #2f6fed; }
 
 .col-log-filter .log-link.active { color: #2f6fed; font-weight: 600; }
-
-.muted { color: #909399; font-size: 12px; }
 
 .channel-card { margin-bottom: 8px; }
 

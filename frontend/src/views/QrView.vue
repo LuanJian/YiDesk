@@ -516,7 +516,7 @@
 
               <el-radio-group v-model="form.priority">
 
-                <el-radio-button v-for="(label, key) in PRIORITY" :key="key" :value="key">{{ label }}</el-radio-button>
+                <el-radio-button v-for="(label, key) in PRIORITY_LABELS" :key="key" :value="key">{{ label }}</el-radio-button>
 
               </el-radio-group>
 
@@ -612,7 +612,7 @@
 
           <el-timeline style="padding-left: 4px">
 
-            <el-timeline-item v-for="(ev, i) in trackResult.events" :key="i" :timestamp="new Date(ev.created_at).toLocaleString('zh-CN', { hour12: false })">
+            <el-timeline-item v-for="(ev, i) in trackResult.events" :key="i" :timestamp="formatDateTime(ev.created_at)">
 
               <b style="margin-right: 6px">{{ ev.actor }}</b>{{ ev.content }}
 
@@ -641,6 +641,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
 import { get, post, del } from '@/api/http'
+import { PRIORITY_LABELS, formatDateTime } from '@/utils/format'
 
 const route = useRoute()
 
@@ -649,8 +650,6 @@ const router = useRouter()
 const kindTag: Record<string, string> = { location: 'primary', device: 'warning', assignee: 'danger' }
 
 const statusTag: Record<string, string> = { pending: 'info', processing: 'primary', pending_confirm: 'warning', resolved: 'success', pending_approval: 'danger' }
-
-const PRIORITY: Record<string, string> = { low: '低', medium: '中', high: '高', urgent: '紧急' }
 
 const info = ref<any>(null)
 
@@ -1480,7 +1479,7 @@ function goDetail(id: number) {
 
 .hint { color: #8a93a6; font-size: 12px; }
 
-.muted { color: #8a93a6; }
+.muted { color: #8a93a6; font-size: inherit; }
 
 .loading { padding: 40px; }
 

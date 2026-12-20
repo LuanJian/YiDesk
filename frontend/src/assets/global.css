@@ -1,5 +1,11 @@
 /* 全局适配样式 */
 
+/* 次要说明文字：原先 12 个组件各自 scoped 定义同一份，收口到这里；字号不同的组件在 scoped 里只覆盖 font-size */
+.muted {
+  color: #909399;
+  font-size: 12px;
+}
+
 /* 移动端弹窗宽度不超屏 */
 @media (max-width: 768px) {
   /* 侧栏默认收起，弹窗不再预留左侧避让（曾用 padding-left: 64px 导致收起后整体右偏） */

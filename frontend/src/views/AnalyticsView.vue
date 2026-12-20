@@ -944,8 +944,6 @@ onBeforeUnmount(() => {
 
 /* 后端已硬限 Top10，提单员工/部门表格高度自适应内容（原 min-height 440px 预留已删） */
 
-.muted { color: #909399; font-size: 12px; }
-
 @media (max-width: 768px) {
 
   .el-col { max-width: 100%; flex: 0 0 100%; }
