@@ -624,7 +624,7 @@ type="warning" :closable="false" show-icon style="margin-bottom: 12px"
 
       <!-- PushPlus 全平台推送配置（自建渠道之外的可选新增渠道，可并存使用） -->
 
-      <ModuleCard title="PushPlus" title-href="https://www.pushplus.plus" hint="一次对接全平台收通知：token 从 pushplus.plus「一对一推送」获取，需实名认证；接收人邮箱字段填 PushPlus 用户标识，消息额度详见平台官网，请勾选消息推送范围。">
+      <ModuleCard title="PushPlus" title-href="https://www.pushplus.plus" hint="一次对接全平台收通知：官网实名认证并获取「一对一推送」的 token 值；接收人邮箱字段填写用户标识，消息额度详见平台官网，请勾选消息推送范围。">
 
         <el-form label-width="110px" size="small">
 
