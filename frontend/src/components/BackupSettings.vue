@@ -1079,7 +1079,7 @@ async function runPlan(row: any) {
 
 /* 操作按钮统一靠右 */
 
-.file-ops { display: flex; justify-content: flex-end; gap: 10px; }
+.file-ops { display: flex; justify-content: flex-end; gap: 6px; }
 
 /* 移动端：计划/文件/目标表不强制 720px 最小宽，跟随容器收缩 */
 @media (max-width: 768px) {
