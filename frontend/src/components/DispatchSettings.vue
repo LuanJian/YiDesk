@@ -9,90 +9,6 @@ type="warning" :closable="false" show-icon style="margin-bottom: 14px"
 
       :title="`智能分派${info.dispatch_auto_assign ? '已开启' : '未开启'}（config.yaml: dispatch.auto_assign），建单时按「分类规则 → 值班表」顺序自动指派工程师`" />
 
-    <!-- 分类分派规则（模块卡片，外框与按钮版式统一见 ModuleCard） -->
-
-    <ModuleCard title="分类分派规则（选择工程师，勾选其负责的分类）">
-
-      <div class="assign-editor">
-
-        <el-select
-
-          v-model="pickedEngineer" filterable placeholder="选择工程师" size="small"
-
-          style="width: 220px; flex-shrink: 0" @change="onPickEngineer"
-
-        >
-
-          <el-option v-for="e in activeEngineers" :key="e.id" :label="e.name || e.username" :value="e.id" />
-
-        </el-select>
-
-        <div class="assign-cats">
-
-          <el-checkbox-group v-model="pickedCategories" :disabled="!pickedEngineer">
-
-            <el-checkbox-button v-for="c in categories" :key="c" :value="c" size="small">{{ c }}</el-checkbox-button>
-
-          </el-checkbox-group>
-
-        </div>
-
-        <div class="assign-actions">
-
-          <el-button size="small" text type="primary" :disabled="!pickedEngineer" @click="pickedCategories = [...categories]">全选</el-button>
-
-          <el-button size="small" text :disabled="!pickedEngineer" @click="pickedCategories = []">清空</el-button>
-
-          <el-button size="small" type="primary" :disabled="!pickedEngineer" :loading="savingAssign" @click="saveEngineerCats">保存</el-button>
-
-        </div>
-
-      </div>
-
-      <div class="muted" style="font-size: 12px">取消勾选并保存 = 该工程师退出此分类轮询池；某分类无人负责时自动移除该分类规则（回退值班表轮询）。</div>
-
-      <el-table :data="engineerSummary" size="small" style="margin-top: 10px" class="dispatch-table">
-
-        <el-table-column label="工程师" width="160">
-
-          <template #default="{ row }">{{ row.name }}</template>
-
-        </el-table-column>
-
-        <el-table-column label="负责分类">
-
-          <template #default="{ row }">
-
-            <template v-if="row.categories.length">
-
-              <el-tag v-for="c in row.categories" :key="c" size="small" style="margin-right: 6px">{{ c }}</el-tag>
-
-            </template>
-
-            <span v-else class="muted">未分配（走值班表轮询）</span>
-
-          </template>
-
-        </el-table-column>
-
-        <el-table-column label="操作" width="80">
-
-          <template #default="{ row }">
-
-            <div class="row-actions">
-
-              <el-button size="small" @click="editEngineer(row.id)">编辑</el-button>
-
-            </div>
-
-          </template>
-
-        </el-table-column>
-
-      </el-table>
-
-    </ModuleCard>
-
     <!-- 关键词派单规则 -->
 
     <ModuleCard title="关键词派单规则（标题/描述命中 → 直派工程师或改判分类，优先于分类规则）">
@@ -174,6 +90,90 @@ type="warning" :closable="false" show-icon style="margin-bottom: 14px"
       </el-table-column>
 
     </el-table>
+
+    </ModuleCard>
+
+    <!-- 分类分派规则（模块卡片，外框与按钮版式统一见 ModuleCard） -->
+
+    <ModuleCard title="分类分派规则（选择工程师，勾选其负责的分类）">
+
+      <div class="assign-editor">
+
+        <el-select
+
+          v-model="pickedEngineer" filterable placeholder="选择工程师" size="small"
+
+          style="width: 220px; flex-shrink: 0" @change="onPickEngineer"
+
+        >
+
+          <el-option v-for="e in activeEngineers" :key="e.id" :label="e.name || e.username" :value="e.id" />
+
+        </el-select>
+
+        <div class="assign-cats">
+
+          <el-checkbox-group v-model="pickedCategories" :disabled="!pickedEngineer">
+
+            <el-checkbox-button v-for="c in categories" :key="c" :value="c" size="small">{{ c }}</el-checkbox-button>
+
+          </el-checkbox-group>
+
+        </div>
+
+        <div class="assign-actions">
+
+          <el-button size="small" text type="primary" :disabled="!pickedEngineer" @click="pickedCategories = [...categories]">全选</el-button>
+
+          <el-button size="small" text :disabled="!pickedEngineer" @click="pickedCategories = []">清空</el-button>
+
+          <el-button size="small" type="primary" :disabled="!pickedEngineer" :loading="savingAssign" @click="saveEngineerCats">保存</el-button>
+
+        </div>
+
+      </div>
+
+      <div class="muted" style="font-size: 12px">取消勾选并保存 = 该工程师退出此分类轮询池；某分类无人负责时自动移除该分类规则（回退值班表轮询）。</div>
+
+      <el-table :data="engineerSummary" size="small" style="margin-top: 10px" class="dispatch-table">
+
+        <el-table-column label="工程师" width="160">
+
+          <template #default="{ row }">{{ row.name }}</template>
+
+        </el-table-column>
+
+        <el-table-column label="负责分类">
+
+          <template #default="{ row }">
+
+            <template v-if="row.categories.length">
+
+              <el-tag v-for="c in row.categories" :key="c" size="small" style="margin-right: 6px">{{ c }}</el-tag>
+
+            </template>
+
+            <span v-else class="muted">未分配（走值班表轮询）</span>
+
+          </template>
+
+        </el-table-column>
+
+        <el-table-column label="操作" width="80">
+
+          <template #default="{ row }">
+
+            <div class="row-actions">
+
+              <el-button size="small" @click="editEngineer(row.id)">编辑</el-button>
+
+            </div>
+
+          </template>
+
+        </el-table-column>
+
+      </el-table>
 
     </ModuleCard>
 
