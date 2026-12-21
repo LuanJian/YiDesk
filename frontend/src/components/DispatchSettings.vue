@@ -9,9 +9,27 @@ type="warning" :closable="false" show-icon style="margin-bottom: 14px"
 
       :title="`智能分派${info.dispatch_auto_assign ? '已开启' : '未开启'}（config.yaml: dispatch.auto_assign），建单时按「分类规则 → 值班表」顺序自动指派工程师`" />
 
+    <!-- 派单路由表：直观展示建单后的派单流转顺序与各级命中条件 -->
+
+    <ModuleCard title="派单路由表" hint="建单后按以下顺序逐级匹配，命中即指派；全部未命中则按值班表轮询">
+
+      <el-table :data="dispatchRoutes" size="small" class="dispatch-table">
+
+        <el-table-column prop="step" label="顺序" width="60" />
+
+        <el-table-column prop="name" label="路由环节" min-width="120" />
+
+        <el-table-column prop="match" label="命中条件" min-width="200" />
+
+        <el-table-column prop="action" label="命中后" min-width="200" />
+
+      </el-table>
+
+    </ModuleCard>
+
     <!-- 关键词派单规则 -->
 
-    <ModuleCard title="关键词派单规则（标题/描述命中 → 直派工程师或改判分类，优先于分类规则）">
+    <ModuleCard title="关键词派单规则">
 
       <template #actions>
 
@@ -95,7 +113,7 @@ type="warning" :closable="false" show-icon style="margin-bottom: 14px"
 
     <!-- 分类分派规则（模块卡片，外框与按钮版式统一见 ModuleCard） -->
 
-    <ModuleCard title="分类分派规则（选择工程师，勾选其负责的分类）">
+    <ModuleCard title="分类分派规则">
 
       <div class="assign-editor">
 
@@ -179,7 +197,7 @@ type="warning" :closable="false" show-icon style="margin-bottom: 14px"
 
     <!-- 组织架构路由 -->
 
-    <ModuleCard title="组织架构路由（提单部门 → 工程师池，优先于分类规则）">
+    <ModuleCard title="组织架构路由">
 
       <template #actions>
 
@@ -247,7 +265,7 @@ type="warning" :closable="false" show-icon style="margin-bottom: 14px"
 
     <!-- 值班表 -->
 
-    <ModuleCard title="值班表（无分类规则时按当日值班轮询）">
+    <ModuleCard title="值班表">
 
     <el-table :data="dutyRules" size="small" class="dispatch-table">
 
@@ -301,6 +319,20 @@ const keywordRules = ref<any[]>([])
 const deptRoutes = ref<any[]>([])
 
 const orgDepts = ref<string[]>([])
+
+// 派单路由表：建单后的派单流转顺序，与后端 pick_assignee / match_keyword_rule 链路一致
+
+const dispatchRoutes = [
+
+  { step: '1', name: '关键词派单规则', match: '工单标题/描述命中关键词', action: '直派指定工程师或改判分类，优先于分类规则' },
+
+  { step: '2', name: '分类分派规则', match: '工单分类命中某工程师负责的分类', action: '在该分类规则的工程师池内轮询（当班者优先）' },
+
+  { step: '3', name: '组织架构路由', match: '提单部门命中部门路由', action: '派给该部门配置的工程师池（优先于分类规则）' },
+
+  { step: '4', name: '值班表', match: '以上规则均未命中', action: '按当日值班工程师轮询；分类无人负责时回退值班表' },
+
+]
 
 // ---- 分类分派规则·工程师视角 ----
 
