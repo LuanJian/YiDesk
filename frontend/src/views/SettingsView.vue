@@ -507,14 +507,7 @@ type="warning" :closable="false" show-icon class="gd-warn"
 
     <el-tab-pane label="消息推送" name="system">
 
-      <!-- 说明移至页签顶部（原夹在系统信息表格之后） -->
-
-      <el-alert
-type="warning" :closable="false" show-icon style="margin-bottom: 12px"
-
-        title="渠道凭据在 config.yaml 中配置，修改后需重启服务生效。三家平台的申请步骤见 docs/DEPLOY.md「三平台接入指引」。" />
-
-      <ModuleCard title="渠道状态" hint="渠道凭据在 config.yaml 中配置，修改后需重启服务生效。三家平台的申请步骤见 docs/DEPLOY.md「三平台接入指引」。">
+      <ModuleCard title="渠道状态" hint="渠道凭据在 config.yaml 中配置，修改后需重启服务生效。三家平台的申请步骤见 docs/DEPLOY.md「三平台接入指引」">
 
         <el-row :gutter="14">
 
@@ -561,8 +554,6 @@ type="warning" :closable="false" show-icon style="margin-bottom: 12px"
         </el-descriptions>
 
       </ModuleCard>
-
-      <OpenPlatformSettings />
 
       <!-- 邮件推送配置 -->
 
@@ -723,6 +714,8 @@ v-model="pushplusForm.token" type="password" show-password
         </el-form>
 
       </ModuleCard>
+
+      <OpenPlatformSettings />
 
       <!-- 失败通知明细（挂在页签末尾，不影响卡片排版） -->
 

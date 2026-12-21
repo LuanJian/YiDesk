@@ -2,14 +2,9 @@
 
   <div>
 
-    <el-alert
-type="warning" :closable="false" show-icon style="margin-bottom: 12px"
-
-      title="Webhook：工单事件（创建/更新/解决/关闭）以 HMAC-SHA256 签名 POST 到订阅地址，失败自动重试最多 5 次；默认仅允许 https 且拒绝内网地址（config.yaml 可放开内网）。" />
-
     <!-- Webhook 订阅 / 只读 API Key / 监控告警转工单，三块均为 ModuleCard 模块卡片 -->
 
-    <ModuleCard title="Webhook 订阅">
+    <ModuleCard title="Webhook 订阅" hint="工单事件（创建/更新/解决/关闭）以 HMAC-SHA256 签名 POST 到订阅地址，失败自动重试最多 5 次；默认仅允许 https 且拒绝内网地址（config.yaml 可放开内网）">
 
       <template #actions>
 
@@ -101,12 +96,7 @@ type="warning" :closable="false" show-icon style="margin-bottom: 12px"
 
     </ModuleCard>
 
-    <ModuleCard title="监控告警转工单">
-
-      <el-alert
-type="warning" :closable="false" show-icon style="margin-bottom: 12px"
-
-        title="接收 Prometheus Alertmanager、Zabbix 或通用 JSON Webhook。相同指纹的告警合并进未结工单；恢复时若工单仍待受理则自动关闭，处理中只留痕。" />
+    <ModuleCard title="监控告警转工单" hint="接收 Prometheus Alertmanager、Zabbix 或通用 JSON Webhook。相同指纹的告警合并进未结工单；恢复时若工单仍待受理则自动关闭，处理中只留痕">
 
       <el-form label-width="110px" size="small">
 

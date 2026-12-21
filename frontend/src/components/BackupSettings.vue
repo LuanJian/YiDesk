@@ -7,9 +7,9 @@ type="warning" :closable="false" show-icon style="margin-bottom: 12px"
 
       title="备份文件包含全部业务数据与账号信息，请妥善保管。" />
 
-    <!-- 定时计划（含立即备份：不同格式 × 不同备份地址为单独行，即时执行） -->
+    <!-- 定时备份：定时计划 + 立即备份（手动行）统一管理 -->
 
-    <ModuleCard title="定时备份计划" hint="立即备份与定时计划统一在此管理；不同格式、不同备份地址为单独行，各自即时执行">
+    <ModuleCard title="定时备份" hint="立即备份与定时计划统一在此管理；手动行（立即备份）按格式与备份地址单独执行">
 
       <template #actions>
 
@@ -19,21 +19,93 @@ type="warning" :closable="false" show-icon style="margin-bottom: 12px"
 
       </template>
 
-      <!-- 立即备份：不同格式 × 不同备份地址为单独行，各自点「立即备份」即时执行 -->
+      <el-table :data="planRows" size="small" stripe class="plan-table">
 
-      <el-table :data="runRows" size="small" stripe class="run-table">
+        <!-- 状态列前置 -->
 
-        <el-table-column prop="formatLabel" label="格式" min-width="120" />
+        <el-table-column label="状态" :min-width="isMobile ? 70 : 85">
 
-        <el-table-column prop="targetLabel" label="备份地址" min-width="140" show-overflow-tooltip />
+          <template #default="{ row }">
 
-        <el-table-column :width="isMobile ? 90 : 110" fixed="right">
+            <el-tag v-if="row.isRun" type="info" size="small">手动</el-tag>
+
+            <el-tag v-else :type="row.enabled ? 'success' : 'info'" size="small">{{ row.enabled ? '启用' : '停用' }}</el-tag>
+
+            <div v-if="row.last_error" class="hint" style="color: #f56c6c">{{ row.last_error }}</div>
+
+          </template>
+
+        </el-table-column>
+
+        <el-table-column prop="name" label="名称" :min-width="isMobile ? 100 : 130" />
+
+        <el-table-column v-if="!isMobile" label="格式" min-width="90">
+
+          <template #default="{ row }">{{ ({ sqlite: '整库 zip', json: 'JSON', csv: 'CSV' } as any)[row.format] }}</template>
+
+        </el-table-column>
+
+        <el-table-column label="备份地址" :min-width="isMobile ? 110 : 140" show-overflow-tooltip>
+
+          <template #default="{ row }">{{ row.isRun ? row.targetLabel : targetLabelOf(row.target_id) }}</template>
+
+        </el-table-column>
+
+        <el-table-column v-if="!isMobile" label="频率" min-width="110">
+
+          <template #default="{ row }">
+
+            <span v-if="row.isRun">-</span>
+
+            <template v-else>
+
+              {{ ({ daily: '每天', weekly: '每周', monthly: '每月' } as any)[row.frequency] }}
+
+              <span v-if="row.frequency === 'weekly'">周{{ '一二三四五六日'[row.weekday] }}</span>
+
+              <span v-if="row.frequency === 'monthly'">每月{{ row.month_day }}日</span>
+
+            </template>
+
+          </template>
+
+        </el-table-column>
+
+        <el-table-column v-if="!isMobile" label="时间" min-width="70">
+
+          <template #default="{ row }">{{ row.isRun ? '-' : row.time }}</template>
+
+        </el-table-column>
+
+        <el-table-column v-if="!isMobile" label="保留份数" min-width="80">
+
+          <template #default="{ row }">{{ row.isRun ? '-' : row.keep_last }}</template>
+
+        </el-table-column>
+
+        <el-table-column v-if="!isMobile" label="下次执行" min-width="150">
+
+          <template #default="{ row }">{{ row.isRun ? '-' : (row.next_run || '-') }}</template>
+
+        </el-table-column>
+
+        <el-table-column :width="isMobile ? 150 : 290" fixed="right">
 
           <template #default="{ row }">
 
             <div class="row-actions">
 
-              <el-button size="small" type="primary" plain :loading="runningRow === row.key" @click="runRow(row)">立即备份</el-button>
+              <el-button size="small" type="primary" plain :loading="runningRow === row.key" @click="runRow(row)">{{ row.isRun ? '立即备份' : '立即执行' }}</el-button>
+
+              <template v-if="!row.isRun">
+
+                <el-button size="small" @click="openPlan(row)">编辑</el-button>
+
+                <el-button v-if="!isMobile" size="small" @click="togglePlan(row)">{{ row.enabled ? '停用' : '启用' }}</el-button>
+
+                <el-button v-if="!isMobile" size="small" type="danger" plain @click="removePlan(row)">删除</el-button>
+
+              </template>
 
             </div>
 
@@ -59,73 +131,11 @@ type="warning" :closable="false" show-icon style="margin-bottom: 12px"
 
       <div class="hint">上传恢复：.json 在线重建数据（无需重启）；.zip 覆盖整库与附件（需重启服务）。恢复/导入为覆盖式操作，请先备份当前数据。</div>
 
-      <el-table :data="plans" size="small" stripe class="plan-table">
-
-        <!-- 状态列前置 -->
-
-        <el-table-column label="状态" :min-width="isMobile ? 70 : 85">
-
-          <template #default="{ row }">
-
-            <el-tag :type="row.enabled ? 'success' : 'info'" size="small">{{ row.enabled ? '启用' : '停用' }}</el-tag>
-
-            <div v-if="row.last_error" class="hint" style="color: #f56c6c">{{ row.last_error }}</div>
-
-          </template>
-
-        </el-table-column>
-
-        <el-table-column prop="name" label="名称" :min-width="isMobile ? 100 : 130" />
-
-        <el-table-column v-if="!isMobile" label="格式" min-width="90">
-
-          <template #default="{ row }">{{ ({ sqlite: '整库 zip', json: 'JSON', csv: 'CSV' } as any)[row.format] }}</template>
-
-        </el-table-column>
-
-        <el-table-column v-if="!isMobile" label="频率" min-width="110">
-
-          <template #default="{ row }">
-
-            {{ ({ daily: '每天', weekly: '每周', monthly: '每月' } as any)[row.frequency] }}
-
-            <span v-if="row.frequency === 'weekly'">周{{ '一二三四五六日'[row.weekday] }}</span>
-
-            <span v-if="row.frequency === 'monthly'">每月{{ row.month_day }}日</span>
-
-          </template>
-
-        </el-table-column>
-
-        <el-table-column v-if="!isMobile" prop="time" label="时间" min-width="70" />
-
-        <el-table-column v-if="!isMobile" prop="keep_last" label="保留份数" min-width="80" />
-
-        <el-table-column v-if="!isMobile" prop="next_run" label="下次执行" min-width="150" />
-
-        <el-table-column :width="isMobile ? 150 : 290" fixed="right">
-
-          <template #default="{ row }">
-
-            <el-button size="small" type="primary" plain @click="runPlan(row)">立即执行</el-button>
-
-            <el-button size="small" @click="openPlan(row)">编辑</el-button>
-
-            <el-button v-if="!isMobile" size="small" @click="togglePlan(row)">{{ row.enabled ? '停用' : '启用' }}</el-button>
-
-            <el-button v-if="!isMobile" size="small" type="danger" plain @click="removePlan(row)">删除</el-button>
-
-          </template>
-
-        </el-table-column>
-
-      </el-table>
-
     </ModuleCard>
 
-    <!-- 远程备份目标；未配置远端时备份文件保存在本机 data/backups/ -->
+    <!-- 备份位置：本机地址条目 + 远端目标 -->
 
-    <ModuleCard title="远程备份目标">
+    <ModuleCard title="备份位置" hint="未配置远端目标时，备份文件默认保存在本机 data/backups/ 目录；配置目标后，立即备份与定时计划可推送（FTPS / SMB3 / SFTP / WebDAV，加密传输）。凭据仅存服务端、不回显。">
 
       <template #actions>
 
@@ -133,20 +143,21 @@ type="warning" :closable="false" show-icon style="margin-bottom: 12px"
 
       </template>
 
-      <el-alert
-type="info" :closable="false" show-icon style="margin-bottom: 10px"
-
-        title="未配置远端目标时，备份文件默认保存在本机 data/backups/ 目录；配置目标后，立即备份与定时计划可推送（FTPS / SMB3 / SFTP / WebDAV，加密传输）。凭据仅存服务端、不回显。" />
-
-      <el-table :data="targets" size="small" stripe class="target-table">
+      <el-table :data="locationRows" size="small" stripe class="target-table">
 
         <el-table-column label="状态" :min-width="isMobile ? 70 : 85">
 
           <template #default="{ row }">
 
-            <el-tag :type="row.enabled ? 'success' : 'info'" size="small">{{ row.enabled ? '启用' : '停用' }}</el-tag>
+            <el-tag v-if="row.is_local" type="success" size="small">本地</el-tag>
 
-            <div v-if="row.last_error" class="hint" style="color: #f56c6c">{{ row.last_error }}</div>
+            <template v-else>
+
+              <el-tag :type="row.enabled ? 'success' : 'info'" size="small">{{ row.enabled ? '启用' : '停用' }}</el-tag>
+
+              <div v-if="row.last_error" class="hint" style="color: #f56c6c">{{ row.last_error }}</div>
+
+            </template>
 
           </template>
 
@@ -158,9 +169,15 @@ type="info" :closable="false" show-icon style="margin-bottom: 10px"
 
           <template #default="{ row }">
 
-            {{ protocolLabel(row.protocol) }}
+            <span v-if="row.is_local">本地目录</span>
 
-            <span class="muted">（{{ protocolHint(row.protocol) }}）</span>
+            <template v-else>
+
+              {{ protocolLabel(row.protocol) }}
+
+              <span class="muted">（{{ protocolHint(row.protocol) }}）</span>
+
+            </template>
 
           </template>
 
@@ -168,23 +185,43 @@ type="info" :closable="false" show-icon style="margin-bottom: 10px"
 
         <el-table-column v-if="!isMobile" label="地址" min-width="150">
 
-          <template #default="{ row }">{{ row.host }}<span v-if="row.port">:{{ row.port }}</span></template>
+          <template #default="{ row }">
+
+            <span v-if="row.is_local">data/backups/</span>
+
+            <template v-else>{{ row.host }}<span v-if="row.port">:{{ row.port }}</span></template>
+
+          </template>
 
         </el-table-column>
 
-        <el-table-column v-if="!isMobile" prop="remote_path" label="远端路径" min-width="140" show-overflow-tooltip />
+        <el-table-column v-if="!isMobile" label="远端路径" min-width="140" show-overflow-tooltip>
+
+          <template #default="{ row }">{{ row.is_local ? '-' : (row.remote_path || '-') }}</template>
+
+        </el-table-column>
 
         <el-table-column :width="isMobile ? 170 : 330" fixed="right">
 
           <template #default="{ row }">
 
-            <el-button size="small" type="primary" plain @click="testTarget(row)">测试</el-button>
+            <div v-if="!row.is_local" class="row-actions">
 
-            <el-button size="small" @click="openTarget(row)">编辑</el-button>
+              <el-button size="small" type="primary" plain @click="testTarget(row)">测试</el-button>
 
-            <el-button v-if="!isMobile" size="small" @click="toggleTarget(row)">{{ row.enabled ? '停用' : '启用' }}</el-button>
+              <el-button size="small" @click="openTarget(row)">编辑</el-button>
 
-            <el-button v-if="!isMobile" size="small" type="danger" plain @click="removeTarget(row)">删除</el-button>
+              <el-button v-if="!isMobile" size="small" @click="toggleTarget(row)">{{ row.enabled ? '停用' : '启用' }}</el-button>
+
+              <el-button v-if="!isMobile" size="small" type="danger" plain @click="removeTarget(row)">删除</el-button>
+
+            </div>
+
+            <div v-else class="row-actions">
+
+              <el-button size="small" type="info" disabled>本地地址</el-button>
+
+            </div>
 
           </template>
 
@@ -196,15 +233,13 @@ type="info" :closable="false" show-icon style="margin-bottom: 10px"
 
     <!-- 备份文件 -->
 
-    <ModuleCard title="备份文件（data/backups/）">
+    <ModuleCard title="备份文件">
 
       <template #actions>
 
         <el-button size="small" @click="load">刷新</el-button>
 
       </template>
-
-      <div class="hint">备份文件保存在本机 data/backups/ 目录；配置「远程备份目标」后，立即备份与定时计划可同步推送（推送失败不影响本地备份）。</div>
 
       <el-table :data="files" size="small" stripe class="file-table">
 
@@ -571,6 +606,52 @@ const runRows = computed(() => {
 })
 
 const runningRow = ref<string | null>(null)
+
+// 计划行的备份地址展示
+
+function targetLabelOf(targetId: number | null | undefined): string {
+
+  if (targetId === null || targetId === undefined) return '本机 data/backups/'
+
+  const t = targets.value.find((x) => x.id === targetId)
+
+  return t ? `${t.name}（${protocolLabel(t.protocol)}）` : '-'
+
+}
+
+// 定时备份表：定时计划行 + 手动立即备份行合并展示（手动行状态列显示「手动」，频率/时间等列显示 -）
+
+const planRows = computed(() => {
+
+  const rows: any[] = plans.value.map((p: any) => ({ ...p, isRun: false, key: `plan-${p.id}` }))
+
+  for (const r of runRows.value) {
+
+    rows.push({
+
+      key: r.key, isRun: true, name: '立即备份', enabled: true, last_error: null,
+
+      format: r.format, formatLabel: r.formatLabel, target_id: r.target_id, targetLabel: r.targetLabel,
+
+      frequency: '', time: '', keep_last: '', next_run: '',
+
+    })
+
+  }
+
+  return rows
+
+})
+
+// 备份位置表：本机地址条目（固定首行）+ 远端目标
+
+const locationRows = computed(() => {
+
+  const local = { id: 'local', is_local: true, name: '本机', enabled: true, last_error: '', host: '', port: '', protocol: '', remote_path: '' }
+
+  return [local, ...targets.value]
+
+})
 
 const restoreVisible = ref(false)
 
@@ -977,7 +1058,7 @@ function openPlan(row: any) {
 
     ? { ...row }
 
-    : { id: null, name: '', format: 'sqlite', frequency: 'daily', time: '02:00', weekday: null, month_day: null, keep_last: 10, target_id: null, enabled: true }
+    : { id: null, name: '', format: 'sqlite', frequency: 'monthly', time: '02:00', weekday: null, month_day: 1, keep_last: 10, target_id: null, enabled: true }
 
   planVisible.value = true
 
