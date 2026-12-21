@@ -7,15 +7,57 @@ type="warning" :closable="false" show-icon style="margin-bottom: 12px"
 
       title="备份文件包含全部业务数据与账号信息，请妥善保管。" />
 
-    <!-- 定时计划 -->
+    <!-- 定时计划（含立即备份：不同格式 × 不同备份地址为单独行，即时执行） -->
 
-    <ModuleCard title="定时备份计划">
+    <ModuleCard title="定时备份计划" hint="立即备份与定时计划统一在此管理；不同格式、不同备份地址为单独行，各自即时执行">
 
       <template #actions>
 
         <el-button type="primary" plain size="small" @click="openPlan(null)"><el-icon><Plus /></el-icon>&nbsp;新增计划</el-button>
 
+        <el-button size="small" plain @click="openRestore">恢复</el-button>
+
       </template>
+
+      <!-- 立即备份：不同格式 × 不同备份地址为单独行，各自点「立即备份」即时执行 -->
+
+      <el-table :data="runRows" size="small" stripe class="run-table">
+
+        <el-table-column prop="formatLabel" label="格式" min-width="120" />
+
+        <el-table-column prop="targetLabel" label="备份地址" min-width="140" show-overflow-tooltip />
+
+        <el-table-column :width="isMobile ? 90 : 110" fixed="right">
+
+          <template #default="{ row }">
+
+            <div class="row-actions">
+
+              <el-button size="small" type="primary" plain :loading="runningRow === row.key" @click="runRow(row)">立即备份</el-button>
+
+            </div>
+
+          </template>
+
+        </el-table-column>
+
+      </el-table>
+
+      <div class="row" style="margin-top: 10px">
+
+        <el-upload :show-file-list="false" :http-request="doImport" accept=".json,.zip" style="display: inline-block">
+
+          <el-button type="warning" plain :loading="importing">
+
+            <el-icon style="margin-right: 4px"><Upload /></el-icon>上传备份恢复
+
+          </el-button>
+
+        </el-upload>
+
+      </div>
+
+      <div class="hint">上传恢复：.json 在线重建数据（无需重启）；.zip 覆盖整库与附件（需重启服务）。恢复/导入为覆盖式操作，请先备份当前数据。</div>
 
       <el-table :data="plans" size="small" stripe class="plan-table">
 
@@ -78,46 +120,6 @@ type="warning" :closable="false" show-icon style="margin-bottom: 12px"
         </el-table-column>
 
       </el-table>
-
-    </ModuleCard>
-
-    <!-- 立即备份 -->
-
-    <ModuleCard title="立即备份">
-
-      <div class="row">
-
-        <el-radio-group v-model="runFormat">
-
-          <el-radio-button value="sqlite">整库 zip（含附件）</el-radio-button>
-
-          <el-radio-button value="json">JSON 数据包</el-radio-button>
-
-          <el-radio-button value="csv">工单 CSV</el-radio-button>
-
-        </el-radio-group>
-
-        <el-select v-model="runTargetId" clearable placeholder="备份到远端（可选）" style="width: 200px">
-
-          <el-option v-for="t in targets" :key="t.id" :label="`${t.name}（${protocolLabel(t.protocol)}）`" :value="t.id" />
-
-        </el-select>
-
-        <el-button type="primary" :loading="running" @click="run">立即备份</el-button>
-
-        <el-upload :show-file-list="false" :http-request="doImport" accept=".json,.zip" style="display: inline-block">
-
-          <el-button type="warning" plain :loading="importing">
-
-            <el-icon style="margin-right: 4px"><Upload /></el-icon>上传备份恢复
-
-          </el-button>
-
-        </el-upload>
-
-      </div>
-
-      <div class="hint">上传恢复：.json 在线重建数据（无需重启）；.zip 覆盖整库与附件（需重启服务）。恢复/导入为覆盖式操作，请先立即备份当前数据。</div>
 
     </ModuleCard>
 
@@ -234,9 +236,19 @@ type="info" :closable="false" show-icon style="margin-bottom: 10px"
 
               <el-button size="small" type="primary" plain @click="download(row)">下载</el-button>
 
+              <el-tooltip v-if="row.format === 'csv'" content="CSV 为工单报表留档，不作为恢复源" placement="top">
+
+                <span>
+
+                  <el-button size="small" type="info" disabled>恢复</el-button>
+
+                </span>
+
+              </el-tooltip>
+
               <el-button
 
-                v-if="row.format !== 'csv'"
+                v-else
 
                 size="small"
 
@@ -350,6 +362,51 @@ type="info" :closable="false" show-icon style="margin-bottom: 10px"
 
     </el-dialog>
 
+    <!-- 恢复：从备份文件列表中选择，仅 JSON/整库 zip 可恢复 -->
+
+    <el-dialog v-model="restoreVisible" title="恢复备份" width="460px">
+
+      <el-alert
+type="warning" :closable="false" show-icon style="margin-bottom: 12px"
+
+        title="恢复为覆盖式操作，将清空现有数据并以备份重建；整库 zip 恢复后需重启服务生效。" />
+
+      <el-form label-width="90px">
+
+        <el-form-item label="备份文件">
+
+          <el-select v-model="restoreFile" filterable placeholder="选择可恢复的备份文件" style="width: 100%">
+
+            <el-option
+
+              v-for="f in files.filter((x: any) => x.format !== 'csv')"
+
+              :key="f.filename"
+
+              :label="`${f.filename}（${f.format === 'json' ? 'JSON 数据包' : '整库 zip'}）`"
+
+              :value="f.filename"
+
+            />
+
+          </el-select>
+
+          <div v-if="!files.some((x: any) => x.format !== 'csv')" class="hint">暂无可恢复的备份文件（CSV 报表不支持恢复）。</div>
+
+        </el-form-item>
+
+      </el-form>
+
+      <template #footer>
+
+        <el-button @click="restoreVisible = false">取消</el-button>
+
+        <el-button type="primary" :loading="restoring" @click="submitRestore">恢复</el-button>
+
+      </template>
+
+    </el-dialog>
+
     <!-- 远程目标编辑 -->
 
     <el-dialog v-model="targetVisible" :title="targetForm.id ? '编辑目标' : '新增备份目标'" width="520px">
@@ -441,7 +498,7 @@ v-model="targetForm.remote_path"
 
 <script setup lang="ts">
 
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 
 import { ElMessage, ElMessageBox } from 'element-plus'
 
@@ -475,15 +532,55 @@ function protocolHint(p: string): string {
 
 }
 
-const runFormat = ref('sqlite')
+const runRows = computed(() => {
 
-const runTargetId = ref<number | null>(null)
+  const formats = [
+
+    { key: 'sqlite', label: '整库 zip（含附件）' },
+
+    { key: 'json', label: 'JSON 数据包' },
+
+    { key: 'csv', label: '工单 CSV' },
+
+  ]
+
+  const remoteTargets = targets.value.filter((t) => t.enabled !== false)
+
+  const rows: any[] = []
+
+  for (const f of formats) {
+
+    rows.push({ key: `local-${f.key}`, format: f.key, target_id: null, formatLabel: f.label, targetLabel: '本机 data/backups/' })
+
+    for (const t of remoteTargets) {
+
+      rows.push({
+
+        key: `${f.key}-t${t.id}`, format: f.key, target_id: t.id, formatLabel: f.label,
+
+        targetLabel: `${t.name}（${protocolLabel(t.protocol)}）`,
+
+      })
+
+    }
+
+  }
+
+  return rows
+
+})
+
+const runningRow = ref<string | null>(null)
+
+const restoreVisible = ref(false)
+
+const restoreFile = ref<string>('')
+
+const restoring = ref(false)
 
 const targetVisible = ref(false)
 
 const targetForm = ref<any>({})
-
-const running = ref(false)
 
 const importing = ref(false)
 
@@ -513,13 +610,13 @@ async function load() {
 
 }
 
-async function run() {
+async function runRow(row: any) {
 
-  running.value = true
+  runningRow.value = row.key
 
   try {
 
-    const res = await post('/api/admin/backups/run', { format: runFormat.value, target_id: runTargetId.value || null })
+    const res = await post('/api/admin/backups/run', { format: row.format, target_id: row.target_id || null })
 
     let tip = `备份完成：${res.filename}`
 
@@ -543,7 +640,41 @@ async function run() {
 
   } finally {
 
-    running.value = false
+    runningRow.value = null
+
+  }
+
+}
+
+function openRestore() {
+
+  restoreFile.value = ''
+
+  restoreVisible.value = true
+
+}
+
+async function submitRestore() {
+
+  if (!restoreFile.value) return ElMessage.warning('请选择备份文件')
+
+  restoring.value = true
+
+  try {
+
+    const row = files.value.find((f: any) => f.filename === restoreFile.value)
+
+    if (row) await restore(row)
+
+    restoreVisible.value = false
+
+  } catch (e: any) {
+
+    ElMessage.error(e.message)
+
+  } finally {
+
+    restoring.value = false
 
   }
 
@@ -952,6 +1083,8 @@ async function runPlan(row: any) {
 
 /* 移动端：计划/文件/目标表不强制 720px 最小宽，跟随容器收缩 */
 @media (max-width: 768px) {
+
+.run-table :deep(.el-scrollbar__wrap) { overflow-x: hidden !important; }
 
 .plan-table :deep(.el-scrollbar__wrap) { overflow-x: hidden !important; }
 
