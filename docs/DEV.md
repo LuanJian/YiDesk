@@ -94,6 +94,14 @@ YiDesk/
 
 调整建议：MySQL 侧 `max_connections` 应 ≥ 60（50 连接 + 管理余量）；连接数对应**并发数据库操作数**而非在线用户数（SQLAlchemy 按需借还）。
 
+## 提交约定
+
+- **合并同类修改统一提交**：同一主题的改动（如一批界面微调、同一功能的多次修补）先累积在工作区，全部完成并验证后合并为一笔提交，不要每改一处就提交一次。
+- 不同主题的改动分开提交；单笔提交只做一件事，便于回溯与回滚。
+- 提交信息格式：`类型(范围): 中文标题`，正文用一段中文说明「为什么改、改了什么」。
+- 提交前必须验证：前端 `npx vite build` + `npx eslint .`，后端 `cd backend && .venv/bin/python -m pytest`。
+- 汇报「已提交/已推送」前先核对 `git log --oneline -1`、`git status --short`、`git rev-list --left-right --count origin/master...HEAD`，不凭记忆宣称。
+
 ## 测试
 
 ```bash
