@@ -18,11 +18,12 @@
     <!-- 分派配置：一名工程师一行，四类规则并列配置 -->
     <ModuleCard title="分派配置" hint="按工程师配置四类规则：关键词命中直派该工程师、负责的分类、负责的部门、值班日；修改后即时保存">
       <el-table :data="matrixRows" size="small" class="dispatch-table matrix-table">
-        <el-table-column label="工程师" fixed="left" :width="isMobile ? 90 : 120">
-          <template #default="{ row }">{{ row.name }}</template>
+        <!-- 列宽按内容定：姓名 4 字、组织 2 个部门（8 字）、分类 3 个分类（12 字），剩余宽度全部给关键词 -->
+        <el-table-column label="工程师" fixed="left" width="76">
+          <template #default="{ row }"><span class="engineer-name" :title="row.name">{{ row.name }}</span></template>
         </el-table-column>
 
-        <el-table-column label="关键词分派" :min-width="isMobile ? 160 : 200">
+        <el-table-column label="关键词分派" min-width="200">
           <template #default="{ row }">
             <el-input
               v-model="row.kwText" size="small" placeholder="逗号分隔，如 投屏,投影仪"
@@ -30,10 +31,10 @@
           </template>
         </el-table-column>
 
-        <el-table-column label="分类分派" :min-width="isMobile ? 150 : 190">
+        <el-table-column label="分类分派" width="308">
           <template #default="{ row }">
             <el-select
-              v-model="row.categories" multiple collapse-tags collapse-tags-tooltip :max-collapse-tags="1"
+              v-model="row.categories" multiple collapse-tags collapse-tags-tooltip :max-collapse-tags="3"
               size="small" placeholder="选择分类" :disabled="!categories.length" style="width: 100%"
               @change="saveEngineerCategories(row)">
               <el-option v-for="c in categories" :key="c" :label="c" :value="c" />
@@ -41,10 +42,10 @@
           </template>
         </el-table-column>
 
-        <el-table-column label="组织分派" :min-width="isMobile ? 150 : 190">
+        <el-table-column label="组织分派" width="172">
           <template #default="{ row }">
             <el-select
-              v-model="row.orgDepts" multiple collapse-tags collapse-tags-tooltip :max-collapse-tags="1"
+              v-model="row.orgDepts" multiple collapse-tags collapse-tags-tooltip :max-collapse-tags="2"
               size="small" placeholder="选择部门" :disabled="!orgDepts.length" style="width: 100%"
               @change="saveEngineerOrg(row)">
               <el-option v-for="d in orgDepts" :key="d" :label="d" :value="d" />
@@ -325,11 +326,13 @@ onMounted(async () => {
 .muted { font-size: inherit; } /* 颜色走全局 .muted；字号跟随所在单元格，不套全局 12px */
 
 .matrix-table :deep(.el-table__cell) { vertical-align: middle; }
-/* 多选下拉收起后只显示若干项，其余以「+N」展示：标签强制单行、不换行、不撑高行 */
+/* 姓名列按 4 字定宽，超出省略（完整姓名看 title 提示） */
+.matrix-table .engineer-name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 多选下拉收起后只显示若干项，其余以「+N」展示：标签强制单行、不压缩，超宽由列宽保证 */
 .matrix-table :deep(.el-select__selection) { flex-wrap: nowrap; overflow: hidden; }
-.matrix-table :deep(.el-select__selected-item) { max-width: 100%; overflow: hidden; }
+.matrix-table :deep(.el-select__selected-item) { flex-shrink: 0; max-width: 100%; overflow: hidden; }
 .matrix-table :deep(.el-select__wrapper) { min-height: 24px; }
-.matrix-table :deep(.el-tag) { max-width: 100%; }
+.matrix-table :deep(.el-tag) { flex-shrink: 0; max-width: 100%; }
 .matrix-table :deep(.el-tag .el-tag__content) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* 移动端：派单编辑表不强制 720px 最小宽，跟随容器收缩；列内控件自适应 */
