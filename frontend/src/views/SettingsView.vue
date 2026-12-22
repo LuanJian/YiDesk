@@ -50,7 +50,8 @@
 
         <el-table-column prop="username" label="账户" min-width="120" fixed="left" />
 
-        <el-table-column v-if="!isMobile" prop="name" label="姓名" min-width="100" show-overflow-tooltip />
+        <!-- 姓名列按四个汉字定宽：4×14 + 单元格内边距 16 = 72，留余量取 80 -->
+        <el-table-column v-if="!isMobile" prop="name" label="姓名" width="80" show-overflow-tooltip />
 
         <el-table-column v-if="!isMobile" label="角色" min-width="90">
 
@@ -66,7 +67,8 @@
 
         </el-table-column>
 
-        <el-table-column v-if="!isMobile" prop="department" label="部门" min-width="110" show-overflow-tooltip />
+        <!-- 部门列按六个汉字定宽：6×14=84 + 单元格内边距 16 + 省略号余量 2 = 102 -->
+        <el-table-column v-if="!isMobile" prop="department" label="部门" width="102" show-overflow-tooltip />
 
         <el-table-column v-if="!isMobile" label="IM 绑定" min-width="180">
 
