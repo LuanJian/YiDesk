@@ -41,15 +41,18 @@ def _validate_plan(b: dict) -> None:
 
         raise HTTPException(status_code=400, detail="format 必须是 sqlite/json/csv")
 
-    if b.get("frequency") not in ("daily", "weekly", "monthly"):
+    if b.get("frequency") not in ("daily", "weekly", "monthly", "manual"):
 
-        raise HTTPException(status_code=400, detail="frequency 必须是 daily/weekly/monthly")
+        raise HTTPException(status_code=400, detail="frequency 必须是 daily/weekly/monthly/manual")
 
-    hh, mm = (b.get("time") or "").split(":")[:2]
+    # 手动计划不参与调度，无需时间（编辑时也不会显示时间选择）
+    if b.get("frequency") != "manual":
 
-    if not (hh.isdigit() and mm.isdigit() and 0 <= int(hh) <= 23 and 0 <= int(mm) <= 59):
+        hh, mm = (b.get("time") or "").split(":")[:2]
 
-        raise HTTPException(status_code=400, detail="time 格式应为 HH:MM")
+        if not (hh.isdigit() and mm.isdigit() and 0 <= int(hh) <= 23 and 0 <= int(mm) <= 59):
+
+            raise HTTPException(status_code=400, detail="time 格式应为 HH:MM")
 
     if b.get("frequency") == "weekly" and not (b.get("weekday") is not None and 0 <= b.get("weekday") <= 6):
 
@@ -63,9 +66,18 @@ def _validate_target(b: dict) -> None:
 
     b = b or {}
 
+    # local：本机备份目录条目（仅填名称与备份地址，无连接凭据）
+    if b.get("protocol") == "local":
+
+        if not (b.get("remote_path") or "").strip():
+
+            raise HTTPException(status_code=400, detail="请填写本地备份地址")
+
+        return
+
     if b.get("protocol") not in ("ftp", "smb", "sftp", "webdav"):
 
-        raise HTTPException(status_code=400, detail="protocol 必须是 ftp/smb/sftp/webdav（均为加密传输：FTPS / SMB3 / SFTP / WebDAV）")
+        raise HTTPException(status_code=400, detail="protocol 必须是 local/ftp/smb/sftp/webdav（远端均为加密传输：FTPS / SMB3 / SFTP / WebDAV）")
 
     if not (b.get("host") or "").strip():
 
@@ -91,6 +103,11 @@ def list_all(db: Session = Depends(get_db), _: User = Depends(require_admin)):
 
     targets = list(db.scalars(select(BackupTarget).order_by(BackupTarget.id)))
 
+    # 首次使用：无任何备份位置条目时自动补一条「本机」本地目录（可编辑/删除，与远端目标同口径管理）
+    if not targets:
+
+        targets = [_seed_local_target(db)]
+
     from app.services.backup_service import next_run_hint
 
     return {
@@ -108,6 +125,26 @@ def list_all(db: Session = Depends(get_db), _: User = Depends(require_admin)):
         "targets": [t.to_dict() for t in targets],
 
     }
+
+
+def _seed_local_target(db: Session):
+
+    """首次访问备份位置时补建本机条目（指向当前备份目录）。"""
+
+    from app.services.backup_service import backup_dir
+
+    t = BackupTarget(
+        name="本机", protocol="local", host="", port=None,
+        username="", password="", remote_path=str(backup_dir()), enabled=True,
+    )
+
+    db.add(t)
+
+    db.commit()
+
+    db.refresh(t)
+
+    return t
 
 @router.post("/run")
 
@@ -225,13 +262,17 @@ def delete_target(target_id: int, db: Session = Depends(get_db), _: User = Depen
 
 def test_target(target_id: int, db: Session = Depends(get_db), _: User = Depends(require_admin)):
 
-    """连通性测试：推送一个临时探针文件，验证协议可达与凭据有效。"""
+    """连通性测试：推送一个临时探针文件，验证协议可达与凭据有效（local 本机条目无需测试）。"""
 
     t = db.get(BackupTarget, target_id)
 
     if not t:
 
         raise HTTPException(status_code=404, detail="备份目标不存在")
+
+    if t.protocol == "local":
+
+        return {"ok": True, "message": "本机备份目录，无需测试"}
 
     try:
 

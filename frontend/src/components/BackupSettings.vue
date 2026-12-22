@@ -97,15 +97,13 @@ type="warning" :closable="false" show-icon style="margin-bottom: 12px"
 
               <el-button size="small" type="primary" plain :loading="runningRow === row.key" @click="runRow(row)">{{ row.isRun ? '立即备份' : '立即执行' }}</el-button>
 
-              <template v-if="!row.isRun">
+              <!-- 手动行与计划行一致：编辑 / 停用（手动行恒置灰）/ 删除 -->
 
-                <el-button size="small" @click="openPlan(row)">编辑</el-button>
+              <el-button size="small" @click="openPlan(row)">编辑</el-button>
 
-                <el-button v-if="!isMobile" size="small" @click="togglePlan(row)">{{ row.enabled ? '停用' : '启用' }}</el-button>
+              <el-button v-if="!isMobile" size="small" :disabled="row.isRun || row.frequency === 'manual'" @click="togglePlan(row)">{{ row.enabled ? '停用' : '启用' }}</el-button>
 
-                <el-button v-if="!isMobile" size="small" type="danger" plain @click="removePlan(row)">删除</el-button>
-
-              </template>
+              <el-button v-if="!isMobile" size="small" type="danger" plain @click="removePlan(row)">删除</el-button>
 
             </div>
 
@@ -167,21 +165,21 @@ type="warning" :closable="false" show-icon style="margin-bottom: 12px"
 
         </el-table-column>
 
-        <el-table-column v-if="!isMobile" label="地址" min-width="150">
+        <el-table-column label="备份地址" :min-width="isMobile ? 150 : 260" show-overflow-tooltip>
 
           <template #default="{ row }">
 
-            <span v-if="row.is_local">data/backups/</span>
+            <span v-if="row.is_local">{{ row.remote_path }}</span>
 
-            <template v-else>{{ row.host }}<span v-if="row.port">:{{ row.port }}</span></template>
+            <template v-else>
+
+              {{ row.host }}<span v-if="row.port">:{{ row.port }}</span>
+
+              <span v-if="row.remote_path && row.remote_path !== '/'" class="muted"> · {{ row.remote_path }}</span>
+
+            </template>
 
           </template>
-
-        </el-table-column>
-
-        <el-table-column v-if="!isMobile" label="远端路径" min-width="140" show-overflow-tooltip>
-
-          <template #default="{ row }">{{ row.is_local ? '-' : (row.remote_path || '-') }}</template>
 
         </el-table-column>
 
@@ -203,7 +201,9 @@ type="warning" :closable="false" show-icon style="margin-bottom: 12px"
 
             <div v-else class="row-actions">
 
-              <el-button size="small" type="info" disabled>本地地址</el-button>
+              <el-button size="small" @click="openTarget(row)">编辑</el-button>
+
+              <el-button v-if="!isMobile" size="small" type="danger" plain @click="removeTarget(row)">删除</el-button>
 
             </div>
 
@@ -327,6 +327,8 @@ type="warning" :closable="false" show-icon style="margin-bottom: 12px"
 
             <el-option label="每月" value="monthly" />
 
+            <el-option label="手动" value="manual" />
+
           </el-select>
 
           <el-select v-if="planForm.frequency === 'weekly'" v-model="planForm.weekday" style="width: 110px; margin-left: 8px">
@@ -341,7 +343,9 @@ type="warning" :closable="false" show-icon style="margin-bottom: 12px"
 
           </el-select>
 
-          <el-time-select v-model="planForm.time" start="00:00" step="00:30" end="23:30" style="width: 120px; margin-left: 8px" />
+          <el-time-select v-if="planForm.frequency !== 'manual'" v-model="planForm.time" start="00:00" step="00:30" end="23:30" style="width: 120px; margin-left: 8px" />
+
+          <span v-if="planForm.frequency === 'manual'" class="hint" style="margin-left: 8px">手动：不按时间调度，只在点「立即执行」时备份</span>
 
         </el-form-item>
 
@@ -351,15 +355,13 @@ type="warning" :closable="false" show-icon style="margin-bottom: 12px"
 
         </el-form-item>
 
-        <el-form-item label="备份到远端">
+        <el-form-item label="备份远端">
 
           <el-select v-model="planForm.target_id" clearable placeholder="不推送（仅本地）" style="width: 180px">
 
             <el-option v-for="t in targets" :key="t.id" :label="`${t.name}（${protocolLabel(t.protocol)}）`" :value="t.id" />
 
           </el-select>
-
-          <span class="hint" style="margin-left: 8px">产出后自动推送到所选远端目标</span>
 
         </el-form-item>
 
@@ -463,6 +465,8 @@ type="warning" :closable="false" show-icon style="margin-bottom: 12px"
 
           <el-radio-group v-model="targetForm.protocol">
 
+            <el-radio-button value="local">本地目录</el-radio-button>
+
             <el-radio-button value="ftp">FTPS</el-radio-button>
 
             <el-radio-button value="smb">SMB（Samba）</el-radio-button>
@@ -475,37 +479,44 @@ type="warning" :closable="false" show-icon style="margin-bottom: 12px"
 
         </el-form-item>
 
-        <el-form-item label="主机" required>
+        <template v-if="targetForm.protocol !== 'local'">
 
-          <el-input v-model="targetForm.host" placeholder="如 10.0.0.5 或 nas.example.com" />
+          <el-form-item label="主机" required>
 
-        </el-form-item>
+            <el-input v-model="targetForm.host" placeholder="如 10.0.0.5 或 nas.example.com" />
 
-        <el-form-item label="端口">
+          </el-form-item>
 
-          <el-input v-model="targetForm.port" placeholder="留空用默认（FTPS 21 / SMB 445 / SFTP 22 / WebDAV 443）" />
+          <el-form-item label="端口">
 
-        </el-form-item>
+            <el-input v-model="targetForm.port" placeholder="留空用默认（FTPS 21 / SMB 445 / SFTP 22 / WebDAV 443）" />
 
-        <el-form-item label="账号" required>
+          </el-form-item>
 
-          <el-input v-model="targetForm.username" placeholder="登录账号" />
+          <el-form-item label="账号" required>
 
-        </el-form-item>
+            <el-input v-model="targetForm.username" placeholder="登录账号" />
 
-        <el-form-item label="password">
-          <el-input v-model="targetForm.password" :placeholder="targetForm.password_set ? '留空保留原口令' : '请输入口令'" autocomplete="new-password" show-password />
+          </el-form-item>
 
-        </el-form-item>
+          <el-form-item label="口令">
 
-        <el-form-item label="远端路径">
+            <el-input v-model="targetForm.password" :placeholder="targetForm.password_set ? '留空保留原口令' : '请输入口令'" autocomplete="new-password" show-password />
+
+          </el-form-item>
+
+        </template>
+
+        <el-form-item :label="targetForm.protocol === 'local' ? '本地地址' : '备份地址'">
 
           <el-input
 v-model="targetForm.remote_path"
 
-            :placeholder="targetForm.protocol === 'smb' ? '首段为共享名，如 yidesk/daily' : '远端目录，如 /backups/daily'" />
+            :placeholder="targetForm.protocol === 'local' ? '如 /path/to/backups（留空用默认 data/backups/）' : targetForm.protocol === 'smb' ? '首段为共享名，如 yidesk/daily' : '远端目录，如 /backups/daily'" />
 
-          <div class="hint">SMB：首段填共享名，其余为共享内目录；FTPS/SFTP/WebDAV：填远端目录</div>
+          <div v-if="targetForm.protocol === 'local'" class="hint">本机磁盘目录；备份文件产出后存放于此，留空用默认 data/backups/</div>
+
+          <div v-else class="hint">SMB：首段填共享名，其余为共享内目录；FTPS/SFTP/WebDAV：填远端目录</div>
 
         </el-form-item>
 
@@ -643,15 +654,9 @@ const planRows = computed(() => {
 
 })
 
-// 备份位置表：本机地址条目（固定首行）+ 远端目标
+// 备份位置表：本机条目（protocol=local，由后端 seed，可编辑/删除）+ 远端目标
 
-const locationRows = computed(() => {
-
-  const local = { id: 'local', is_local: true, name: '本机', enabled: true, last_error: '', host: '', port: '', protocol: '', remote_path: '' }
-
-  return [local, ...targets.value]
-
-})
+const locationRows = computed(() => targets.value.map((t: any) => ({ ...t, is_local: t.protocol === 'local' })))
 
 const restoreVisible = ref(false)
 
@@ -943,7 +948,7 @@ function openTarget(row: any) {
 
     ? { ...row, password: '' }  // 编辑时口令留空=保留原值
 
-    : { id: null, name: '', protocol: 'ftp', host: '', port: '', username: '', password: '', remote_path: '/', enabled: true }
+    : { id: null, name: '', protocol: 'local', host: '', port: '', username: '', password: '', remote_path: '', enabled: true }
 
   targetVisible.value = true
 
@@ -956,25 +961,37 @@ async function saveTarget() {
 
   if (!f.name.trim()) return ElMessage.warning('请填写名称')
 
-  if (!f.host.trim()) return ElMessage.warning('请填写远端主机')
+  const isLocal = f.protocol === 'local'
 
-  if (!f.username.trim()) return ElMessage.warning('请填写登录账号')
+  if (!isLocal) {
 
-  if (!f.password && !f.password_set) return ElMessage.warning('请填写口令')
+    if (!f.host.trim()) return ElMessage.warning('请填写远端主机')
 
-  const payload: any = {
+    if (!f.username.trim()) return ElMessage.warning('请填写登录账号')
 
-    name: f.name.trim(), protocol: f.protocol, host: f.host.trim(),
-
-    username: f.username.trim(), remote_path: f.remote_path, enabled: f.enabled,
+    if (!f.password && !f.password_set) return ElMessage.warning('请填写口令')
 
   }
 
-  // 端口留空=用协议默认；非空转数字
+  const payload: any = {
 
-  if (f.port !== '' && f.port !== null && f.port !== undefined) payload.port = Number(f.port)
+    name: f.name.trim(), protocol: f.protocol,
 
-  if (f.password) payload.password = f.password  // 留空不改口令
+    host: isLocal ? '' : f.host.trim(),
+
+    username: isLocal ? '' : f.username.trim(),
+
+    remote_path: (f.remote_path || '').trim(), enabled: f.enabled,
+
+  }
+
+  // 端口留空=用协议默认；非空转数字（本地条目无端口）
+
+  if (!isLocal && f.port !== '' && f.port !== null && f.port !== undefined) payload.port = Number(f.port)
+
+  if (isLocal) payload.port = null
+
+  if (!isLocal && f.password) payload.password = f.password  // 留空不改口令
 
   try {
 
@@ -1054,11 +1071,17 @@ async function testTarget(row: any) {
 
 function openPlan(row: any) {
 
-  planForm.value = row
+  // 手动行（isRun：前端虚拟的立即备份行）编辑时转为「手动计划」：无 id，保存后新建 manual 计划
+
+  planForm.value = row && !row.isRun
 
     ? { ...row }
 
-    : { id: null, name: '', format: 'sqlite', frequency: 'monthly', time: '02:00', weekday: null, month_day: 1, keep_last: 10, target_id: null, enabled: true }
+    : row && row.isRun
+
+      ? { id: null, name: row.name || '立即备份', format: row.format, frequency: 'manual', time: '', weekday: null, month_day: null, keep_last: 10, target_id: row.target_id, enabled: true }
+
+      : { id: null, name: '', format: 'sqlite', frequency: 'monthly', time: '02:00', weekday: null, month_day: 1, keep_last: 10, target_id: null, enabled: true }
 
   planVisible.value = true
 
@@ -1107,6 +1130,32 @@ async function togglePlan(row: any) {
 }
 
 async function removePlan(row: any) {
+
+  // 手动行（isRun，前端虚拟）：删除 = 移除同格式的手动计划（若已保存过）；否则仅提示
+
+  if (row.isRun) {
+
+    const manual = plans.value.find((p: any) => p.frequency === 'manual' && p.format === row.format)
+
+    if (!manual) return ElMessage.info('该手动备份尚未保存为计划，无需删除')
+
+    await ElMessageBox.confirm(`确认删除手动计划「${manual.name}」？`, '删除确认', { type: 'warning' })
+
+    try {
+
+      await del(`/api/admin/backups/plans/${manual.id}`)
+
+      await load()
+
+    } catch (e: any) {
+
+      ElMessage.error(e.message)
+
+    }
+
+    return
+
+  }
 
   await ElMessageBox.confirm(`确认删除计划「${row.name}」？`, '删除确认', { type: 'warning' })
 

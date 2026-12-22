@@ -188,7 +188,7 @@ def create_backup(db: Session, format: str, plan_name: str = "") -> dict:
 
 def push_to_target(db: Session, target_id: int | None, filename: str) -> dict:
 
-    """将已产出的本地备份文件推送到指定远程目标（空目标返回空汇总）。"""
+    """将已产出的本地备份文件推送到指定远程目标（空目标返回空汇总；local 本机条目不推送）。"""
 
     from sqlalchemy import select
 
@@ -202,7 +202,7 @@ def push_to_target(db: Session, target_id: int | None, filename: str) -> dict:
 
     target = db.get(BackupTarget, target_id)
 
-    if not target or not target.enabled:
+    if not target or not target.enabled or target.protocol == "local":
 
         return {"total": 0, "pushed": 0, "failed": 0, "results": []}
 
@@ -580,6 +580,10 @@ def run_due_plans(db: Session) -> list[str]:
 
 def _plan_due(plan: BackupPlan, now_local: datetime) -> bool:
 
+    if plan.frequency == "manual":
+
+        return False  # 手动计划只通过「立即执行」触发，不参与定时调度
+
     if plan.last_run_date == now_local.strftime("%Y-%m-%d"):
 
         return False  # 当日已跑
@@ -606,7 +610,11 @@ def _plan_due(plan: BackupPlan, now_local: datetime) -> bool:
 
 def next_run_hint(plan: BackupPlan) -> str:
 
-    """展示用：下次可触发时间（今天计划时点或下一个匹配日）。"""
+    """展示用：下次可触发时间（今天计划时点或下一个匹配日）；手动计划不调度，返回空。"""
+
+    if plan.frequency == "manual":
+
+        return ""
 
     now_local = datetime.now(LOCAL_TZ)
 
