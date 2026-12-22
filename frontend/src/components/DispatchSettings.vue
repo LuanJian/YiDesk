@@ -52,10 +52,11 @@
           </template>
         </el-table-column>
 
-        <el-table-column label="值班分派" :min-width="isMobile ? 150 : 180">
+        <!-- 值班日列宽按「两个完整标签 + 箭头」定：2×51 + 4 间距 + 14 箭头 + 16 内边距 ≈ 184 -->
+        <el-table-column label="值班分派" width="184">
           <template #default="{ row }">
             <el-select
-              v-model="row.dutyWeeks" multiple collapse-tags collapse-tags-tooltip :max-collapse-tags="1"
+              v-model="row.dutyWeeks" multiple collapse-tags collapse-tags-tooltip :max-collapse-tags="2"
               size="small" placeholder="选择值班日" style="width: 100%"
               @change="saveEngineerDuty(row)">
               <el-option v-for="(l, i) in WEEK_LABELS" :key="i" :label="l" :value="i" />
@@ -324,9 +325,12 @@ onMounted(async () => {
 .muted { font-size: inherit; } /* 颜色走全局 .muted；字号跟随所在单元格，不套全局 12px */
 
 .matrix-table :deep(.el-table__cell) { vertical-align: middle; }
-/* 多选下拉收起后只显示一项，剩余以「+N」展示，避免撑宽表格 */
-.matrix-table :deep(.el-select .el-select__tags) { flex-wrap: nowrap; overflow: hidden; }
-.matrix-table :deep(.el-select .el-select__tags-text) { max-width: 70px; overflow: hidden; text-overflow: ellipsis; }
+/* 多选下拉收起后只显示若干项，其余以「+N」展示：标签强制单行、不换行、不撑高行 */
+.matrix-table :deep(.el-select__selection) { flex-wrap: nowrap; overflow: hidden; }
+.matrix-table :deep(.el-select__selected-item) { max-width: 100%; overflow: hidden; }
+.matrix-table :deep(.el-select__wrapper) { min-height: 24px; }
+.matrix-table :deep(.el-tag) { max-width: 100%; }
+.matrix-table :deep(.el-tag .el-tag__content) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* 移动端：派单编辑表不强制 720px 最小宽，跟随容器收缩；列内控件自适应 */
 @media (max-width: 768px) {
