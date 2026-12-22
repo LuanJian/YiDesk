@@ -7,11 +7,11 @@
     <el-alert
 type="warning" :closable="false" show-icon style="margin-bottom: 14px"
 
-      :title="`智能分派${info.dispatch_auto_assign ? '已开启' : '未开启'}（config.yaml: dispatch.auto_assign），建单时按「分类规则 → 值班表」顺序自动指派工程师`" />
+      :title="`智能分派${info.dispatch_auto_assign ? '已开启' : '未开启'}（config.yaml: dispatch.auto_assign），建单时按「分类分派 → 值班分派」顺序自动指派工程师`" />
 
     <!-- 派单路由表：直观展示建单后的派单流转顺序与各级命中条件 -->
 
-    <ModuleCard title="派单路由表" hint="建单后按以下顺序逐级匹配，命中即指派；全部未命中则按值班表轮询">
+    <ModuleCard title="派单路由表" hint="建单后按以下顺序逐级匹配，命中即指派；全部未命中则按值班分派轮询">
 
       <el-table :data="dispatchRoutes" size="small" class="dispatch-table">
 
@@ -27,9 +27,9 @@ type="warning" :closable="false" show-icon style="margin-bottom: 14px"
 
     </ModuleCard>
 
-    <!-- 关键词派单规则 -->
+    <!-- 关键词分派 -->
 
-    <ModuleCard title="关键词派单规则">
+    <ModuleCard title="关键词分派">
 
       <template #actions>
 
@@ -111,9 +111,9 @@ type="warning" :closable="false" show-icon style="margin-bottom: 14px"
 
     </ModuleCard>
 
-    <!-- 分类分派规则（模块卡片，外框与按钮版式统一见 ModuleCard） -->
+    <!-- 分类分派（模块卡片，外框与按钮版式统一见 ModuleCard） -->
 
-    <ModuleCard title="分类分派规则">
+    <ModuleCard title="分类分派">
 
       <div class="assign-editor">
 
@@ -151,7 +151,7 @@ type="warning" :closable="false" show-icon style="margin-bottom: 14px"
 
       </div>
 
-      <div class="muted" style="font-size: 12px">取消勾选并保存 = 该工程师退出此分类轮询池；某分类无人负责时自动移除该分类规则（回退值班表轮询）。</div>
+      <div class="muted" style="font-size: 12px">取消勾选并保存 = 该工程师退出此分类轮询池；某分类无人负责时自动移除该分类规则（回退值班分派轮询）。</div>
 
       <el-table :data="engineerSummary" size="small" style="margin-top: 10px" class="dispatch-table">
 
@@ -171,7 +171,7 @@ type="warning" :closable="false" show-icon style="margin-bottom: 14px"
 
             </template>
 
-            <span v-else class="muted">未分配（走值班表轮询）</span>
+            <span v-else class="muted">未分配（走值班分派轮询）</span>
 
           </template>
 
@@ -195,9 +195,9 @@ type="warning" :closable="false" show-icon style="margin-bottom: 14px"
 
     </ModuleCard>
 
-    <!-- 组织架构路由 -->
+    <!-- 组织分派 -->
 
-    <ModuleCard title="组织架构路由">
+    <ModuleCard title="组织分派">
 
       <template #actions>
 
@@ -263,9 +263,9 @@ type="warning" :closable="false" show-icon style="margin-bottom: 14px"
 
     </ModuleCard>
 
-    <!-- 值班表 -->
+    <!-- 值班分派 -->
 
-    <ModuleCard title="值班表">
+    <ModuleCard title="值班分派">
 
     <el-table :data="dutyRules" size="small" class="dispatch-table">
 
@@ -324,17 +324,17 @@ const orgDepts = ref<string[]>([])
 
 const dispatchRoutes = [
 
-  { step: '1', name: '关键词派单规则', match: '工单标题/描述命中关键词', action: '直派指定工程师或改判分类，优先于分类规则' },
+  { step: '1', name: '关键词分派', match: '工单标题/描述命中关键词', action: '直派指定工程师或改判分类，优先于分类分派' },
 
-  { step: '2', name: '分类分派规则', match: '工单分类命中某工程师负责的分类', action: '在该分类规则的工程师池内轮询（当班者优先）' },
+  { step: '2', name: '分类分派', match: '工单分类命中某工程师负责的分类', action: '在该分类的工程师池内轮询（当班者优先）' },
 
-  { step: '3', name: '组织架构路由', match: '提单部门命中部门路由', action: '派给该部门配置的工程师池（优先于分类规则）' },
+  { step: '3', name: '组织分派', match: '提单部门命中部门路由', action: '派给该部门配置的工程师池（优先于分类分派）' },
 
-  { step: '4', name: '值班表', match: '以上规则均未命中', action: '按当日值班工程师轮询；分类无人负责时回退值班表' },
+  { step: '4', name: '值班分派', match: '以上规则均未命中', action: '按当日值班工程师轮询；分类无人负责时回退值班分派' },
 
 ]
 
-// ---- 分类分派规则·工程师视角 ----
+// ---- 分类分派·工程师视角 ----
 
 const pickedEngineer = ref<number | null>(null)
 
@@ -484,7 +484,7 @@ async function removeKeyword(row: any) {
 
 }
 
-// ---- 组织架构路由 ----
+// ---- 组织分派 ----
 
 async function loadDeptRoute() {
 

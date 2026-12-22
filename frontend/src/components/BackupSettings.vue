@@ -15,7 +15,7 @@ type="warning" :closable="false" show-icon style="margin-bottom: 12px"
 
         <el-button type="primary" plain size="small" @click="openPlan(null)"><el-icon><Plus /></el-icon>&nbsp;新增计划</el-button>
 
-        <el-button size="small" plain @click="openRestore">恢复</el-button>
+        <el-button size="small" plain @click="openRestore">恢复数据</el-button>
 
       </template>
 
@@ -114,22 +114,6 @@ type="warning" :closable="false" show-icon style="margin-bottom: 12px"
         </el-table-column>
 
       </el-table>
-
-      <div class="row" style="margin-top: 10px">
-
-        <el-upload :show-file-list="false" :http-request="doImport" accept=".json,.zip" style="display: inline-block">
-
-          <el-button type="warning" plain :loading="importing">
-
-            <el-icon style="margin-right: 4px"><Upload /></el-icon>上传备份恢复
-
-          </el-button>
-
-        </el-upload>
-
-      </div>
-
-      <div class="hint">上传恢复：.json 在线重建数据（无需重启）；.zip 覆盖整库与附件（需重启服务）。恢复/导入为覆盖式操作，请先备份当前数据。</div>
 
     </ModuleCard>
 
@@ -397,9 +381,9 @@ type="warning" :closable="false" show-icon style="margin-bottom: 12px"
 
     </el-dialog>
 
-    <!-- 恢复：从备份文件列表中选择，仅 JSON/整库 zip 可恢复 -->
+    <!-- 恢复数据：从备份文件列表中选择恢复，或上传备份文件恢复（原「上传备份恢复」按钮功能） -->
 
-    <el-dialog v-model="restoreVisible" title="恢复备份" width="460px">
+    <el-dialog v-model="restoreVisible" title="恢复数据" width="460px">
 
       <el-alert
 type="warning" :closable="false" show-icon style="margin-bottom: 12px"
@@ -430,13 +414,29 @@ type="warning" :closable="false" show-icon style="margin-bottom: 12px"
 
         </el-form-item>
 
+        <el-form-item label="上传恢复">
+
+          <el-upload :show-file-list="false" :http-request="doImport" accept=".json,.zip" style="display: inline-block">
+
+            <el-button type="warning" plain :loading="importing">
+
+              <el-icon style="margin-right: 4px"><Upload /></el-icon>上传备份文件恢复
+
+            </el-button>
+
+          </el-upload>
+
+          <div class="hint" style="width: 100%">.json 在线重建数据（无需重启）；.zip 覆盖整库与附件（需重启服务）</div>
+
+        </el-form-item>
+
       </el-form>
 
       <template #footer>
 
         <el-button @click="restoreVisible = false">取消</el-button>
 
-        <el-button type="primary" :loading="restoring" @click="submitRestore">恢复</el-button>
+        <el-button type="primary" :loading="restoring" @click="submitRestore">恢复数据</el-button>
 
       </template>
 

@@ -12,6 +12,16 @@
 
       <el-table :data="templates" size="small" class="tpl-table">
 
+        <el-table-column v-if="!isMobile" label="状态" min-width="70">
+
+          <template #default="{ row }">
+
+            <el-tag :type="row.enabled ? 'success' : 'info'" size="small">{{ row.enabled ? '启用' : '停用' }}</el-tag>
+
+          </template>
+
+        </el-table-column>
+
         <el-table-column prop="name" label="模板名" min-width="140" />
 
         <el-table-column v-if="!isMobile" prop="category" label="分类" min-width="120" />
@@ -31,16 +41,6 @@
               {{ f.label }}{{ f.required ? '*' : '' }}
 
             </el-tag>
-
-          </template>
-
-        </el-table-column>
-
-        <el-table-column v-if="!isMobile" label="启用" min-width="70">
-
-          <template #default="{ row }">
-
-            <el-tag :type="row.enabled ? 'success' : 'info'" size="small">{{ row.enabled ? '启用' : '停用' }}</el-tag>
 
           </template>
 
