@@ -446,7 +446,7 @@ type="warning" :closable="false" show-icon style="margin-bottom: 12px"
 
     <!-- 远程目标编辑 -->
 
-    <el-dialog v-model="targetVisible" :title="targetForm.id ? '编辑目标' : '新增备份目标'" width="520px">
+    <el-dialog v-model="targetVisible" :title="targetForm.id ? '编辑目标' : '新增备份目标'" width="640px">
 
       <el-alert
 type="warning" :closable="false" show-icon style="margin-bottom: 12px"
