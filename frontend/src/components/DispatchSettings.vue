@@ -66,13 +66,15 @@
         </el-table-column>
       </el-table>
       <div class="muted" style="font-size: 12px">分类：取消选择 = 该工程师退出此分类轮询池；某分类无人负责时自动移除该分类规则。组织：选中 = 该部门工单派给该工程师，部门无人负责时删除该路由。值班：选中的日期为该工程师值班日。</div>
-    </ModuleCard>
 
-    <!-- 关键词改判分类：无指定工程师的关键词规则，建单时把工单改判到其他分类 -->
-    <ModuleCard title="关键词改判分类" hint="工单标题/描述命中关键词时改判分类，随后按该分类的工程师池派单">
-      <template #actions>
+      <!-- 关键词规则的另一半：不指定工程师、改为改判分类，命中后按该分类的工程师池派单 -->
+      <div class="section-head">
+        <div>
+          <span class="section-title">关键词改判分类</span>
+          <span class="muted">未指定工程师的关键词规则，命中后把工单改判到该分类，再按该分类的工程师池派单</span>
+        </div>
         <el-button size="small" type="primary" plain @click="addReclassifyRow"><el-icon><Plus /></el-icon>&nbsp;新增规则</el-button>
-      </template>
+      </div>
       <el-table :data="reclassifyRules" size="small" class="dispatch-table">
         <el-table-column label="名称" min-width="120">
           <template #default="{ row }"><el-input v-model="row.name" size="small" placeholder="规则名" /></template>
@@ -326,6 +328,16 @@ onMounted(async () => {
 .muted { font-size: inherit; } /* 颜色走全局 .muted；字号跟随所在单元格，不套全局 12px */
 
 .matrix-table :deep(.el-table__cell) { vertical-align: middle; }
+/* 卡片内的小节标题：与卡片标题同字号，说明为灰色小字，上方加分隔线 */
+.section-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  margin: 16px 0 10px; padding-top: 14px; border-top: 1px solid var(--el-border-color-lighter);
+}
+.section-head .section-title { font-size: 14px; font-weight: 600; margin-right: 10px; }
+.section-head .muted { font-size: 12px; }
+@media (max-width: 768px) {
+  .section-head { flex-wrap: wrap; }
+}
 /* 姓名列按 4 字定宽，超出省略（完整姓名看 title 提示） */
 .matrix-table .engineer-name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* 多选下拉收起后只显示若干项，其余以「+N」展示：标签强制单行、不压缩，超宽由列宽保证 */
