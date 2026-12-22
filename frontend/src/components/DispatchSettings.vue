@@ -30,33 +30,40 @@
           </template>
         </el-table-column>
 
-        <el-table-column label="分类分派" :min-width="isMobile ? 200 : 240">
+        <el-table-column label="分类分派" :min-width="isMobile ? 150 : 190">
           <template #default="{ row }">
-            <el-checkbox-group v-if="categories.length" v-model="row.categories" size="small" @change="saveEngineerCategories(row)">
-              <el-checkbox-button v-for="c in categories" :key="c" :value="c">{{ c }}</el-checkbox-button>
-            </el-checkbox-group>
-            <span v-else class="muted">暂无分类</span>
+            <el-select
+              v-model="row.categories" multiple collapse-tags collapse-tags-tooltip :max-collapse-tags="1"
+              size="small" placeholder="选择分类" :disabled="!categories.length" style="width: 100%"
+              @change="saveEngineerCategories(row)">
+              <el-option v-for="c in categories" :key="c" :label="c" :value="c" />
+            </el-select>
           </template>
         </el-table-column>
 
-        <el-table-column label="组织分派" :min-width="isMobile ? 200 : 240">
+        <el-table-column label="组织分派" :min-width="isMobile ? 150 : 190">
           <template #default="{ row }">
-            <el-checkbox-group v-if="orgDepts.length" v-model="row.orgDepts" size="small" @change="saveEngineerOrg(row)">
-              <el-checkbox-button v-for="d in orgDepts" :key="d" :value="d">{{ d }}</el-checkbox-button>
-            </el-checkbox-group>
-            <span v-else class="muted">暂无部门字典</span>
+            <el-select
+              v-model="row.orgDepts" multiple collapse-tags collapse-tags-tooltip :max-collapse-tags="1"
+              size="small" placeholder="选择部门" :disabled="!orgDepts.length" style="width: 100%"
+              @change="saveEngineerOrg(row)">
+              <el-option v-for="d in orgDepts" :key="d" :label="d" :value="d" />
+            </el-select>
           </template>
         </el-table-column>
 
-        <el-table-column label="值班分派" :min-width="isMobile ? 200 : 240">
+        <el-table-column label="值班分派" :min-width="isMobile ? 150 : 180">
           <template #default="{ row }">
-            <el-checkbox-group v-model="row.dutyWeeks" size="small" @change="saveEngineerDuty(row)">
-              <el-checkbox-button v-for="(l, i) in WEEK_LABELS" :key="i" :value="i">{{ l }}</el-checkbox-button>
-            </el-checkbox-group>
+            <el-select
+              v-model="row.dutyWeeks" multiple collapse-tags collapse-tags-tooltip :max-collapse-tags="1"
+              size="small" placeholder="选择值班日" style="width: 100%"
+              @change="saveEngineerDuty(row)">
+              <el-option v-for="(l, i) in WEEK_LABELS" :key="i" :label="l" :value="i" />
+            </el-select>
           </template>
         </el-table-column>
       </el-table>
-      <div class="muted" style="font-size: 12px">分类：取消勾选 = 该工程师退出此分类轮询池；某分类无人负责时自动移除该分类规则。组织：勾选 = 该部门工单派给该工程师，部门无人负责时删除该路由。值班：勾选表示该天值班。</div>
+      <div class="muted" style="font-size: 12px">分类：取消选择 = 该工程师退出此分类轮询池；某分类无人负责时自动移除该分类规则。组织：选中 = 该部门工单派给该工程师，部门无人负责时删除该路由。值班：选中的日期为该工程师值班日。</div>
     </ModuleCard>
 
     <!-- 关键词改判分类：无指定工程师的关键词规则，建单时把工单改判到其他分类 -->
@@ -316,10 +323,10 @@ onMounted(async () => {
 <style scoped>
 .muted { font-size: inherit; } /* 颜色走全局 .muted；字号跟随所在单元格，不套全局 12px */
 
-.matrix-table :deep(.el-checkbox-group) { display: flex; flex-wrap: wrap; gap: 4px; line-height: normal; }
-.matrix-table :deep(.el-checkbox-button) { margin-right: 0; }
-.matrix-table :deep(.el-checkbox-button__inner) { padding: 4px 8px; }
 .matrix-table :deep(.el-table__cell) { vertical-align: middle; }
+/* 多选下拉收起后只显示一项，剩余以「+N」展示，避免撑宽表格 */
+.matrix-table :deep(.el-select .el-select__tags) { flex-wrap: nowrap; overflow: hidden; }
+.matrix-table :deep(.el-select .el-select__tags-text) { max-width: 70px; overflow: hidden; text-overflow: ellipsis; }
 
 /* 移动端：派单编辑表不强制 720px 最小宽，跟随容器收缩；列内控件自适应 */
 @media (max-width: 768px) {
