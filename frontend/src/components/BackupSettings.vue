@@ -1209,7 +1209,9 @@ async function runPlan(row: any) {
 
 /* 操作按钮统一靠右 */
 
+/* 备份文件表操作按钮组：与 .row-actions 同口径（靠右、6px 间距、清除 EP 按钮自带左边距） */
 .file-ops { display: flex; justify-content: flex-end; gap: 6px; }
+.file-ops .el-button + .el-button { margin-left: 0; }
 
 /* 移动端：计划/文件/目标表不强制 720px 最小宽，跟随容器收缩 */
 @media (max-width: 768px) {
