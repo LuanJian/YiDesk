@@ -163,10 +163,10 @@ def test_asset_detect(client, admin_headers, monkeypatch, closed_loopback_port):
     monkeypatch.setattr(ledger_service, "ASSET_PROBE_PORTS", [closed_loopback_port])
 
     # 未登记 IP → 400
-    a = client.post("/api/assets", json={"asset_tag": "V11B-PC-1", "name": "无IP资产", "category": "电脑"}, headers=admin_headers).json()
+    a = client.post("/api/assets", json={"asset_tag": "V11B-PC-1", "vendor": "联想", "model": "M720", "category": "电脑"}, headers=admin_headers).json()
     assert client.post(f"/api/assets/{a['id']}/detect", headers=admin_headers).status_code == 400
     # 探活端口无人监听（用例独占的已绑定端口）→ 离线
-    b = client.post("/api/assets", json={"asset_tag": "V11B-PC-2", "name": "探活资产", "category": "打印机", "ip_address": "127.0.0.1"}, headers=admin_headers).json()
+    b = client.post("/api/assets", json={"asset_tag": "V11B-PC-2", "vendor": "惠普", "model": "P1108", "category": "打印机", "ip_address": "127.0.0.1"}, headers=admin_headers).json()
     r = client.post(f"/api/assets/{b['id']}/detect", headers=admin_headers)
     assert r.status_code == 200 and r.json()["online"] is False
     client.delete(f"/api/assets/{a['id']}", headers=admin_headers)

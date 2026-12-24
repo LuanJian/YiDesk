@@ -58,9 +58,10 @@ def _mk_asset(client, admin_headers, suffix: str, **kw) -> dict:
         "/api/assets",
         json={
             "asset_tag": f"PRN-{suffix}",
-            "name": kw.get("name", "打印机"),
+            # 品牌与型号必填且分列存储（名称字段已从设备管理移除）
+            "vendor": kw.get("vendor", "惠普"),
+            "model": kw.get("model", "P1108"),
             "ip_address": kw.get("ip", "192.168.1.66"),
-            "model": kw.get("model", "惠普 P1108"),
             "location": kw.get("location", "3 层"),
         },
         headers=admin_headers,
@@ -154,7 +155,9 @@ def test_create_with_device_tag(client, admin_headers, employee_headers):
     # 设备信息不再拼进描述（详情页由独立单元格展示），custom_fields.device 保留完整信息
     assert t["description"] == "双面卡纸"
     cf = t["custom_fields"]["device"]
-    assert cf["ip"] == "192.168.1.66" and cf["model"] == "惠普 P1108" and cf["name"] == "打印机"
+    # 名称字段已从设备管理移除：name 返回「资产编号 + 品牌 + 型号」展示标签
+    assert cf["ip"] == "192.168.1.66" and cf["vendor"] == "惠普" and cf["model"] == "P1108"
+    assert cf["name"] == f"{asset['asset_tag']} 惠普 P1108"
     assert t["custom_fields"]["device"]["asset_tag"] == asset["asset_tag"]
 
     # 无效 code 拒绝

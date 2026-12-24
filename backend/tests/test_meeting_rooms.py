@@ -416,7 +416,7 @@ def test_available_rooms_and_asset_parts(client, admin_headers, employee_headers
     assert "可约推荐 A" in names and "被占用 B" not in names and "维修中 C" not in names
 
     # ---- 维修部件留痕：送修记录加装/拆卸部件（SN 溯源） ----
-    a = client.post("/api/assets", json={"asset_tag": "MT-PC-1", "name": "部件溯源电脑", "category": "电脑"}, headers=admin_headers).json()
+    a = client.post("/api/assets", json={"asset_tag": "MT-PC-1", "vendor": "联想", "model": "M720", "category": "电脑"}, headers=admin_headers).json()
     body = {
         "action": "repair", "note": "硬盘异响",
         "parts": [
@@ -444,7 +444,7 @@ def test_available_rooms_and_asset_parts(client, admin_headers, employee_headers
     bad = {"action": "repair", "parts": [{"name": "x", "direction": "swap"}]}
     assert client.post("/api/assets/" + str(a["id"]) + "/action", json=bad, headers=admin_headers).status_code == 400
     # ---- 资产类别多值过滤（设备管理页签） ----
-    client.post("/api/assets", json={"asset_tag": "MT-PRN-1", "name": "部件测试打印机", "category": "打印机"}, headers=admin_headers)
+    client.post("/api/assets", json={"asset_tag": "MT-PRN-1", "vendor": "惠普", "model": "P1108", "category": "打印机"}, headers=admin_headers)
     res = client.get("/api/assets?categories=打印机", headers=admin_headers).json()
     assert any(x["asset_tag"] == "MT-PRN-1" for x in res["items"])
     assert not any(x["asset_tag"] == "MT-PC-1" for x in res["items"])

@@ -44,7 +44,8 @@ def _t38_cleanup():
 def _mk_asset(client, admin_headers, *, expire_date: str, tag: str = EXP_TAG) -> int:
     r = client.post(
         "/api/assets",
-        json={"asset_tag": tag, "name": "到期提醒验收机", "category": "电脑", "status": "在用", "expire_date": expire_date},
+        # 品牌/型号必填（名称字段已从设备管理移除）
+        json={"asset_tag": tag, "vendor": "联想", "model": "M720", "category": "电脑", "status": "在用", "expire_date": expire_date},
         headers=admin_headers,
     )
     assert r.status_code == 201, r.text

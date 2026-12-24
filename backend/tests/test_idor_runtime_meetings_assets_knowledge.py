@@ -7,7 +7,8 @@ from __future__ import annotations
 
 
 def _asset_body(tag: str) -> dict:
-    return {"asset_tag": tag, "name": "越权复核资产", "category": "电脑", "status": "闲置"}
+    # 品牌/型号已是必填（名称字段从设备管理移除）
+    return {"asset_tag": tag, "vendor": "联想", "model": "M720", "category": "电脑", "status": "闲置"}
 
 
 # ---------- meetings.py ----------
@@ -151,7 +152,7 @@ def test_employee_cannot_write_admin_asset(client, admin_headers, employee_heade
     assert client.post("/api/assets", json=_asset_body("员工新建资产"), headers=employee_headers).status_code == 403
     assert client.patch(
         f"/api/assets/{aid}",
-        json={"asset_tag": "IDOR-ASSET-2", "name": "被篡改", "category": "电脑", "status": "报废",
+        json={"asset_tag": "IDOR-ASSET-2", "vendor": "戴尔", "model": "被篡改", "category": "电脑", "status": "报废",
               "owner_id": None, "note": ""}, headers=employee_headers,
     ).status_code == 403
     assert client.delete(f"/api/assets/{aid}", headers=employee_headers).status_code == 403
@@ -165,7 +166,9 @@ def test_employee_cannot_write_admin_asset(client, admin_headers, employee_heade
     assert client.post(f"/api/assets/{aid}/detect", headers=employee_headers).status_code == 403
 
     still = client.get("/api/assets?q=IDOR-ASSET-2", headers=admin_headers).json()
-    assert still["items"][0]["name"] == "越权复核资产"
+    # 越权 PATCH 未生效：品牌/型号仍是管理员登记的原值（名称字段已移除，不再断言）
+    assert still["items"][0]["vendor"] == "联想"
+    assert still["items"][0]["model"] == "M720"
     assert still["items"][0]["status"] == "闲置"
     client.delete(f"/api/assets/{aid}", headers=admin_headers)
 

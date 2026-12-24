@@ -15,8 +15,9 @@ def test_stats_overview(client, admin_headers, employee_headers):
     assert "待受理" in d["by_status"]
 
     assert client.get("/api/stats/trend", headers=admin_headers).status_code == 200
-    assert client.get("/api/stats/category", headers=admin_headers).status_code == 200
-    assert client.get("/api/stats/engineers", headers=admin_headers).status_code == 200
+    # 分类/工程师统计已由 /api/analytics/dashboard 覆盖，旧的 /stats/category、/stats/engineers 已下线
+    assert client.get("/api/stats/category", headers=admin_headers).status_code == 404
+    assert client.get("/api/stats/engineers", headers=admin_headers).status_code == 404
     # 员工无权看统计
     assert client.get("/api/stats/overview", headers=employee_headers).status_code == 403
 
@@ -24,11 +25,14 @@ def test_stats_overview(client, admin_headers, employee_headers):
 def test_sla_rules_crud(client, admin_headers, employee_headers):
     r = client.get("/api/admin/sla", headers=admin_headers)
     assert r.status_code == 200
-    assert len(r.json()["items"]) == 4
+    # 五档优先级：low / medium / high / urgent / critical
+    assert len(r.json()["items"]) == 5
+    assert {x["priority"] for x in r.json()["items"]} == {"low", "medium", "high", "urgent", "critical"}
 
     r = client.put(
         "/api/admin/sla",
         json=[
+            {"priority": "critical", "response_minutes": 5, "resolve_minutes": 20},
             {"priority": "urgent", "response_minutes": 5, "resolve_minutes": 30},
             {"priority": "high", "response_minutes": 15, "resolve_minutes": 120},
             {"priority": "medium", "response_minutes": 60, "resolve_minutes": 480},
@@ -39,6 +43,7 @@ def test_sla_rules_crud(client, admin_headers, employee_headers):
     assert r.status_code == 200
     rules = {x["priority"]: x for x in client.get("/api/admin/sla", headers=admin_headers).json()["items"]}
     assert rules["urgent"]["response_minutes"] == 5
+    assert rules["critical"]["resolve_minutes"] == 20
 
     # 员工无权改
     assert (
@@ -81,9 +86,10 @@ def test_knowledge_crud(client, admin_headers, engineer_headers, employee_header
 
 def test_asset_crud(client, admin_headers, engineer_headers, employee_headers):
     # 岗位分级：资产写操作属现场运维职责（工程师默认远程岗），此处用管理员执行
+    # 品牌/型号必填（名称字段已从设备管理移除）
     r = client.post(
         "/api/assets",
-        json={"asset_tag": "PC-0001", "name": "行政部台式机", "category": "电脑", "location": "2F-201", "status": "在用"},
+        json={"asset_tag": "PC-0001", "vendor": "联想", "model": "M720", "category": "电脑", "location": "2F-201", "status": "在用"},
         headers=admin_headers,
     )
     assert r.status_code == 201
@@ -93,13 +99,13 @@ def test_asset_crud(client, admin_headers, engineer_headers, employee_headers):
     assert client.get("/api/assets?q=PC-0001", headers=employee_headers).status_code == 403
     assert client.get("/api/assets?q=PC-0001", headers=engineer_headers).json()["total"] == 1
 
-    r = client.patch(f"/api/assets/{aid}", json={"asset_tag": "PC-0001", "name": "行政部台式机", "category": "电脑", "location": "3F", "status": "维修中", "owner_id": None, "note": ""}, headers=admin_headers)
+    r = client.patch(f"/api/assets/{aid}", json={"asset_tag": "PC-0001", "vendor": "联想", "model": "M720", "category": "电脑", "location": "3F", "status": "维修中", "owner_id": None, "note": ""}, headers=admin_headers)
     assert r.status_code == 200 and r.json()["status"] == "维修中"
     # 岗位矩阵调整：全部工程师可管理资产（远程岗也可写）；员工仍不可写
-    r = client.post("/api/assets", json={"asset_tag": "PC-X", "name": "x"}, headers=engineer_headers)
+    r = client.post("/api/assets", json={"asset_tag": "PC-X", "vendor": "戴尔", "model": "X1"}, headers=engineer_headers)
     assert r.status_code == 201
     assert client.delete(f"/api/assets/{r.json()['id']}", headers=admin_headers).status_code == 200  # 用后即清
-    assert client.post("/api/assets", json={"asset_tag": "PC-Y", "name": "y"}, headers=employee_headers).status_code == 403
+    assert client.post("/api/assets", json={"asset_tag": "PC-Y", "vendor": "戴尔", "model": "Y1"}, headers=employee_headers).status_code == 403
 
     # 工单关联资产
     r = client.post("/api/tickets", json={"title": "电脑蓝屏", "category": "硬件设备", "priority": "high", "asset_id": aid}, headers=employee_headers)
@@ -111,7 +117,7 @@ def test_asset_crud(client, admin_headers, engineer_headers, employee_headers):
     # 未关联的资产可正常删除
     r = client.post(
         "/api/assets",
-        json={"asset_tag": "PRN-0001", "name": "备用打印机", "category": "打印机", "location": "库房", "status": "闲置"},
+        json={"asset_tag": "PRN-0001", "vendor": "惠普", "model": "P1108", "category": "打印机", "location": "库房", "status": "闲置"},
         headers=admin_headers,
     )
     assert r.status_code == 201

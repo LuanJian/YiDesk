@@ -26,13 +26,16 @@ router = APIRouter()
 
 class DeviceIn(BaseModel):
 
-    name: str = Field(min_length=1, max_length=128)
+    # 名称不再由用户填写：设备标识统一为「资产编号 + 品牌 + 型号」。
+    # 列保留（老数据仍可读出、审计与通知文案兼容），新写入为空串。
+    name: str = ""
 
     device_type: str = "交换机"
 
-    vendor: str = ""
+    # 品牌与型号为设备管理的必填项（前端必填 + 后端校验，缺一即 400）
+    vendor: str = Field(min_length=1, max_length=64)
 
-    model: str = ""
+    model: str = Field(min_length=1, max_length=64)
 
     ip: str = Field(min_length=7, max_length=64)
 
@@ -130,6 +133,10 @@ def create_device(body: DeviceIn, db: Session = Depends(get_db), _: User = Depen
 
     fields = body.model_dump()
 
+    # 名称字段已从设备管理移除：新登记恒写空串，标识统一为「资产编号 + 品牌 + 型号」
+
+    fields["name"] = ""
+
     # 资产编号留空自动生成（与前端占位提示一致；之前空串直接入库导致编号缺失）
 
     if not fields["asset_tag"].strip():
@@ -159,6 +166,10 @@ def update_device(device_id: int, body: DeviceIn, db: Session = Depends(get_db),
     _validate(body)
 
     fields = body.model_dump()
+
+    # name 不参与更新：字段已从设备管理移除，编辑时保留老库里的原值（不显示、不影响业务）
+
+    fields.pop("name", None)
 
     # 资产编号被清空时同样自动生成（与创建口径一致，避免空串破坏唯一约束）
 

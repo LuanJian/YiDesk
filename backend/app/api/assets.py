@@ -18,7 +18,7 @@ from app.core.deps import get_current_user
 
 from app.core.permissions import require_perm
 
-from app.models.asset_event import ACTIONS, AssetEvent
+from app.models.asset_event import AssetEvent
 
 from app.models.asset_part import PART_TYPES, AssetPart
 
@@ -94,11 +94,15 @@ def list_assets(
 
 def asset_options(db: Session = Depends(get_db), _: User = Depends(get_current_user)):
 
-    """员工建单选设备用精简选项（登录即可）：仅 id/编号/名称/型号，不含位置/状态等台账详情。"""
+    """员工建单选设备用精简选项（登录即可）：仅 id/编号/品牌/型号/展示标签，不含位置/状态等台账详情。"""
 
     rows = db.scalars(select(Asset).order_by(Asset.asset_tag)).all()
 
-    return {"items": [{"id": a.id, "asset_tag": a.asset_tag, "name": a.name, "model": a.model or ""} for a in rows]}
+    return {"items": [
+        {"id": a.id, "asset_tag": a.asset_tag, "vendor": a.vendor or "",
+         "model": a.model or "", "label": a.display_label()}
+        for a in rows
+    ]}
 
 @router.post("", status_code=201)
 
@@ -112,7 +116,8 @@ def create_asset(body: AssetIn, db: Session = Depends(get_db), operator: User = 
 
         asset_tag=body.asset_tag.strip(),
 
-        name=body.name.strip(),
+        # 名称字段已从设备管理移除：设备标识统一为「资产编号 + 品牌 + 型号」，新登记恒写空串
+        name="",
 
         category=body.category,
 
@@ -172,7 +177,7 @@ def update_asset(asset_id: int, body: AssetIn, db: Session = Depends(get_db), op
 
     a.asset_tag = body.asset_tag.strip()
 
-    a.name = body.name.strip()
+    # name 不再写入：字段已从设备管理移除，编辑时保留老库里的原值（不显示、不影响业务）
 
     a.category = body.category
 
@@ -306,9 +311,12 @@ def detect_all_assets(db: Session = Depends(get_db), _: User = Depends(require_p
 
 @router.post("/{asset_id}/detect")
 
-def detect_asset(asset_id: int, db: Session = Depends(get_db), _: User = Depends(require_perm("assets.read"))):
+def detect_asset(asset_id: int, db: Session = Depends(get_db), _: User = Depends(require_perm("assets.write"))):
 
-    """单资产 TCP 探活（打印机 JetDirect 9100 / IPP 631 / Web 80·443 / SSH 22），1 秒超时，在线状态持久化。"""
+    """单资产 TCP 探活（打印机 JetDirect 9100 / IPP 631 / Web 80·443 / SSH 22），1 秒超时，在线状态持久化。
+
+    写库操作（改 online / last_checked_at），权限与 detect-all 及其他写操作一致用 assets.write。
+    """
 
     from app.services.ledger_service import probe_asset
 
@@ -375,8 +383,6 @@ def asset_action(
 ):
 
     """资产生命周期动作：领用/归还/送修/修复完成/报废/备注，全部留痕。"""
-
-    from app.models.asset_event import AssetEvent as _AE
 
     a = db.get(Asset, asset_id)
 
@@ -470,9 +476,9 @@ def asset_action(
 
             db, targets, ticket_id=None, kind="status_change",
 
-            title=f"设备状态变更：{a.asset_tag} {a.name}",
+            title=f"设备状态变更：{a.display_label()}",
 
-            content=f"「{a.asset_tag} {a.name}」{NOTIFY_ACTIONS[body.action]}（操作人：{operator.name or operator.username}）"
+            content=f"「{a.display_label()}」{NOTIFY_ACTIONS[body.action]}（操作人：{operator.name or operator.username}）"
 
                     + (f"，备注：{body.note.strip()[:100]}" if body.note.strip() else ""),
 

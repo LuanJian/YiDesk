@@ -140,6 +140,14 @@ class Asset(Base):
 
     )
 
+    def display_label(self) -> str:
+
+        """设备标识：名称字段已移除，统一用「资产编号 + 品牌 + 型号」（通知、审计、下拉共用）。"""
+
+        parts = [self.asset_tag, self.vendor or "", self.model or ""]
+
+        return " ".join(p for p in parts if p)
+
     def to_dict(self) -> dict:
 
         return {
@@ -148,7 +156,9 @@ class Asset(Base):
 
             "asset_tag": self.asset_tag,
 
-            "name": self.name,
+            # 名称字段已从设备管理移除：对外统一返回展示标签「资产编号 品牌 型号」，
+            # 下游（扫码页、工单预填、二维码标签）无需各自拼接
+            "name": self.display_label(),
 
             "category": self.category,
 

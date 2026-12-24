@@ -6,10 +6,11 @@
 from __future__ import annotations
 
 
-def _mk_asset(client, headers, tag: str, name: str = "测试电脑") -> int:
+def _mk_asset(client, headers, tag: str) -> int:
     r = client.post(
         "/api/assets",
-        json={"asset_tag": tag, "name": name, "category": "电脑"},
+        # 品牌/型号必填（名称字段已从设备管理移除）
+        json={"asset_tag": tag, "vendor": "联想", "model": "M720", "category": "电脑"},
         headers=headers,
     )
     assert r.status_code == 201, r.text

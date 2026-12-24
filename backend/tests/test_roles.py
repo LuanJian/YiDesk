@@ -130,16 +130,16 @@ def test_me_perms_matrix(client, admin_headers, users):
 
 
 def test_matrix_403_enforcement(client, admin_headers, users):
-    # 资产写： 起三类岗位都可管理
+    # 资产写： 起三类岗位都可管理（品牌/型号必填）
     a = client.post(
         "/api/assets",
-        json={"asset_tag": "RO-PC-1", "name": "矩阵测试电脑", "category": "电脑"},
+        json={"asset_tag": "RO-PC-1", "vendor": "联想", "model": "M720", "category": "电脑"},
         headers=_h(client, "roleField"),
     )
     assert a.status_code == 201, a.text
     aid = a.json()["id"]
-    assert client.post("/api/assets", json={"asset_tag": "RO-PC-2", "name": "x"}, headers=_h(client, "roleRemote")).status_code == 201
-    assert client.patch(f"/api/assets/{aid}", json={"asset_tag": "RO-PC-1", "name": "y"}, headers=_h(client, "roleOther")).status_code == 200
+    assert client.post("/api/assets", json={"asset_tag": "RO-PC-2", "vendor": "戴尔", "model": "X1"}, headers=_h(client, "roleRemote")).status_code == 201
+    assert client.patch(f"/api/assets/{aid}", json={"asset_tag": "RO-PC-1", "vendor": "戴尔", "model": "X1"}, headers=_h(client, "roleOther")).status_code == 200
 
     # 资产读：三类岗位都可
     assert client.get("/api/assets", headers=_h(client, "roleRemote")).status_code == 200
@@ -150,7 +150,7 @@ def test_matrix_403_enforcement(client, admin_headers, users):
     assert client.get("/api/licenses", headers=_h(client, "roleField")).status_code == 200
     # 设备：全部工程师只读、写仍限现场
     assert client.get("/api/network-devices", headers=_h(client, "roleField")).status_code == 200
-    dv = client.post("/api/network-devices", json={"name": "RO-SW1", "device_type": "交换机", "ip": "192.168.10.1"}, headers=_h(client, "roleRemote"))
+    dv = client.post("/api/network-devices", json={"device_type": "交换机", "vendor": "华为", "model": "S5731", "ip": "192.168.10.1"}, headers=_h(client, "roleRemote"))
     assert dv.status_code == 403
     # 合规巡检：field 可、remote/other 不可
     assert client.get("/api/compliance/items", headers=_h(client, "roleField")).status_code in (200, 404)
@@ -171,7 +171,7 @@ def test_matrix_403_enforcement(client, admin_headers, users):
 def test_asset_recover(client, admin_headers, employee_headers, users):
     a = client.post(
         "/api/assets",
-        json={"asset_tag": "RO-PC-9", "name": "回收测试机", "category": "电脑", "status": "在用"},
+        json={"asset_tag": "RO-PC-9", "vendor": "联想", "model": "M720", "category": "电脑", "status": "在用"},
         headers=_h(client, "roleField"),
     )
     assert a.status_code == 201, a.text

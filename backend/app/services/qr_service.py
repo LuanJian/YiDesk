@@ -78,7 +78,11 @@ def resolve_tag(db: Session, code: str) -> QrTag | None:
 
 def device_info(db: Session, tag: QrTag) -> dict | None:
 
-    """设备码的资产信息（型号/IP/位置），资产被删则返回 None。"""
+    """设备码的资产信息（品牌/型号/IP/位置），资产被删则返回 None。
+
+    name 返回展示标签（资产编号 + 品牌 + 型号）：名称字段已从设备管理移除，
+    设备码详情页与建单预填都按这个口径展示。
+    """
 
     if tag.kind != "device" or not tag.asset_id:
 
@@ -94,9 +98,11 @@ def device_info(db: Session, tag: QrTag) -> dict | None:
 
         "id": a.id,
 
-        "name": a.name,
+        "name": a.display_label(),
 
-        "model": a.model,
+        "vendor": a.vendor or "",
+
+        "model": a.model or "",
 
         "ip": a.ip_address,
 

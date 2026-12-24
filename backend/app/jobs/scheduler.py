@@ -410,9 +410,9 @@ def _asset_expire_job() -> None:
 
                     db, admin, ticket_id=None, kind="sla",
 
-                    title=f"资产到期提醒：{a.asset_tag} {a.name}",
+                    title=f"资产到期提醒：{a.display_label()}",
 
-                    content=f"「{a.asset_tag} {a.name}」（{a.location or '位置未填'}）到期日 {a.expire_date}，{tip}，请及时安排续保或处置。",
+                    content=f"「{a.display_label()}」（{a.location or '位置未填'}）到期日 {a.expire_date}，{tip}，请及时安排续保或处置。",
 
                     url="",
 
@@ -783,8 +783,6 @@ def start() -> None:
         except ValueError:
 
             logger.error("日报时间格式错误: %s（应为 HH:MM）", cfg.time)
-
-    lic_cfg = get_config().licenses
 
     scheduler.add_job(partial(_run_job, "license_alert", _license_alert_job), "cron", hour=9, minute=30, id="license_alert", max_instances=1, coalesce=True)
 

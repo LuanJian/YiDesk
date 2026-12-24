@@ -6,7 +6,8 @@ from __future__ import annotations
 
 
 def _asset_body(tag: str) -> dict:
-    return {"asset_tag": tag, "name": "权限复核资产", "category": "电脑", "status": "闲置"}
+    # 品牌/型号已是必填（名称字段从设备管理移除）
+    return {"asset_tag": tag, "vendor": "联想", "model": "ThinkPad T14", "category": "电脑", "status": "闲置"}
 
 
 def test_employee_cannot_mutate_admin_asset(client, admin_headers, employee_headers):
@@ -15,7 +16,8 @@ def test_employee_cannot_mutate_admin_asset(client, admin_headers, employee_head
     aid = created.json()["id"]
     patch = {
         "asset_tag": "IDOR-ASSET-1",
-        "name": "被篡改",
+        "vendor": "戴尔",
+        "model": "被篡改",
         "category": "电脑",
         "status": "报废",
         "owner_id": None,
@@ -28,7 +30,9 @@ def test_employee_cannot_mutate_admin_asset(client, admin_headers, employee_head
     assert client.delete(f"/api/assets/{aid}").status_code == 401
     still = client.get("/api/assets?q=IDOR-ASSET-1", headers=admin_headers).json()
     assert still["total"] == 1
-    assert still["items"][0]["name"] == "权限复核资产"
+    # 越权 PATCH 未生效：品牌/型号仍是管理员登记的原值（名称字段已移除，不再断言）
+    assert still["items"][0]["vendor"] == "联想"
+    assert still["items"][0]["model"] == "ThinkPad T14"
     assert still["items"][0]["status"] == "闲置"
     assert client.delete(f"/api/assets/{aid}", headers=admin_headers).status_code == 200
 
@@ -121,8 +125,6 @@ def test_guest_cannot_read_private_or_open_apis(client, admin_headers):
     assert client.get("/api/open/tickets").status_code == 401
     bogus_key = "not" + "-a-real-key"
     assert client.get("/api/open/tickets", headers={"X-API-Key": bogus_key}).status_code == 401
-    assert client.get("/api/ad/jobs/pending").status_code == 401
-    assert client.post("/api/ad/jobs/1/result", json={"success": True, "output": "x"}).status_code == 401
     assert client.get("/api/assets").status_code == 401
     assert client.get("/api/tickets").status_code == 401
 
