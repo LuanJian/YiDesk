@@ -27,13 +27,15 @@ YiDesk/
 │   │   ├── models/
 │   │   │   ├── user.py      # User（角色+岗位+类目权限+在岗状态）、三方身份绑定
 │   │   │   ├── ticket.py    # Ticket（状态机 ACTIONS 字典 + SLA 字段 + 加急/转交标记）、TicketEvent（时间线）、TicketFollower
-│   │   │   ├── system.py    # SlaRule/DispatchRule/DutyRule/TicketTemplate(审批+AD)/KeywordRule/DeptRoute/AdJob/OutboxMessage/BackupPlan/BackupTarget
+│   │   │   ├── system.py    # SlaRule/DispatchRule/DutyRule/TicketTemplate(审批+字段)/KeywordRule/DeptRoute/OutboxMessage/BackupPlan/BackupTarget
 │   │   │   ├── knowledge.py # KnowledgeArticle + Asset（含 IP/型号）
 │   │   │   ├── qr.py        # QrTag（位置码/设备码/指定派单码）
 │   │   │   ├── webhook.py   # WebhookSubscription + WebhookDelivery（HMAC 签名投递）
+│   │   │   ├── ledger.py / meeting.py / org.py / qr.py / rate_hit.py  # 软件许可·网络设备·合规 / 会议室 / 组织字典 / 二维码 / 频率限制
+│   │   │   ├── upgrade.py   # 启动时 ensure_columns 补列与分类更名迁移（老库平滑升级）
 │   │   │   └── ...
 │   │   ├── schemas/         # Pydantic 请求/响应模型
-│   │   ├── api/             # 路由层（见 API 概览）：含 public.py 公开只读接口（软件目录/FAQ/通用提单码）、alerts.py 监控告警入站与 gate 准入；
+│   │   ├── api/             # 路由层（见 API 概览）：含 public.py 公开只读接口（软件目录/FAQ/通用提单码）、alerts.py 监控告警入站（gate 准入在 gate.py）；
 │   │   │                        工单路由按职责拆为 tickets.py（列表/建单/派单/合并/评价等核心）+ tickets_escalation / tickets_sla / tickets_follow / tickets_collab（加急转办、SLA 挂起、关注、协作操作），在 __init__.py 统一挂载
 │   │   ├── services/
 │   │   │   ├── ticket_service.py    # 工单状态机（apply_transition）+ 建单（审批/矩阵/关键词/字段校验）+ SLA 挂起恢复 + 加急
@@ -46,16 +48,18 @@ YiDesk/
 │   │   │   ├── webhook_service.py   # Webhook HMAC 签名投递 + SSRF 防护 + 重试
 │   │   │   ├── alert_service.py     # 监控告警转工单：Prometheus/Zabbix/通用 JSON 解析、指纹去重、恢复关单
 │   │   │   ├── backup_service.py    # 三格式备份 + 恢复/导入 + 轮换 + 远程推送接线
-│   │   │   ├── remote_backup.py     # 远程备份投递：FTPS(TLS) / SMB3(Samba 共享，加密)
-│   │   │   └── ad_service.py        # AD 联动任务管理（域内代理拉取-执行-回传）
+│   │   │   ├── remote_backup.py     # 远程备份投递：FTPS / SMB / SFTP / WebDAV
 │   │   ├── channels/        # 渠道适配：dingtalk(Stream)/feishu(WS)/wecom(回调+推送)/mail(SMTP)/pushplus(全平台推送)
-│   │   └── jobs/            # APScheduler：SLA扫描(60s)/Outbox重试(60s)/Webhook投递(60s)/备份扫描(5min)/日报/探活/许可预警
-│   ├── tests/               # pytest 201 例（全功能覆盖，含权限矩阵/回环/跨期/审计/安全密钥门禁/越权运行时复核/监控告警/备份远程目标）
-│   ├── data/                # helpdesk.db + attachments/ + backups/
+│   │   └── jobs/            # APScheduler（12 个任务）：SLA扫描(60s)/Outbox重试(60s)/Webhook投递(60s)/备份扫描(5min)/延迟派单(60s)/会议提醒(1min)/巡检到期(6h)/日报/探活/许可预警/资产到期(09:05)/登录日志清理(03:10)
+│   ├── tests/               # pytest 224 例（全功能覆盖，含权限矩阵/回环/跨期/审计/安全密钥门禁/越权运行时复核/监控告警/备份远程目标）
+│   ├── data/                # helpdesk.db + attachments/ + backups/ + knowledge_images/
 │   └── requirements.txt
 ├── frontend/                # Vue3 + TS + Element Plus + ECharts + Pinia
-│   └── src/views/           # Login(含游客服务入口)/TicketList(工单列表)/TicketDetail/QrView(扫码报修+预约)/QrTag(标签制作)/Screen(实时大屏)/Analytics(数据看板)/Knowledge(常见问题)/PublicSoftwares(公开软件页)/PublicKnowledge(公开FAQ页)/MeetingManage(会议管理)/Asset/License/Device/Compliance/NetworkDevice/Settings
-├── scripts/                 # ComplianceAgent.ps1（合规代理）、AdJobRunner.ps1（AD 联动代理）、backup-sync.sh（备份同步）、seed_demo_data.py（演示数据）
+│   └── src/
+│       ├── views/           # Login(含游客服务入口)/TicketList(工单列表)/TicketDetail/QrView(扫码报修+预约)/QrTag(标签制作)/Screen(实时大屏)/Analytics(数据看板)/Knowledge(常见问题)/PublicSoftwares(公开软件页)/PublicKnowledge(公开FAQ页)/MeetingManage(会议管理)/License/Device(内嵌 Asset、NetworkDevice 两个页签)/Compliance/Settings
+│       ├── components/      # ModuleCard（设置页统一卡片）/BackupSettings/DispatchSettings/OpenPlatformSettings/OrgSettings/TemplateSettings
+│       ├── layouts/ stores/ api/ utils/  # 主布局 / Pinia / HTTP+WS 封装 / 日期与设备工具
+├── scripts/                 # ComplianceAgent.ps1（合规代理）、backup-sync.sh（备份同步）、seed_demo_data.py（演示数据）
 ├── Dockerfile + docker-compose.yml  # 容器化部署
 ├── config.example.yaml      # 配置模板（含全部注释）
 ├── docs/                    # 专题文档：DEPLOY.md 部署 / CONFIG.md 配置与使用 / DISPATCH.md 派单规则 / DEV.md 开发说明（本文档），以及 screenshots/
@@ -71,7 +75,9 @@ YiDesk/
 |---|---|
 | **工单状态机** | `ACTIONS` 字典定义合法流转（from→to），`apply_transition` 统一入口：权限校验→状态变更→事件留痕→Webhook 发射→通知扇出。所有变更必经此入口 |
 | **智能分派** | `pick_assignee` 四段链路：①关键词规则直派（建单时匹配）→ ②同类粘性（池内同类未结最多者，超 max_open 回退）→ ③weighted 算法（绩效打分，样本不足退回）→ ④轮询（当班优先）。池经过：请假过滤+类目权限+岗位路由+长耗时隔离+严格值班 五重过滤，每级池空自动回退上一级 |
-| **SLA 引擎** | 建单按优先级写入截止时间（工作日历可选）；扫描任务每 60s 检查：预警→升级管理员→解决超时。挂起时快照剩余分钟并跳过扫描，恢复后按剩余时间顺延 |
+| **SLA 引擎** | `sla_service.apply_sla()` 统一挂载（建单/改优先级/审批通过/重开四处）：`pick_template()` 四级匹配 阻断性→档位+优先级→档位→优先级→全局默认，写入响应/解决截止时间与 `sla_calendar_mode`。扫描任务每 60s 检查：预警→升级管理员→解决超时。挂起时快照剩余分钟并跳过扫描，恢复后按剩余时间顺延 |
+| **SLA 复杂度评估** | 三维度各 1~4 分（影响范围/技术深度/协作环节），合计 3~12 映射四档：≤4 简单 / ≤7 常规 / ≤10 复杂 / 其余疑难。工单模板可预置，员工不填取预置值，工程师接单后可上调 |
+| **按单计时制** | `business_time.add_business_minutes(start, minutes, mode)`：`business`=5×8 工作日历、`natural`=7×24 连续、空=回退全局 `work_hours.enabled`。阻断性（`priority=critical` / `complexity_impact=all` / 命中 `sla.force_natural_categories`）无论模板如何一律强制 `natural` |
 | **岗位权限** | `PERM_MATRIX` 矩阵定义岗位→权限集合映射；`require_perm` 依赖注入到端点；前端按 `/auth/me` 的 perms 显隐菜单/按钮。后端为唯一执行点 |
 | **优先级矩阵** | config `priority_matrix` 定义影响范围×紧急程度→优先级映射；建单时两者都填则自动计算覆盖手选值 |
 | **审批节点** | 模板 `require_approval` → 建单入 `pending_approval` → admin 通过（SLA 起算+可触发 AD 任务）或驳回关闭 |
@@ -96,6 +102,8 @@ YiDesk/
 
 ## 提交约定
 
+- **每天最多提交一次**：一天的改动不随改随提交，先全部累积在工作区；等当天的任务全部完成，**次日**再提交并推送前一日的成果。同一天内已提交过就不要再提交，剩下的改动并入下一次。
+- **任务未完成不提交**：如果前一日的任务还没做完，就暂时不提交，等任务完成后随当日成果一起提交；不要为了「按时提交」把半成品推进仓库。
 - **合并同类修改统一提交**：同一主题的改动（如一批界面微调、同一功能的多次修补）先累积在工作区，全部完成并验证后合并为一笔提交，不要每改一处就提交一次。
 - 不同主题的改动分开提交；单笔提交只做一件事，便于回溯与回滚。
 - 提交信息格式：`类型(范围): 中文标题`，正文用一段中文说明「为什么改、改了什么」。
@@ -105,7 +113,7 @@ YiDesk/
 ## 测试
 
 ```bash
-cd backend && python -m pytest     # 201 passed
+cd backend && python -m pytest     # 224 passed
 ```
 
 覆盖（按主题）：

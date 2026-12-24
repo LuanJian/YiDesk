@@ -13,12 +13,12 @@ A single-process, self-hosted helpdesk platform for internal IT / desktop-suppor
 
 - **Single process, zero middleware** — FastAPI + SQLite (MySQL-ready): uvicorn carries the REST API, DingTalk Stream / Feishu WebSocket clients, APScheduler jobs, and static frontend hosting together (port `8300`). No public callback URL, no domain or TLS certificate needed on an intranet.
 - **Unified IM channel adapter** — inbound messages from all three platforms normalize into one `TicketDraft`; outbound cards share one interface. DingTalk uses Stream mode and Feishu a WebSocket long connection, so both are callback-free. An optional PushPlus integration delivers notifications to WeChat, mobile app, QQ, WeCom, e-mail, or any webhook target (DingTalk/Feishu/bark/...) via PushPlus multi-channel fan-out — no per-platform adapters needed; scope is configurable (by default only urgent and SLA-breach notices) to stay within the free daily quota.
-- **Four-level dispatch engine** — QR designated-code → keyword rules → category rules / department route / duty roster → weighted scoring (completion rate, speed, satisfaction, load, SLA urgency), with sticky assignment, long-task isolation, leave filtering, a claim pool ("ticket marketplace"), and graceful fallback at every level. Full decision chain documented in the Chinese docs/DISPATCH.md.
-- **Full lifecycle with audit trail** — ticket state machine (API guard + service layer), merge groups with cascade transfer/close, SLA with business calendar and suspension, satisfaction ratings, mandatory reason on reassignment, per-action event timeline, and an audit report.
+- **Four-level dispatch engine** — QR designated-code → keyword rules → category rules / department route / duty roster → weighted scoring (completion rate, speed, satisfaction, load, SLA urgency), with sticky assignment, long-task isolation, leave filtering, a claim pool ("ticket marketplace"), and graceful fallback at every level. When no rules or duty roster are configured, tickets are round-robined across all active engineers so every ticket gets an owner. Full decision chain documented in the Chinese docs/DISPATCH.md.
+- **Full lifecycle with audit trail** — ticket state machine (API guard + service layer), merge groups with cascade transfer/close, SLA on a complexity-band × priority matrix (five priorities P0–P4, four complexity bands) with per-ticket business-vs-natural timing (5×8 calendar for hard non-urgent work, forced 7×24 for blocking incidents), suspension, satisfaction ratings, mandatory reason on reassignment, per-action event timeline, and an audit report.
 - **Employee reach with zero training** — IM message → ticket, QR scan → anonymous reporting (no login), device codes visible to everyone to avoid duplicates, meeting-room code → booking, self-service guest entries on the login page.
 - **Ops toolbox included** — QR asset tags (location / device / designated-engineer / meeting-room codes), software catalog with install-request loop, license ledger with expiry alerts, device inventory with TCP probing and repair part tracing, terminal compliance agent (PowerShell), meeting-room booking with check-in / no-show stats and inspection cycles, real-time wallboard, analytics dashboard with YoY, monthly PDF report. Prometheus / Zabbix / generic JSON webhooks can open tickets with fingerprint dedup and auto-close on resolve.
 - **Security by default** — per-account gate key with URL admission (HttpOnly cookie) for admin/engineer sign-in, login rate limiting, SSRF-guarded webhooks, HMAC-signed deliveries, hashed API keys, masked license keys, admin-only export, and a public API surface that is read-only and credential-free.
-- **Quality** — 201 pytest cases covering state-machine authorization, SLA edges, channel encrypt/decrypt round-trips, SSRF protection, the permission matrix, backup/restore round-trips, remote backup targets (FTPS/SMB3), and monitoring-alert ticket ingest; a dedicated runtime authorization test suite probes cross-role access (employee → admin assets/tickets, guest → private/open APIs) and asserts every denial.
+- **Quality** — 224 pytest cases covering state-machine authorization, SLA edges, channel encrypt/decrypt round-trips, SSRF protection, the permission matrix, backup/restore round-trips, remote backup targets (FTPS/SMB3), and monitoring-alert ticket ingest; a dedicated runtime authorization test suite probes cross-role access (employee → admin assets/tickets, guest → private/open APIs) and asserts every denial.
 
 ## Quick start
 
@@ -49,7 +49,7 @@ Open `http://127.0.0.1:8300` and sign in with the `admin_username` / `admin_pass
 ## Testing
 
 ```bash
-cd backend && python -m pytest   # 201 passed
+cd backend && python -m pytest   # 224 passed
 ```
 
 ## Documentation
