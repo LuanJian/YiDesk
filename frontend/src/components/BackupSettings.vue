@@ -9,7 +9,7 @@ type="warning" :closable="false" show-icon style="margin-bottom: 12px"
 
     <!-- 定时备份：定时计划 + 立即备份（手动行）统一管理 -->
 
-    <ModuleCard title="定时备份" hint="立即备份与定时计划统一在此管理；手动行（立即备份）按格式与备份地址单独执行">
+    <ModuleCard title="定时备份" hint="立即执行与定时计划统一在此管理；手动行（立即执行）按格式与备份位置单独执行">
 
       <template #actions>
 
@@ -23,7 +23,9 @@ type="warning" :closable="false" show-icon style="margin-bottom: 12px"
 
         <!-- 状态列前置 -->
 
-        <el-table-column label="状态" :min-width="isMobile ? 70 : 85">
+        <!-- 状态/名称/格式三列固定宽度，与下方「备份位置」表左缘严格对齐 -->
+
+        <el-table-column label="状态" :width="isMobile ? 70 : 92">
 
           <template #default="{ row }">
 
@@ -37,17 +39,11 @@ type="warning" :closable="false" show-icon style="margin-bottom: 12px"
 
         </el-table-column>
 
-        <el-table-column prop="name" label="名称" :min-width="isMobile ? 100 : 130" />
+        <el-table-column prop="name" label="名称" :width="isMobile ? 100 : 135" show-overflow-tooltip />
 
-        <el-table-column v-if="!isMobile" label="格式" min-width="90">
+        <el-table-column v-if="!isMobile" label="格式" width="90">
 
           <template #default="{ row }">{{ ({ sqlite: '整库 zip', json: 'JSON', csv: 'CSV' } as any)[row.format] }}</template>
-
-        </el-table-column>
-
-        <el-table-column label="备份地址" :min-width="isMobile ? 110 : 140" show-overflow-tooltip>
-
-          <template #default="{ row }">{{ row.isRun ? row.targetLabel : targetLabelOf(row.target_id) }}</template>
 
         </el-table-column>
 
@@ -89,13 +85,21 @@ type="warning" :closable="false" show-icon style="margin-bottom: 12px"
 
         </el-table-column>
 
+        <!-- 备份位置：与「备份位置」卡片的「名称」列同口径，只显示位置名称（不再附加协议后缀） -->
+
+        <el-table-column label="备份位置" :min-width="isMobile ? 110 : 140">
+
+          <template #default="{ row }">{{ row.isRun ? row.targetLabel : targetLabelOf(row.target_id) }}</template>
+
+        </el-table-column>
+
         <el-table-column :width="isMobile ? 150 : 290" fixed="right">
 
           <template #default="{ row }">
 
             <div class="row-actions">
 
-              <el-button size="small" type="primary" plain :loading="runningRow === row.key" @click="runRow(row)">{{ row.isRun ? '立即备份' : '立即执行' }}</el-button>
+              <el-button size="small" type="primary" plain :loading="runningRow === row.key" @click="runRow(row)">立即执行</el-button>
 
               <!-- 手动行与计划行一致：编辑 / 停用（手动行恒置灰）/ 删除 -->
 
@@ -127,7 +131,9 @@ type="warning" :closable="false" show-icon style="margin-bottom: 12px"
 
       <el-table :data="locationRows" size="small" stripe class="target-table">
 
-        <el-table-column label="状态" :min-width="isMobile ? 70 : 85">
+        <!-- 列宽与上方「定时备份」表同口径：状态/名称/格式三列固定宽度，保证两表左缘整齐 -->
+
+        <el-table-column label="状态" :width="isMobile ? 70 : 92">
 
           <template #default="{ row }">
 
@@ -145,37 +151,37 @@ type="warning" :closable="false" show-icon style="margin-bottom: 12px"
 
         </el-table-column>
 
-        <el-table-column prop="name" label="名称" :min-width="isMobile ? 100 : 120" />
+        <el-table-column prop="name" label="名称" :width="isMobile ? 100 : 135" show-overflow-tooltip />
 
-        <el-table-column label="协议" :min-width="isMobile ? 70 : 110">
+        <!-- 协议列固定 90px，与上方「格式」列等宽；长协议名靠省略号 + 悬浮提示 -->
+
+        <el-table-column v-if="!isMobile" label="协议" width="90">
 
           <template #default="{ row }">
 
             <span v-if="row.is_local">本地目录</span>
 
-            <template v-else>
+            <el-tooltip v-else :content="`${protocolLabel(row.protocol)}（${protocolHint(row.protocol)}）`" placement="top">
 
-              {{ protocolLabel(row.protocol) }}
+              <span class="proto-name">{{ protocolLabel(row.protocol) }}</span>
 
-              <span class="muted">（{{ protocolHint(row.protocol) }}）</span>
-
-            </template>
+            </el-tooltip>
 
           </template>
 
         </el-table-column>
 
-        <el-table-column label="备份地址" :min-width="isMobile ? 150 : 260" show-overflow-tooltip>
+        <!-- 备份地址：占据剩余全部宽度，路径不截断、允许折行完整显示 -->
+
+        <el-table-column label="备份地址" min-width="200">
 
           <template #default="{ row }">
 
-            <span v-if="row.is_local">{{ row.remote_path }}</span>
+            <span v-if="row.is_local" class="path-text">{{ row.remote_path }}</span>
 
             <template v-else>
 
-              {{ row.host }}<span v-if="row.port">:{{ row.port }}</span>
-
-              <span v-if="row.remote_path && row.remote_path !== '/'" class="muted"> · {{ row.remote_path }}</span>
+              <span class="path-text">{{ row.host }}<span v-if="row.port">:{{ row.port }}</span><span v-if="row.remote_path && row.remote_path !== '/'"><span class="muted"> · </span>{{ row.remote_path }}</span></span>
 
             </template>
 
@@ -183,7 +189,9 @@ type="warning" :closable="false" show-icon style="margin-bottom: 12px"
 
         </el-table-column>
 
-        <el-table-column :width="isMobile ? 170 : 330" fixed="right">
+        <!-- 操作列按最宽场景（远端：测试/编辑/停用/删除 四按钮）定宽，其余宽度全部让给备份地址列 -->
+
+        <el-table-column :width="isMobile ? 170 : 240" fixed="right">
 
           <template #default="{ row }">
 
@@ -221,7 +229,7 @@ type="warning" :closable="false" show-icon style="margin-bottom: 12px"
 
       <template #actions>
 
-        <el-button size="small" @click="load">刷新</el-button>
+        <el-button size="small" plain @click="load">刷新</el-button>
 
       </template>
 
@@ -251,7 +259,7 @@ type="warning" :closable="false" show-icon style="margin-bottom: 12px"
 
           <template #default="{ row }">
 
-            <div class="file-ops">
+            <div class="row-actions">
 
               <el-button size="small" type="primary" plain @click="download(row)">下载</el-button>
 
@@ -293,7 +301,7 @@ type="warning" :closable="false" show-icon style="margin-bottom: 12px"
 
     <!-- 计划编辑 -->
 
-    <el-dialog v-model="planVisible" :title="planForm.id ? '编辑计划' : '新增计划'" width="480px">
+    <el-dialog v-model="planVisible" :title="planForm.id ? '编辑计划' : '新增计划'" width="560px">
 
       <el-form label-width="80px">
 
@@ -355,11 +363,11 @@ type="warning" :closable="false" show-icon style="margin-bottom: 12px"
 
         </el-form-item>
 
-        <el-form-item label="备份远端">
+        <el-form-item label="备份位置">
 
           <el-select v-model="planForm.target_id" clearable placeholder="不推送（仅本地）" style="width: 180px">
 
-            <el-option v-for="t in targets" :key="t.id" :label="`${t.name}（${protocolLabel(t.protocol)}）`" :value="t.id" />
+            <el-option v-for="t in targets" :key="t.id" :label="t.name" :value="t.id" />
 
           </el-select>
 
@@ -385,7 +393,7 @@ type="warning" :closable="false" show-icon style="margin-bottom: 12px"
 
     <!-- 恢复数据：从备份文件列表中选择恢复，或上传备份文件恢复（原「上传备份恢复」按钮功能） -->
 
-    <el-dialog v-model="restoreVisible" title="恢复数据" width="460px">
+    <el-dialog v-model="restoreVisible" title="恢复数据" width="480px">
 
       <el-alert
 type="warning" :closable="false" show-icon style="margin-bottom: 12px"
@@ -446,7 +454,7 @@ type="warning" :closable="false" show-icon style="margin-bottom: 12px"
 
     <!-- 远程目标编辑 -->
 
-    <el-dialog v-model="targetVisible" :title="targetForm.id ? '编辑目标' : '新增备份目标'" width="640px">
+    <el-dialog v-model="targetVisible" :title="targetForm.id ? '编辑目标' : '新增备份目标'" width="720px">
 
       <el-alert
 type="warning" :closable="false" show-icon style="margin-bottom: 12px"
@@ -578,6 +586,10 @@ function protocolHint(p: string): string {
 
 }
 
+// 本机位置的展示名：取「备份位置」卡片里那条本机条目的名称（可被用户改名），没有条目时回退「本机」
+// 具体磁盘路径只在下方「备份位置」卡片的备份地址列展示，本表只显示名称
+const localTargetName = computed(() => targets.value.find((t) => t.protocol === 'local')?.name || '本机')
+
 const runRows = computed(() => {
 
   const formats = [
@@ -590,13 +602,17 @@ const runRows = computed(() => {
 
   ]
 
-  const remoteTargets = targets.value.filter((t) => t.enabled !== false)
+  // 本机条目（protocol=local）与 target_id=null 是同一个落点（都写 backup_dir()），
+  // 由下方每格式的固定「本机」行代表；若当远端目标再遍历一遍，同一格式会出现两条「本机」路径
+  const remoteTargets = targets.value.filter((t) => t.enabled !== false && t.protocol !== 'local')
+
+  const localName = localTargetName.value
 
   const rows: any[] = []
 
   for (const f of formats) {
 
-    rows.push({ key: `local-${f.key}`, format: f.key, target_id: null, formatLabel: f.label, targetLabel: '本机 data/backups/' })
+    rows.push({ key: `local-${f.key}`, format: f.key, target_id: null, formatLabel: f.label, targetLabel: localName })
 
     for (const t of remoteTargets) {
 
@@ -604,7 +620,7 @@ const runRows = computed(() => {
 
         key: `${f.key}-t${t.id}`, format: f.key, target_id: t.id, formatLabel: f.label,
 
-        targetLabel: `${t.name}（${protocolLabel(t.protocol)}）`,
+        targetLabel: t.name,
 
       })
 
@@ -618,15 +634,15 @@ const runRows = computed(() => {
 
 const runningRow = ref<string | null>(null)
 
-// 计划行的备份地址展示
+// 计划行的备份位置展示：只显示位置名称，与「备份位置」卡片的名称列同口径
 
 function targetLabelOf(targetId: number | null | undefined): string {
 
-  if (targetId === null || targetId === undefined) return '本机 data/backups/'
+  if (targetId === null || targetId === undefined) return localTargetName.value
 
   const t = targets.value.find((x) => x.id === targetId)
 
-  return t ? `${t.name}（${protocolLabel(t.protocol)}）` : '-'
+  return t ? t.name : '-'
 
 }
 
@@ -640,7 +656,7 @@ const planRows = computed(() => {
 
     rows.push({
 
-      key: r.key, isRun: true, name: '立即备份', enabled: true, last_error: null,
+      key: r.key, isRun: true, name: '立即执行', enabled: true, last_error: null,
 
       format: r.format, formatLabel: r.formatLabel, target_id: r.target_id, targetLabel: r.targetLabel,
 
@@ -876,9 +892,9 @@ async function restore(row: any) {
 
       ElMessage.success(`数据恢复完成（工单 ${res.ticket_count} 条）`)
 
-      await load()
-
     }
+
+    await load()
 
   } catch (e: any) {
 
@@ -1079,7 +1095,7 @@ function openPlan(row: any) {
 
     : row && row.isRun
 
-      ? { id: null, name: row.name || '立即备份', format: row.format, frequency: 'manual', time: '', weekday: null, month_day: null, keep_last: 10, target_id: row.target_id, enabled: true }
+      ? { id: null, name: row.name || '立即执行', format: row.format, frequency: 'manual', time: '', weekday: null, month_day: null, keep_last: 10, target_id: row.target_id, enabled: true }
 
       : { id: null, name: '', format: 'sqlite', frequency: 'monthly', time: '02:00', weekday: null, month_day: 1, keep_last: 10, target_id: null, enabled: true }
 
@@ -1173,32 +1189,6 @@ async function removePlan(row: any) {
 
 }
 
-async function runPlan(row: any) {
-
-  try {
-
-    const res = await post(`/api/admin/backups/plans/${row.id}/run`)
-
-    let tip = `备份完成：${res.filename}`
-
-    if (res.push && res.push.total > 0) {
-
-      tip += `；远程推送 ${res.push.pushed}/${res.push.total}`
-
-    }
-
-    ElMessage.success(tip)
-
-    await load()
-
-  } catch (e: any) {
-
-    ElMessage.error(e.message)
-
-  }
-
-}
-
 </script>
 
 <style scoped>
@@ -1207,16 +1197,18 @@ async function runPlan(row: any) {
 
 .hint { color: #909399; font-size: 12px; margin-top: 6px; }
 
-/* 操作按钮统一靠右 */
+/* 备份地址：完整显示路径，超宽时折行而不是截断 */
 
-/* 备份文件表操作按钮组：与 .row-actions 同口径（靠右、6px 间距、清除 EP 按钮自带左边距） */
-.file-ops { display: flex; justify-content: flex-end; gap: 6px; }
-.file-ops .el-button + .el-button { margin-left: 0; }
+.target-table :deep(.path-text) { display: block; word-break: break-all; line-height: 1.5; }
+
+/* 协议名固定列内单行省略，完整文案走 tooltip */
+
+.target-table :deep(.proto-name) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* 操作按钮统一靠右 */
 
 /* 移动端：计划/文件/目标表不强制 720px 最小宽，跟随容器收缩 */
 @media (max-width: 768px) {
-
-.run-table :deep(.el-scrollbar__wrap) { overflow-x: hidden !important; }
 
 .plan-table :deep(.el-scrollbar__wrap) { overflow-x: hidden !important; }
 
