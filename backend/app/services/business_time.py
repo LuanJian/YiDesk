@@ -80,15 +80,32 @@ def is_workday(day: datetime) -> bool:
 
     return day.weekday() in workdays
 
-def add_business_minutes(start: datetime, minutes: int) -> datetime:
+def _use_calendar(mode: str | None) -> bool:
+    """是否按工作日历计时。
 
-    """从 start 起推进 minutes 分钟，仅累计工作日历内的时间。"""
+    mode='natural' 强制 7×24；mode='business' 强制工作日历（即使全局开关未开）；
+    mode 为空（老工单/未指定）时回退全局 work_hours.enabled。
+    """
+    if mode == "natural":
+        return False
+    if mode == "business":
+        return True
+    return bool(get_config().sla.work_hours.get("enabled"))
 
-    cfg = get_config().sla.work_hours
 
-    if not cfg.get("enabled"):
+def add_business_minutes(start: datetime, minutes: int, mode: str | None = None) -> datetime:
+
+    """从 start 起推进 minutes 分钟。
+
+    mode='natural' → 7×24 自然时间；mode='business' → 仅累计工作日历内的时间；
+    mode 为空时沿用全局 work_hours.enabled 开关。
+    """
+
+    if not _use_calendar(mode):
 
         return start + timedelta(minutes=minutes)
+
+    cfg = get_config().sla.work_hours
 
     remaining = minutes
 
@@ -134,15 +151,19 @@ def _next_day_start(day: datetime) -> datetime:
 
     return day_start
 
-def business_minutes_between(a: datetime, b: datetime) -> int:
+def business_minutes_between(a: datetime, b: datetime, mode: str | None = None) -> int:
 
-    """a→b 之间的工作分钟数（用于按日历统计，7x24 时退化为自然时间差）。"""
+    """a→b 之间的工作分钟数。
 
-    cfg = get_config().sla.work_hours
+    mode='natural' → 自然时间差；mode='business' → 仅工作日历内的分钟；
+    mode 为空时沿用全局 work_hours.enabled 开关。
+    """
 
-    if not cfg.get("enabled"):
+    if not _use_calendar(mode):
 
         return int((b - a).total_seconds() // 60)
+
+    cfg = get_config().sla.work_hours
 
     if b <= a:
 

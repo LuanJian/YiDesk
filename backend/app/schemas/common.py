@@ -106,6 +106,11 @@ class TicketCreate(BaseModel):
 
     urgency: str | None = None  # low / normal / high / critical
 
+    # 复杂度评估：全部选填。不填时由分类模板预置带入（员工无需填写，不增加负担）
+    complexity_impact: str | None = None  # single / dept / cross / all
+    complexity_depth: str | None = None   # standard / diagnose / rebuild / architecture
+    complexity_deps: str | None = None    # none / internal / vendor / multi
+
     # 软件安装申请：从软件目录选择，快照进 custom_fields（服务端校验，防伪造）
 
     software_id: int | None = None
@@ -124,13 +129,18 @@ class TicketCreate(BaseModel):
 
 class TicketEditIn(BaseModel):
 
-    """工单编辑：标题/描述/优先级（留空 = 不修改）。"""
+    """工单编辑：标题/描述/优先级/复杂度（留空 = 不修改）。"""
 
     title: str | None = Field(default=None, min_length=2, max_length=200)
 
     description: str | None = Field(default=None, max_length=8000)
 
     priority: str | None = None
+
+    # 复杂度评估：工程师接单后可上调，改动会重算 SLA
+    complexity_impact: str | None = None
+    complexity_depth: str | None = None
+    complexity_deps: str | None = None
 
     @field_validator("priority")
 
@@ -163,6 +173,17 @@ class TicketTransitionIn(BaseModel):
 class SlaSuspendIn(BaseModel):
 
     """SLA 挂起备注（体可整体省略为 {}）。"""
+
+    note: str = ""
+
+class WaitingIn(BaseModel):
+
+    """等待外部输入：reason 决定时间线文案，note 为补充说明。
+
+    reason 取值 vendor（等厂商）/ customer（等客户补充）/ approval（等审批）/ other。
+    """
+
+    reason: str = "other"
 
     note: str = ""
 
@@ -212,7 +233,9 @@ class AssetIn(BaseModel):
 
     asset_tag: str = Field(min_length=1, max_length=64)
 
-    name: str = Field(min_length=1, max_length=128)
+    # 名称不再由用户填写：设备标识统一为「资产编号 + 品牌 + 型号」。
+    # 列保留（老数据仍可读出、审计与通知文案兼容），新写入恒为空串。
+    name: str = ""
 
     category: str = "电脑"
 
@@ -226,9 +249,10 @@ class AssetIn(BaseModel):
 
     ip_address: str = ""
 
-    model: str = ""
+    # 品牌与型号为设备管理的必填项（前端必填 + 后端校验，缺一即 400）
+    model: str = Field(min_length=1, max_length=128)
 
-    vendor: str = ""
+    vendor: str = Field(min_length=1, max_length=64)
 
     driver_url: str = ""  # 驱动下载地址（打印机等设备）
 
@@ -267,6 +291,35 @@ class SlaRuleIn(BaseModel):
     response_minutes: int = Field(ge=1)
 
     resolve_minutes: int = Field(ge=1)
+
+class SlaTemplateIn(BaseModel):
+
+    """SLA 模板：复杂度档位 × 优先级 → 时限 + 计时制 + 里程碑。"""
+
+    id: int | None = None
+
+    name: str = Field(min_length=1, max_length=64)
+
+    complexity_band: str = ""  # simple/normal/complex/hard；空 = 不限档位
+
+    priority: str = ""         # 空 = 不限优先级
+
+    response_minutes: int = Field(ge=1)
+
+    resolve_minutes: int = Field(ge=1)
+
+    calendar_mode: str = "business"  # business / natural
+
+    milestone_minutes: int = Field(default=0, ge=0)
+
+    escalate_to: str = "admin"       # admin / expert
+
+    # 标签映射：这些分类的工单强制走本模板（优先级高于档位匹配）；空 = 不按分类匹配
+    match_categories: list[str] = []
+
+    sort: int | None = None
+
+    enabled: bool = True
 
 class RuleIdsIn(BaseModel):
 
@@ -308,15 +361,18 @@ class TemplateIn(BaseModel):
 
     enabled: bool = True
 
-    # 审批节点 + AD 联动
+    # 审批节点
 
     require_approval: bool = False
-
-    ad_script: str = ""
 
     # 预估处理时长（分钟）：长耗时隔离/打散依据
 
     estimated_minutes: int = Field(default=0, ge=0, le=24 * 60)
+
+    # 复杂度预置：建单时自动带入工单（员工无需填写）
+    complexity_impact: str = "single"
+    complexity_depth: str = "standard"
+    complexity_deps: str = "none"
 
 # ---- 开放平台 ----
 
@@ -344,10 +400,3 @@ class ApiKeyIn(BaseModel):
 
     name: str = Field(min_length=1, max_length=64)
 
-class AdJobResultIn(BaseModel):
-
-    """AD 代理机回传执行结果。"""
-
-    success: bool
-
-    output: str = ""

@@ -12,7 +12,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.database import Base
 
-from app.models.ticket import PRIORITY_LABELS
+from app.models.ticket import COMPLEXITY_BAND_LABELS, PRIORITY_LABELS
 
 from app.models.user import iso_z, utcnow
 
@@ -54,6 +54,66 @@ class SlaRule(Base):
 
             "resolve_minutes": self.resolve_minutes,
 
+        }
+
+class SlaTemplate(Base):
+    """SLA 模板：复杂度档位 × 优先级 → 时限 + 计时制 + 里程碑。
+
+    取代原「优先级 → 两个数字」的单维规则。匹配顺序见 sla_service.pick_template：
+    分类白名单（强制 7×24）→ 标签映射 → 复杂度档位 → 全局默认。
+    """
+
+    __tablename__ = "sla_templates"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+
+    name: Mapped[str] = mapped_column(String(64))
+
+    # 复杂度档位：simple/normal/complex/hard；空串 = 不限档位（按优先级匹配）
+    complexity_band: Mapped[str] = mapped_column(String(16), default="")
+
+    # 优先级：low/medium/high/urgent/critical；空串 = 不限优先级
+    priority: Mapped[str] = mapped_column(String(16), default="")
+
+    response_minutes: Mapped[int] = mapped_column(Integer)
+
+    resolve_minutes: Mapped[int] = mapped_column(Integer)
+
+    # 计时制：business=5×8 工作日 / natural=7×24 连续
+    calendar_mode: Mapped[str] = mapped_column(String(16), default="business")
+
+    # 里程碑：多少分钟内必须给出初步结论（0 = 不设里程碑）
+    milestone_minutes: Mapped[int] = mapped_column(Integer, default=0)
+
+    # 超时转给谁：expert（专家组，即升级动作）/ admin（管理员）
+    escalate_to: Mapped[str] = mapped_column(String(16), default="admin")
+
+    # 标签→模板映射：命中的工单分类（逗号分隔），优先级高于档位/优先级匹配。
+    # 例：网络故障类强制走「阻断性故障」模板。空 = 不按分类匹配。
+    match_categories: Mapped[str] = mapped_column(String(255), default="")
+
+    sort: Mapped[int] = mapped_column(Integer, default=0)
+
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    def to_dict(self) -> dict:
+        return {
+            "id": self.id,
+            "name": self.name,
+            "complexity_band": self.complexity_band or None,
+            "complexity_band_label": COMPLEXITY_BAND_LABELS.get(self.complexity_band, None),
+            "priority": self.priority or None,
+            "priority_label": PRIORITY_LABELS.get(self.priority, None),
+            "response_minutes": self.response_minutes,
+            "resolve_minutes": self.resolve_minutes,
+            "calendar_mode": self.calendar_mode or "business",
+            "milestone_minutes": self.milestone_minutes or 0,
+            "escalate_to": self.escalate_to or "admin",
+            "match_categories": [c for c in (self.match_categories or "").split(",") if c.strip()],
+            "sort": self.sort,
+            "enabled": self.enabled,
         }
 
 class DispatchRule(Base):
@@ -124,9 +184,9 @@ class DutyRule(Base):
 
 class KeywordRule(Base):
 
-    """关键词派单规则：标题/描述命中关键词 → 直派指定工程师或改判指定分类。
+    """关键词派单规则：标题/描述命中关键词 → 直派指定工程师。
 
-    priority 数值越小越先匹配；target_engineer_id 与 target_category 二选一。
+    priority 数值越小越先匹配。
 
     """
 
@@ -139,8 +199,6 @@ class KeywordRule(Base):
     keywords: Mapped[str] = mapped_column(Text, default="")  # 逗号/顿号分隔
 
     target_engineer_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
-
-    target_category: Mapped[str] = mapped_column(String(32), default="")
 
     priority: Mapped[int] = mapped_column(Integer, default=100)
 
@@ -167,8 +225,6 @@ class KeywordRule(Base):
             "keywords": self.keyword_list,
 
             "target_engineer_id": self.target_engineer_id,
-
-            "target_category": self.target_category or None,
 
             "priority": self.priority,
 
@@ -238,11 +294,14 @@ class TicketTemplate(Base):
 
     # AD 联动：审批通过后触发的脚本名（限授权目录内 .ps1，由域内代理执行）
 
-    ad_script: Mapped[str] = mapped_column(String(128), default="")
-
     # 预估处理时长（分钟）：长耗时隔离/打散依据；0 = 未设置
 
     estimated_minutes: Mapped[int] = mapped_column(Integer, default=0)
+
+    # 复杂度预置：建单时自动带入工单（员工无需填写），工程师接单后可上调
+    complexity_impact: Mapped[str] = mapped_column(String(16), default="single")
+    complexity_depth: Mapped[str] = mapped_column(String(16), default="standard")
+    complexity_deps: Mapped[str] = mapped_column(String(16), default="none")
 
     def to_dict(self) -> dict:
 
@@ -262,61 +321,13 @@ class TicketTemplate(Base):
 
             "require_approval": self.require_approval,
 
-            "ad_script": self.ad_script,
-
             "estimated_minutes": self.estimated_minutes,
 
-        }
+            "complexity_impact": self.complexity_impact or "single",
 
-class AdJob(Base):
+            "complexity_depth": self.complexity_depth or "standard",
 
-    """AD 联动任务：审批通过生成，域内代理机拉取执行并回传结果。"""
-
-    __tablename__ = "ad_jobs"
-
-    STATUS_PENDING = "pending"
-
-    STATUS_RUNNING = "running"
-
-    STATUS_DONE = "done"
-
-    STATUS_FAILED = "failed"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-
-    ticket_id: Mapped[int] = mapped_column(ForeignKey("tickets.id"), index=True)
-
-    script: Mapped[str] = mapped_column(String(128))
-
-    payload: Mapped[str] = mapped_column(Text, default="{}")  # JSON：ticket_no/title/custom_fields
-
-    status: Mapped[str] = mapped_column(String(16), default=STATUS_PENDING, index=True)
-
-    result: Mapped[str] = mapped_column(Text, default="")
-
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-
-    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-
-    def to_dict(self) -> dict:
-
-        return {
-
-            "id": self.id,
-
-            "ticket_id": self.ticket_id,
-
-            "script": self.script,
-
-            "payload": json.loads(self.payload or "{}"),
-
-            "status": self.status,
-
-            "result": self.result,
-
-            "created_at": iso_z(self.created_at),
-
-            "finished_at": iso_z(self.finished_at),
+            "complexity_deps": self.complexity_deps or "none",
 
         }
 

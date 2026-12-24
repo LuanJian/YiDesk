@@ -44,10 +44,69 @@ STATUS_LABELS = {
 
 }
 
-PRIORITIES = ["low", "medium", "high", "urgent"]
+# 五档优先级（由低到高）：对应 P4 低 / P3 中 / P2 高 / P1 紧急 / P0 阻断
+PRIORITIES = ["low", "medium", "high", "urgent", "critical"]
 
-PRIORITY_LABELS = {"low": "低", "medium": "中", "high": "高", "urgent": "紧急"}
+PRIORITY_LABELS = {
+    "low": "低",
+    "medium": "中",
+    "high": "高",
+    "urgent": "紧急",
+    "critical": "阻断",
+}
 
+# 展示用的 P 级编号（P0 最高），用于界面与报表统一口径
+PRIORITY_CODES = {"critical": "P0", "urgent": "P1", "high": "P2", "medium": "P3", "low": "P4"}
+
+# ---- 复杂度评估：三个维度各 1~4 分，合计 3~12 分映射到四档 ----
+# 建单时由模板预置（不增加员工负担），工程师接单后可上调。
+
+COMPLEXITY_DIMENSIONS = {
+    "impact": {  # 影响范围
+        "label": "影响范围",
+        "options": {"single": "单人", "dept": "单部门", "cross": "跨部门", "all": "全公司"},
+    },
+    "depth": {  # 技术深度
+        "label": "技术深度",
+        "options": {"standard": "标准化操作", "diagnose": "需排查", "rebuild": "需改造", "architecture": "架构级"},
+    },
+    "deps": {  # 协作环节
+        "label": "协作环节",
+        "options": {"none": "无需协作", "internal": "内部协作", "vendor": "需外部厂商", "multi": "多厂商/多审批"},
+    },
+}
+
+# 各维度的取值 → 分值
+COMPLEXITY_SCORES = {
+    "impact": {"single": 1, "dept": 2, "cross": 3, "all": 4},
+    "depth": {"standard": 1, "diagnose": 2, "rebuild": 3, "architecture": 4},
+    "deps": {"none": 1, "internal": 2, "vendor": 3, "multi": 4},
+}
+
+# 复杂度档位（由低到高）
+COMPLEXITY_BANDS = ["simple", "normal", "complex", "hard"]
+
+COMPLEXITY_BAND_LABELS = {"simple": "简单", "normal": "常规", "complex": "复杂", "hard": "疑难"}
+
+
+def complexity_score(impact: str | None, depth: str | None, deps: str | None) -> int:
+    """三维度合计分（3~12）。任一维度缺失按最低分 1 计。"""
+    return sum(
+        COMPLEXITY_SCORES[dim].get(value or "", 1)
+        for dim, value in (("impact", impact), ("depth", depth), ("deps", deps))
+    )
+
+
+def complexity_band(impact: str | None, depth: str | None, deps: str | None) -> str:
+    """合计分映射到档位：3~4 简单 / 5~7 常规 / 8~10 复杂 / 11~12 疑难。"""
+    score = complexity_score(impact, depth, deps)
+    if score <= 4:
+        return "simple"
+    if score <= 7:
+        return "normal"
+    if score <= 10:
+        return "complex"
+    return "hard"
 # 动作 -> (from 状态集合, to 状态)
 
 ACTIONS = {
@@ -144,6 +203,25 @@ class Ticket(Base):
 
     sla_suspended_total: Mapped[int] = mapped_column(Integer, default=0)  # 累计挂起分钟（统计用）
 
+    # ---- SLA 多维矩阵：复杂度评估 + 按单计时制 + 匹配到的模板快照 ----
+    # 复杂度三维度（建单时由模板预置，接单后可调）
+    complexity_impact: Mapped[str] = mapped_column(String(16), default="single")
+    complexity_depth: Mapped[str] = mapped_column(String(16), default="standard")
+    complexity_deps: Mapped[str] = mapped_column(String(16), default="none")
+    complexity_band: Mapped[str] = mapped_column(String(16), default="simple")  # simple/normal/complex/hard
+    # 计时制：business=5x8 工作日 / natural=7x24 连续（阻断性故障强制 natural）
+    sla_calendar_mode: Mapped[str] = mapped_column(String(16), default="business")
+    # 匹配到的模板（快照 id + 名称，便于统计与追溯）
+    sla_template_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    sla_template_name: Mapped[str] = mapped_column(String(64), default="")
+    # 里程碑：模板 milestone_minutes>0 时写入截止时间；未在此前给出初步结论（首次响应）即算未达标
+    sla_milestone_deadline: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    sla_milestone_met: Mapped[bool] = mapped_column(Boolean, default=False)   # 已达标（首次响应早于截止）
+    sla_milestone_missed: Mapped[bool] = mapped_column(Boolean, default=False)  # 已判定未达标（提醒+升级只做一次）
+    # 等待外部输入：标记后自动挂起 SLA（快照剩余分钟），恢复时按剩余时间顺延
+    waiting_external: Mapped[bool] = mapped_column(Boolean, default=False)
+    waiting_reason: Mapped[str] = mapped_column(String(32), default="")  # vendor/customer/approval/other
+
     # 加急：员工扫码页一键加急；处理人队列 >2 单时对其他工程师可见可转办
 
     urgent: Mapped[bool] = mapped_column(Boolean, default=False)
@@ -222,6 +300,23 @@ class Ticket(Base):
 
             "priority_label": PRIORITY_LABELS.get(self.priority, self.priority),
 
+            "priority_code": PRIORITY_CODES.get(self.priority, ""),
+
+            "complexity": {
+                "impact": self.complexity_impact,
+                "depth": self.complexity_depth,
+                "deps": self.complexity_deps,
+                "score": complexity_score(self.complexity_impact, self.complexity_depth, self.complexity_deps),
+                "band": self.complexity_band,
+                "band_label": COMPLEXITY_BAND_LABELS.get(self.complexity_band, self.complexity_band),
+            },
+
+            "sla_calendar_mode": self.sla_calendar_mode or "business",
+
+            "sla_template": (
+                {"id": self.sla_template_id, "name": self.sla_template_name} if self.sla_template_id else None
+            ),
+
             "creator": {"id": self.creator.id, "name": self.creator.name or self.creator.username} if self.creator else None,
 
             "assignee": ({"id": self.assignee.id, "name": self.assignee.name or self.assignee.username} if self.assignee else None),
@@ -255,6 +350,18 @@ class Ticket(Base):
             "sla_suspended": suspended,
 
             "sla_remaining_minutes": self.sla_resolve_remaining if suspended else None,
+
+            # 里程碑（模板 milestone_minutes>0 才有值）：截止时间 + 达标/未达标状态
+            "sla_milestone_deadline": iso_z(self.sla_milestone_deadline),
+
+            "sla_milestone_met": bool(self.sla_milestone_met),
+
+            "sla_milestone_missed": bool(self.sla_milestone_missed),
+
+            # 等待外部输入（标记后自动挂起 SLA）
+            "waiting_external": bool(self.waiting_external),
+
+            "waiting_reason": self.waiting_reason or "",
 
             "first_responded_at": iso_z(self.first_responded_at),
 

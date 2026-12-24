@@ -453,39 +453,164 @@ type="warning" :closable="false" show-icon class="gd-warn"
 
       <TemplateSettings />
 
-      <!-- SLA 规则：按优先级设定响应与解决时限，保存按钮在卡片头 -->
+      <!-- SLA 模板：复杂度档位 × 优先级 → 时限 + 计时制 + 里程碑（多维矩阵，取代原按优先级的单维规则） -->
 
-      <ModuleCard title="SLA 规则" hint="按优先级设定响应与解决时限（分钟）；剩余时限低于 20% 时自动预警，详见 docs/CONFIG.md「SLA 工作日历」">
+      <ModuleCard title="SLA 模板" hint="按复杂度档位配置响应与解决时限。匹配顺序：阻断性 → 复杂度档位+优先级 → 档位 → 优先级 → 全局默认；剩余 20% 预警">
 
         <template #actions>
 
-          <el-button type="primary" size="small" :loading="slaSaving" @click="saveSla">保存规则</el-button>
+          <!-- 卡片头操作组：与其余 ModuleCard 一致用紧凑间距，不复用表格行内的 .row-actions -->
+
+          <div style="display: flex; gap: 8px">
+
+            <el-button type="primary" plain size="small" @click="addSlaTemplate"><el-icon><Plus /></el-icon>&nbsp;新增模板</el-button>
+
+            <el-button type="primary" size="small" :loading="slaSaving" @click="saveSla">保存模板</el-button>
+
+          </div>
 
         </template>
 
-        <el-table :data="slaRules" size="small" class="sla-table">
+        <el-table :data="slaTemplates" size="small" class="sla-table">
 
-          <el-table-column label="优先级" :min-width="isMobile ? 70 : 200">
-
-            <template #default="{ row }">{{ row.priority_label }}</template>
-
-          </el-table-column>
-
-          <el-table-column label="响应时限（分钟）" :min-width="isMobile ? 130 : 260">
+          <el-table-column label="模板名称" :min-width="isMobile ? 110 : 140">
 
             <template #default="{ row }">
 
-              <el-input-number v-model="row.response_minutes" :min="1" :max="10080" size="small" controls-position="right" />
+              <el-input v-model="row.name" size="small" placeholder="如：疑难攻关" />
 
             </template>
 
           </el-table-column>
 
-          <el-table-column label="解决时限（分钟）" :min-width="isMobile ? 130 : 260">
+          <el-table-column label="复杂度档位" :min-width="isMobile ? 90 : 110">
 
             <template #default="{ row }">
 
-              <el-input-number v-model="row.resolve_minutes" :min="1" :max="43200" size="small" controls-position="right" />
+              <el-select v-model="row.complexity_band" size="small" clearable placeholder="不限" style="width: 100%">
+
+                <el-option v-for="b in complexityBands" :key="b.value" :label="b.label" :value="b.value" />
+
+              </el-select>
+
+            </template>
+
+          </el-table-column>
+
+          <el-table-column label="优先级" :min-width="isMobile ? 90 : 110">
+
+            <template #default="{ row }">
+
+              <el-select v-model="row.priority" size="small" clearable placeholder="不限" style="width: 100%">
+
+                <el-option v-for="(label, key) in PRIORITY_LABELS" :key="key" :label="`${PRIORITY_CODES[key]} ${label}`" :value="key" />
+
+              </el-select>
+
+            </template>
+
+          </el-table-column>
+
+          <el-table-column label="响应（分钟）" :min-width="isMobile ? 110 : 130">
+
+            <template #default="{ row }">
+
+              <el-input-number v-model="row.response_minutes" :min="1" :max="10080" size="small" controls-position="right" style="width: 100%" />
+
+            </template>
+
+          </el-table-column>
+
+          <el-table-column label="解决（分钟）" :min-width="isMobile ? 110 : 130">
+
+            <template #default="{ row }">
+
+              <el-input-number v-model="row.resolve_minutes" :min="1" :max="43200" size="small" controls-position="right" style="width: 100%" />
+
+            </template>
+
+          </el-table-column>
+
+          <el-table-column label="计时制" :min-width="isMobile ? 100 : 120">
+
+            <template #default="{ row }">
+
+              <el-select v-model="row.calendar_mode" size="small" style="width: 100%">
+
+                <el-option label="5×8 工作日" value="business" />
+
+                <el-option label="7×24 连续" value="natural" />
+
+              </el-select>
+
+            </template>
+
+          </el-table-column>
+
+          <el-table-column label="里程碑（分钟）" :min-width="isMobile ? 110 : 130">
+
+            <template #default="{ row }">
+
+              <el-input-number v-model="row.milestone_minutes" :min="0" :max="43200" size="small" controls-position="right" style="width: 100%" />
+
+            </template>
+
+          </el-table-column>
+
+          <!-- 超时/里程碑未达标时升级给谁：管理员 or 疑难专家组（管理员 + ops_type=工程师） -->
+          <el-table-column label="升级对象" :min-width="isMobile ? 110 : 130">
+
+            <template #default="{ row }">
+
+              <el-select v-model="row.escalate_to" size="small" style="width: 100%">
+
+                <el-option label="管理员" value="admin" />
+
+                <el-option label="疑难专家组" value="expert" />
+
+              </el-select>
+
+            </template>
+
+          </el-table-column>
+
+          <!-- 标签映射：命中的分类直接走本模板，优先级高于档位匹配（用于「某分类强制走某 SLA」） -->
+          <el-table-column label="分类映射" :min-width="isMobile ? 150 : 220">
+
+            <template #default="{ row }">
+
+              <el-select
+
+                v-model="row.match_categories"
+
+                size="small" multiple filterable collapse-tags collapse-tags-tooltip
+
+                placeholder="留空 = 不按分类匹配" style="width: 100%"
+              >
+
+                <el-option v-for="c in categories" :key="c" :label="c" :value="c" />
+
+              </el-select>
+
+            </template>
+
+          </el-table-column>
+
+          <el-table-column label="启用" width="64">
+
+            <template #default="{ row }"><el-switch v-model="row.enabled" size="small" /></template>
+
+          </el-table-column>
+
+          <el-table-column label="操作" :width="isMobile ? 70 : 80">
+
+            <template #default="{ $index }">
+
+              <div class="row-actions">
+
+                <el-button size="small" type="danger" plain @click="slaTemplates.splice($index, 1)">删除</el-button>
+
+              </div>
 
             </template>
 
@@ -775,7 +900,7 @@ v-model="pushplusForm.token" type="password" show-password
 
   <!-- 用户编辑弹窗 -->
 
-  <el-dialog v-model="userVisible" :title="userForm.id ? '编辑用户' : '新增用户'" width="500px">
+  <el-dialog v-model="userVisible" :title="userForm.id ? '编辑用户' : '新增用户'" width="720px">
 
     <el-form label-width="96px">
 
@@ -919,7 +1044,7 @@ import ModuleCard from '@/components/ModuleCard.vue'
 
 import OrgSettings from '@/components/OrgSettings.vue'
 import { isMobile } from '@/utils/device'
-import { formatDateTime } from '@/utils/format'
+import { formatDateTime, PRIORITY_CODES, PRIORITY_LABELS } from '@/utils/format'
 
 //  部门字典联动：用户编辑部门改为下拉（选项来自「部门与岗位」字典），新部门保存后自动沉淀
 
@@ -1649,17 +1774,29 @@ async function removeUser(row: any) {
 
 }
 
-// ---- SLA ----
+// ---- SLA 模板（复杂度矩阵） ----
 
-const slaRules = ref<any[]>([])
+const slaTemplates = ref<any[]>([])
 
 const slaSaving = ref(false)
+
+// 复杂度档位字典（后端 /api/admin/info 提供，失败时用内置兜底）
+const complexityBands = ref<{ value: string; label: string }[]>([
+  { value: 'simple', label: '简单' },
+  { value: 'normal', label: '常规' },
+  { value: 'complex', label: '复杂' },
+  { value: 'hard', label: '疑难' },
+])
 
 async function loadSla() {
 
   try {
 
-    slaRules.value = (await get('/api/admin/sla')).items
+    const info = await get('/api/admin/info')
+
+    if (info.complexity_bands?.length) complexityBands.value = info.complexity_bands
+
+    slaTemplates.value = (await get('/api/admin/sla-templates')).items
 
   } catch (e: any) {
 
@@ -1669,15 +1806,42 @@ async function loadSla() {
 
 }
 
+function addSlaTemplate() {
+
+  slaTemplates.value.push({
+    id: null, name: '', complexity_band: '', priority: '', response_minutes: 30, resolve_minutes: 240,
+    calendar_mode: 'business', milestone_minutes: 0, escalate_to: 'admin',
+    match_categories: [], enabled: true,
+  })
+
+}
+
 async function saveSla() {
+
+  const bad = slaTemplates.value.find((t) => !String(t.name || '').trim())
+  if (bad) return ElMessage.warning('请填写模板名称')
 
   slaSaving.value = true
 
   try {
 
-    await put('/api/admin/sla', slaRules.value.map((r) => ({ priority: r.priority, response_minutes: r.response_minutes, resolve_minutes: r.resolve_minutes })))
+    await put('/api/admin/sla-templates', slaTemplates.value.map((t) => ({
+      id: t.id || null,
+      name: t.name,
+      complexity_band: t.complexity_band || '',
+      priority: t.priority || '',
+      response_minutes: t.response_minutes,
+      resolve_minutes: t.resolve_minutes,
+      calendar_mode: t.calendar_mode || 'business',
+      milestone_minutes: t.milestone_minutes || 0,
+      escalate_to: t.escalate_to || 'admin',
+      match_categories: t.match_categories || [],
+      enabled: t.enabled,
+    })))
 
-    ElMessage.success('SLA 规则已保存')
+    ElMessage.success('SLA 模板已保存')
+
+    await loadSla()
 
   } catch (e: any) {
 
@@ -1912,8 +2076,6 @@ async function loadSystem() {
 .channel-group__items { display: flex; flex-direction: column; gap: 6px; }
 
 .channel-group__item { width: 100%; }
-
-.mail-foot-row { display: flex; align-items: center; gap: 14px; }
 
 /* 移动端：工具行折行、设置模块表格去最小宽、弹窗收至屏宽 */
 @media (max-width: 768px) {

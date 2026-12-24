@@ -141,9 +141,16 @@ class SlaConfig(BaseModel):
 
     urgent: SlaPriority = Field(default_factory=lambda: SlaPriority(response_minutes=10, resolve_minutes=60))
 
+    # 阻断（P0）：全公司范围故障，强制 7×24 连续计时
+    critical: SlaPriority = Field(default_factory=lambda: SlaPriority(response_minutes=10, resolve_minutes=120))
+
     # 超时预警阈值：按剩余时限百分比（默认剩余 20% 时预警；原固定 10 分钟模式已废弃）
 
     warning_percent: int = 20
+
+    # 分类白名单：这些分类的工单一律强制 7×24 连续计时（阻断性故障，不受复杂度模板影响）
+    # 例：["网络故障", "其他问题"]；留空表示只靠「优先级=阻断 或 影响范围=全公司」判定
+    force_natural_categories: list[str] = Field(default_factory=list)
 
     # 工作日历：enabled=false 时按 7x24 自然时间计算；enabled=true 按工作时间推进
 
@@ -301,16 +308,6 @@ class WebhookConfig(BaseModel):
 
     allow_private_network: bool = False  # 内网对接（ITSM/CRM 多在内网）时开启
 
-class AdIntegrationConfig(BaseModel):
-
-    """AD 域操作联动：任务由域内代理机（AdJobRunner.ps1）拉取执行。"""
-
-    enabled: bool = False
-
-    api_key: str = ""       # 代理机拉取/回传令牌；留空复用 compliance.agent_api_key
-
-    timeout_seconds: int = 600  # 代理侧执行超时提示值（仅文档化给脚本用）
-
 class PriorityMatrixConfig(BaseModel):
 
     """优先级矩阵：影响范围 × 紧急程度 → 自动计算优先级，避免提交人主观拔高。"""
@@ -420,8 +417,6 @@ class AppConfig(BaseModel):
     webhook: WebhookConfig = Field(default_factory=WebhookConfig)
 
     alerts: AlertsConfig = Field(default_factory=AlertsConfig)
-
-    ad_integration: AdIntegrationConfig = Field(default_factory=AdIntegrationConfig)
 
     ad_auth: AdAuthConfig = Field(default_factory=AdAuthConfig)
 

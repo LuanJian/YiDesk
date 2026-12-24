@@ -30,8 +30,6 @@ def _rename_category(conn) -> None:
 
         ("ticket_templates", "category"),
 
-        ("keyword_rules", "target_category"),
-
         ("qr_tags", "category"),
 
         ("dispatch_rules", "categories"),
@@ -116,6 +114,58 @@ def ensure_columns() -> None:
 
             cursor.execute("ALTER TABLE tickets ADD COLUMN transferred BOOLEAN NOT NULL DEFAULT 0")
 
+        # ---- SLA 多维矩阵：复杂度评估 + 按单计时制 + 模板快照 ----
+        # 老工单按「简单档 + 业务时间」回填，等价于升级前的行为
+        if "complexity_impact" not in ticket_cols:
+
+            cursor.execute("ALTER TABLE tickets ADD COLUMN complexity_impact VARCHAR(16) NOT NULL DEFAULT 'single'")
+
+        if "complexity_depth" not in ticket_cols:
+
+            cursor.execute("ALTER TABLE tickets ADD COLUMN complexity_depth VARCHAR(16) NOT NULL DEFAULT 'standard'")
+
+        if "complexity_deps" not in ticket_cols:
+
+            cursor.execute("ALTER TABLE tickets ADD COLUMN complexity_deps VARCHAR(16) NOT NULL DEFAULT 'none'")
+
+        if "complexity_band" not in ticket_cols:
+
+            cursor.execute("ALTER TABLE tickets ADD COLUMN complexity_band VARCHAR(16) NOT NULL DEFAULT 'simple'")
+
+        if "sla_calendar_mode" not in ticket_cols:
+
+            cursor.execute("ALTER TABLE tickets ADD COLUMN sla_calendar_mode VARCHAR(16) NOT NULL DEFAULT 'business'")
+
+        if "sla_template_id" not in ticket_cols:
+
+            cursor.execute("ALTER TABLE tickets ADD COLUMN sla_template_id INTEGER")
+
+        if "sla_template_name" not in ticket_cols:
+
+            cursor.execute("ALTER TABLE tickets ADD COLUMN sla_template_name VARCHAR(64) NOT NULL DEFAULT ''")
+
+        # SLA 阶段 2：里程碑（截止时间 + 达标/未达标标记）
+        if "sla_milestone_deadline" not in ticket_cols:
+
+            cursor.execute("ALTER TABLE tickets ADD COLUMN sla_milestone_deadline TIMESTAMP")
+
+        if "sla_milestone_met" not in ticket_cols:
+
+            cursor.execute("ALTER TABLE tickets ADD COLUMN sla_milestone_met BOOLEAN NOT NULL DEFAULT 0")
+
+        if "sla_milestone_missed" not in ticket_cols:
+
+            cursor.execute("ALTER TABLE tickets ADD COLUMN sla_milestone_missed BOOLEAN NOT NULL DEFAULT 0")
+
+        # SLA 阶段 2：等待外部输入（标记后自动挂起 SLA）
+        if "waiting_external" not in ticket_cols:
+
+            cursor.execute("ALTER TABLE tickets ADD COLUMN waiting_external BOOLEAN NOT NULL DEFAULT 0")
+
+        if "waiting_reason" not in ticket_cols:
+
+            cursor.execute("ALTER TABLE tickets ADD COLUMN waiting_reason VARCHAR(32) NOT NULL DEFAULT ''")
+
         cursor.close()
 
     # ---- users： 类目数据权限 ----
@@ -186,15 +236,48 @@ def ensure_columns() -> None:
 
             cursor.execute("ALTER TABLE ticket_templates ADD COLUMN require_approval BOOLEAN NOT NULL DEFAULT 0")
 
-        if "ad_script" not in tpl_cols:
-
-            cursor.execute("ALTER TABLE ticket_templates ADD COLUMN ad_script VARCHAR(128) NOT NULL DEFAULT ''")
-
         if "estimated_minutes" not in tpl_cols:
 
             cursor.execute("ALTER TABLE ticket_templates ADD COLUMN estimated_minutes INTEGER NOT NULL DEFAULT 0")
 
+        # 复杂度预置：建单时带入工单，员工无需填写
+        if "complexity_impact" not in tpl_cols:
+
+            cursor.execute("ALTER TABLE ticket_templates ADD COLUMN complexity_impact VARCHAR(16) NOT NULL DEFAULT 'single'")
+
+        if "complexity_depth" not in tpl_cols:
+
+            cursor.execute("ALTER TABLE ticket_templates ADD COLUMN complexity_depth VARCHAR(16) NOT NULL DEFAULT 'standard'")
+
+        if "complexity_deps" not in tpl_cols:
+
+            cursor.execute("ALTER TABLE ticket_templates ADD COLUMN complexity_deps VARCHAR(16) NOT NULL DEFAULT 'none'")
+
         cursor.close()
+
+    # ---- sla_templates： 标签→模板映射（按工单分类挂载）----
+
+    with engine.connect() as conn:
+
+        cursor = conn.connection.cursor()
+
+        cursor.execute("PRAGMA table_info(sla_templates)")
+
+        tpl_cols = {row[1] for row in cursor.fetchall()}
+
+        cursor.close()
+
+    if tpl_cols:
+
+        with engine.begin() as conn:
+
+            cursor = conn.connection.cursor()
+
+            if "match_categories" not in tpl_cols:
+
+                cursor.execute("ALTER TABLE sla_templates ADD COLUMN match_categories VARCHAR(255) NOT NULL DEFAULT ''")
+
+            cursor.close()
 
     # ---- assets： 型号与 IP ----
 
@@ -571,3 +654,25 @@ def ensure_columns() -> None:
             cursor.execute("ALTER TABLE room_inspections ADD COLUMN source VARCHAR(16) NOT NULL DEFAULT 'qr'")
 
         cursor.close()
+
+    # ---- keyword_rules：移除「改判分类」列（功能已下线，仅保留关键词直派工程师）----
+
+    with engine.connect() as conn:
+
+        cursor = conn.connection.cursor()
+
+        cursor.execute("PRAGMA table_info(keyword_rules)")
+
+        kr_cols = {row[1] for row in cursor.fetchall()}
+
+        cursor.close()
+
+    if "target_category" in kr_cols:
+
+        with engine.begin() as conn:
+
+            cursor = conn.connection.cursor()
+
+            cursor.execute("ALTER TABLE keyword_rules DROP COLUMN target_category")
+
+            cursor.close()

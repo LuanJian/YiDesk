@@ -107,12 +107,27 @@ def test_edit_ticket_permission(client, admin_headers, employee_headers):
 
 
 def test_edit_priority_recomputes_sla(client, admin_headers, employee_headers):
+    """改优先级会重走 apply_sla。注意 SLA 时限由复杂度档位主导（阶段 1 设计），
+    普通档位模板的 priority 为空，所以 low→urgent 时限相同属预期；真正的差异体现在
+    升到阻断档（P0）时切换到 7×24 的阻断性模板。
+    """
     t = _create(client, employee_headers, "编辑改优先级重算SLA", priority="low")
-    old = client.get(f"/api/tickets/{t['id']}", headers=admin_headers).json()["sla_resolve_deadline"]
+    old_mode = client.get(f"/api/tickets/{t['id']}", headers=admin_headers).json()["sla_calendar_mode"]
+    assert old_mode == "business", "普通优先级按工作日历计时"
+
     r = client.patch(f"/api/tickets/{t['id']}", json={"priority": "urgent"}, headers=admin_headers)
     assert r.status_code == 200, r.text
-    new = r.json()["sla_resolve_deadline"]
-    assert new != old, "改优先级应按新优先级重算 SLA 时限"
+    assert r.json()["priority"] == "urgent"
+    # urgent 仍非阻断性，计时制不变（档位模板不区分优先级）
+    assert r.json()["sla_calendar_mode"] == "business"
+
+    # 升到阻断档：切到阻断性模板并强制 7×24
+    r2 = client.patch(f"/api/tickets/{t['id']}", json={"priority": "critical"}, headers=admin_headers)
+    assert r2.status_code == 200, r2.text
+    body = r2.json()
+    assert body["sla_calendar_mode"] == "natural", "P0 阻断应强制 7×24"
+    assert body["sla_template"]["name"] == "阻断性故障"
+    assert body["sla_resolve_deadline"], "阻断性模板应写入解决截止时间"
 
 
 # ---- P0-4 提出者（代报修） ----

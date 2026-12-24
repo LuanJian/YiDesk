@@ -18,9 +18,33 @@ export function formatDate(value?: string | number | Date | null, dash = '-'): s
   return localDate(new Date(value))
 }
 
-/** 工单优先级 → 中文；键与后端 Ticket.priority 的取值一致 */
-export const PRIORITY_LABELS: Record<string, string> = { low: '低', medium: '中', high: '高', urgent: '紧急' }
+/** 工单优先级 → 中文；键与后端 Ticket.priority 的取值一致。
+ *  五档由高到低排列（P0 阻断 → P4 低）：界面用 v-for 遍历它渲染选项，顺序即展示顺序。 */
+export const PRIORITY_LABELS: Record<string, string> = {
+  critical: '阻断',
+  urgent: '紧急',
+  high: '高',
+  medium: '中',
+  low: '低',
+}
+
+/** 优先级 → P 级编号（P0 最高），与后端 PRIORITY_CODES 口径一致 */
+export const PRIORITY_CODES: Record<string, string> = {
+  critical: 'P0',
+  urgent: 'P1',
+  high: 'P2',
+  medium: 'P3',
+  low: 'P4',
+}
 
 export function priorityLabel(p?: string | null): string {
   return (p && PRIORITY_LABELS[p]) || p || '-'
+}
+
+/** 「P2 高」这样的组合标签，用于报表与分层考核 */
+export function priorityFullLabel(p?: string | null): string {
+  if (!p) return '-'
+  const label = PRIORITY_LABELS[p]
+  const code = PRIORITY_CODES[p]
+  return label && code ? `${code} ${label}` : priorityLabel(p)
 }

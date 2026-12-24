@@ -70,19 +70,57 @@ def _seed(db) -> None:
 
         logger.info("已创建初始管理员: %s", cfg.admin_username)
 
-    if not db.scalar(select(func.count()).select_from(SlaRule)):
+    # 按档位逐条幂等补齐：老库已有多档时也能补上新增的档位（如 P0 阻断）
 
-        cfg = get_config().sla
+    from app.models.ticket import PRIORITIES as _PRIO
 
-        for p in ("low", "medium", "high", "urgent"):
+    existing = {r.priority for r in db.scalars(select(SlaRule)).all()}
 
-            rule = getattr(cfg, p)
+    for p in _PRIO:
 
-            db.add(SlaRule(priority=p, response_minutes=rule.response_minutes, resolve_minutes=rule.resolve_minutes))
+        if p in existing:
+
+            continue
+
+        rule = getattr(get_config().sla, p)
+
+        db.add(SlaRule(priority=p, response_minutes=rule.response_minutes, resolve_minutes=rule.resolve_minutes))
+
+    _seed_sla_templates(db)
 
     _seed_default_templates(db)
 
     db.commit()
+
+# 内置默认 SLA 模板——按复杂度档位分五条（阻断性单独一条，强制 7×24）
+# 空表时整体初始化；用户改过的模板不会被覆盖。对应 docs/SLA-PLAN.md「2.2 SLA 模板矩阵」。
+_DEFAULT_SLA_TEMPLATES = [
+    # (name, band, priority, response, resolve, calendar_mode, milestone, escalate_to, sort)
+    ("标准操作", "simple", "", 10, 60, "business", 0, "admin", 10),
+    ("常规故障", "normal", "", 30, 240, "business", 120, "admin", 20),
+    ("复杂协作", "complex", "", 60, 480, "business", 240, "expert", 30),
+    ("疑难攻关", "hard", "", 60, 1440, "business", 1440, "expert", 40),
+    ("阻断性故障", "", "critical", 10, 120, "natural", 60, "admin", 1),
+]
+
+
+def _seed_sla_templates(db) -> None:
+    """SLA 模板空表时初始化五条默认模板（老库的 sla_rules 保留不动，作为无模板时的回退）。"""
+    from sqlalchemy import func, select
+
+    from app.models.system import SlaTemplate
+
+    if db.scalar(select(func.count()).select_from(SlaTemplate)):
+        return
+    for name, band, prio, resp, res, mode, milestone, esc, sort in _DEFAULT_SLA_TEMPLATES:
+        db.add(SlaTemplate(
+            name=name, complexity_band=band, priority=prio,
+            response_minutes=resp, resolve_minutes=res,
+            calendar_mode=mode, milestone_minutes=milestone, escalate_to=esc,
+            sort=sort, enabled=True,
+        ))
+    logger.info("已初始化 %d 条默认 SLA 模板", len(_DEFAULT_SLA_TEMPLATES))
+
 
 # 内置默认工单模板——每个分类一条（fields 提取自建单表单的分类专属选项
 

@@ -134,15 +134,27 @@ def test_weighted_sla_urgency_weight_applies(client, admin_h, employee_headers, 
     from sqlalchemy import select
 
     cfg = get_config().dispatch
-    e1 = client.post("/api/users", json={"username": "v28sla1", "name": "临期工程师", "role": "engineer",
-                                         "password": PWD}, headers=admin_h).json()["id"]
-    e2 = client.post("/api/users", json={"username": "v28sla2", "name": "宽裕工程师", "role": "engineer",
-                                         "password": PWD}, headers=admin_h).json()["id"]
-    client.put(
+    r1 = client.post("/api/users", json={"username": "v28sla1", "name": "临期工程师", "role": "engineer",
+                                         "password": PWD}, headers=admin_h)
+    assert r1.status_code == 201, f"创建 v28sla1 失败: {r1.text}"
+    e1 = r1.json()["id"]
+    r2 = client.post("/api/users", json={"username": "v28sla2", "name": "宽裕工程师", "role": "engineer",
+                                         "password": PWD}, headers=admin_h)
+    assert r2.status_code == 201, f"创建 v28sla2 失败: {r2.text}"
+    e2 = r2.json()["id"]
+    rule_resp = client.put(
         "/api/admin/dispatch-rules",
         json={"category": CAT, "engineer_ids": [e1, e2], "enabled": True},
         headers=admin_h,
     )
+    assert rule_resp.status_code == 200, f"派单规则写入失败: {rule_resp.text}"
+    # 候选池 = 分类规则 ∪ 当日值班，其它测试可能残留值班用户，会污染本用例的池；
+    # 这里清空今日值班，确保候选池恰好是 [e1, e2]。
+    import datetime as _dtm
+
+    _today = _dtm.datetime.now().weekday()
+    client.put("/api/admin/duty-rules", json={"weekday": _today, "engineer_ids": [], "enabled": True},
+               headers=admin_h)
     db = create_session()
     try:
         # 两人绩效样本对称（各 5 张已解决，时长相同、无评价）
@@ -164,7 +176,8 @@ def test_weighted_sla_urgency_weight_applies(client, admin_h, employee_headers, 
     saved = (cfg.mode, cfg.sticky_same_category, cfg.auto_assign, cfg.min_samples)
     cfg.mode, cfg.sticky_same_category, cfg.auto_assign, cfg.min_samples = "weighted", False, True, 5
     try:
-        t = client.post("/api/tickets", json={"title": "SLA紧迫度验证", "category": CAT}, headers=employee_headers).json()
-        assert t["assignee"]["id"] == e1, "SLA 临期的工程师应被加权排除"
+        t = client.post("/api/tickets", json={"title": "SLA紧迫度验证", "category": CAT},
+                        headers=employee_headers).json()
+        assert t["assignee"] and t["assignee"]["id"] == e1, "SLA 临期的工程师应被加权排除"
     finally:
         cfg.mode, cfg.sticky_same_category, cfg.auto_assign, cfg.min_samples = saved

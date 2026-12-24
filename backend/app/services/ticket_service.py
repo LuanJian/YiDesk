@@ -24,7 +24,11 @@ from app.models.ticket import (
 
     PRIORITIES,
 
+    COMPLEXITY_BAND_LABELS,
+
     PRIORITY_LABELS,
+
+    complexity_band,
 
     STATUS_CLOSED,
 
@@ -77,6 +81,19 @@ class TransitionError(Exception):
         super().__init__(message)
 
         self.message = message
+
+# 「等待外部输入」的原因（标记后自动挂起 SLA），供时间线与前端下拉共用
+WAITING_REASONS = {
+
+    "vendor": "等待厂商",
+
+    "customer": "等待客户补充",
+
+    "approval": "等待审批",
+
+    "other": "等待外部输入",
+
+}
 
 def get_sla_minutes(db: Session, priority: str) -> tuple[int, int]:
 
@@ -180,6 +197,13 @@ def create_ticket(
 
     skip_approval: bool = False,
 
+    # 复杂度评估（建单时不传 → 由分类模板预置或按最低档兜底，不增加员工负担）
+    complexity_impact: str | None = None,
+
+    complexity_depth: str | None = None,
+
+    complexity_deps: str | None = None,
+
 ) -> Ticket:
 
     import json
@@ -254,8 +278,6 @@ def create_ticket(
 
     )
 
-    resp_m, res_m = get_sla_minutes(db, t.priority)
-
     # 审批节点：模板开启审批时先挂起在「待审批」，SLA 自审批通过起算
 
     from app.models.system import TicketTemplate
@@ -268,13 +290,19 @@ def create_ticket(
 
     )
 
+    # 复杂度评估：显式传入优先，否则取分类模板预置，最后按最低档兜底（不增加员工负担）
+    t.complexity_impact = complexity_impact or (tpl.complexity_impact if tpl else "") or "single"
+    t.complexity_depth = complexity_depth or (tpl.complexity_depth if tpl else "") or "standard"
+    t.complexity_deps = complexity_deps or (tpl.complexity_deps if tpl else "") or "none"
+    t.complexity_band = complexity_band(t.complexity_impact, t.complexity_depth, t.complexity_deps)
+
     needs_approval = bool(tpl and tpl.require_approval) and not skip_approval
 
     if not needs_approval:
 
-        t.sla_response_deadline = add_business_minutes(now, resp_m)
+        from app.services.sla_service import apply_sla
 
-        t.sla_resolve_deadline = add_business_minutes(now, res_m)
+        apply_sla(db, t, now)
 
     else:
 
@@ -394,11 +422,19 @@ def edit_ticket(
 
     priority: str | None = None,
 
+    complexity_impact: str | None = None,
+
+    complexity_depth: str | None = None,
+
+    complexity_deps: str | None = None,
+
 ) -> Ticket:
 
     """工单编辑：员工可在受理前改自己的单，工程师/管理员随时可改未结单。
 
-    逐字段留痕；优先级变化按新优先级重算 SLA 时限（从当前时刻起）。
+    逐字段留痕；优先级或复杂度变化都会重算 SLA 时限（从当前时刻起）。
+
+    复杂度只允许工程师/管理员调整（发起人不参与难度评估）。
 
     """
 
@@ -432,20 +468,42 @@ def edit_ticket(
 
         ticket.priority = priority
 
-        from app.services.business_time import add_business_minutes
-
-        resp_m, res_m = get_sla_minutes(db, priority)
+        from app.services.sla_service import apply_sla
 
         now = utcnow()
 
-        ticket.sla_response_deadline = add_business_minutes(now, resp_m)
-
-        ticket.sla_resolve_deadline = add_business_minutes(now, res_m)
+        apply_sla(db, ticket, now)
 
         ticket.sla_response_warned = False
 
         ticket.sla_resolve_warned = False
 
+        ticket.sla_escalated = False
+
+    # 复杂度调整：仅工程师/管理员；任一维度变化都重算档位与 SLA
+    wanted = {
+        "complexity_impact": complexity_impact,
+        "complexity_depth": complexity_depth,
+        "complexity_deps": complexity_deps,
+    }
+    complexity_changed = any(v is not None and v != getattr(ticket, k) for k, v in wanted.items())
+    if complexity_changed and staff:
+        for key, value in wanted.items():
+            if value is not None:
+                setattr(ticket, key, value)
+        old_band = ticket.complexity_band
+        ticket.complexity_band = complexity_band(
+            ticket.complexity_impact, ticket.complexity_depth, ticket.complexity_deps
+        )
+        changes.append(
+            f"复杂度 {COMPLEXITY_BAND_LABELS.get(old_band, old_band)} → "
+            f"{COMPLEXITY_BAND_LABELS.get(ticket.complexity_band, ticket.complexity_band)}"
+        )
+        from app.services.sla_service import apply_sla
+
+        apply_sla(db, ticket, utcnow())
+        ticket.sla_response_warned = False
+        ticket.sla_resolve_warned = False
         ticket.sla_escalated = False
 
     if not changes:
@@ -534,6 +592,51 @@ def suspend_sla(db: Session, *, ticket: Ticket, actor: User, note: str = "") -> 
 
     return ev
 
+def mark_waiting(db: Session, *, ticket: Ticket, actor: User, reason: str = "other", note: str = "") -> TicketEvent:
+    """标记「等待外部输入」：置 waiting 标记并自动挂起 SLA（复用 suspend_sla 的快照逻辑）。
+
+    场景：等厂商、等客户补日志、等审批——工程师不必手动点两次，标记即暂停计时。
+    reason 取值：vendor（等厂商）/ customer（等客户）/ approval（等审批）/ other。
+    """
+    if ticket.waiting_external:
+        raise TransitionError("工单已标记为等待外部输入")
+
+    ev = suspend_sla(db, ticket=ticket, actor=actor, note=note)
+
+    ticket.waiting_external = True
+    ticket.waiting_reason = reason or "other"
+
+    # 在挂起事件之外再补一条说明，时间线上能看出「挂起」是因等待外部输入
+    label = WAITING_REASONS.get(ticket.waiting_reason, "等待外部输入")
+    extra = TicketEvent(
+        ticket_id=ticket.id, actor_id=actor.id, type=TicketEvent.TYPE_SYSTEM,
+        content=f"等待外部输入：{label}" + (f"（{note}）" if note else ""),
+    )
+    db.add(extra)
+    db.commit()
+    db.refresh(ticket)
+    return ev
+
+def clear_waiting(db: Session, *, ticket: Ticket, actor: User) -> TicketEvent:
+    """清除「等待外部输入」：清标记并自动恢复 SLA（复用 resume_sla 的顺延逻辑）。"""
+    if not ticket.waiting_external:
+        raise TransitionError("工单未处于等待外部输入状态")
+
+    ev = resume_sla(db, ticket=ticket, actor=actor)
+
+    label = WAITING_REASONS.get(ticket.waiting_reason, "等待外部输入")
+    ticket.waiting_external = False
+    ticket.waiting_reason = ""
+
+    extra = TicketEvent(
+        ticket_id=ticket.id, actor_id=actor.id, type=TicketEvent.TYPE_SYSTEM,
+        content=f"外部输入已到位：结束「{label}」，SLA 恢复计时",
+    )
+    db.add(extra)
+    db.commit()
+    db.refresh(ticket)
+    return ev
+
 def resume_sla(db: Session, *, ticket: Ticket, actor: User) -> TicketEvent:
 
     """解挂：按挂起时快照的剩余分钟，从当前时刻重算截止时间。"""
@@ -550,13 +653,16 @@ def resume_sla(db: Session, *, ticket: Ticket, actor: User) -> TicketEvent:
 
     now = utcnow()
 
+    # 按本单的计时制推进（阻断性为 7×24，其余按工作日历）
+    mode = ticket.sla_calendar_mode or "business"
+
     if ticket.sla_response_remaining is not None:
 
-        ticket.sla_response_deadline = add_business_minutes(now, ticket.sla_response_remaining)
+        ticket.sla_response_deadline = add_business_minutes(now, ticket.sla_response_remaining, mode)
 
     if ticket.sla_resolve_remaining is not None:
 
-        ticket.sla_resolve_deadline = add_business_minutes(now, ticket.sla_resolve_remaining)
+        ticket.sla_resolve_deadline = add_business_minutes(now, ticket.sla_resolve_remaining, mode)
 
     # 累计挂起时长（自然分钟），供算法派单统计真实解决时长时剔除
 
@@ -776,49 +882,28 @@ def apply_transition(
 
     elif action == "approve":
 
-        # 审批通过：SLA 从此刻起算；按模板配置触发 AD 联动任务
+        # 审批通过：SLA 从此刻起算
 
-        from app.services.business_time import add_business_minutes
+        # 审批通过：按当前复杂度与优先级重新匹配模板并起算
+        from app.services.sla_service import apply_sla
 
-        resp_m, res_m = get_sla_minutes(db, ticket.priority)
-
-        ticket.sla_response_deadline = add_business_minutes(now, resp_m)
-
-        ticket.sla_resolve_deadline = add_business_minutes(now, res_m)
+        apply_sla(db, ticket, now)
 
         approve_extra = "（SLA 自审批通过起算）" + (f"：{note.strip()}" if note.strip() else "")
 
-        try:
-
-            from app.models.system import TicketTemplate
-
-            tpl = db.scalar(
-
-                select(TicketTemplate).where(TicketTemplate.category == ticket.category, TicketTemplate.enabled.is_(True))
-
-            )
-
-            if tpl and tpl.ad_script:
-
-                from app.services import ad_service
-
-                ad_service.enqueue_for_ticket(db, ticket=ticket, template=tpl)
-
-        except Exception:  # noqa: BLE001 联动失败不阻塞审批
-
-            import logging
-
-            logging.getLogger("services.ticket").exception("AD 联动任务生成失败")
-
     elif action == "reopen":
 
-        # 重开：重置解决 SLA 窗口（按工作日历重新计算），清空完成时间
+        # 重开：按当前模板的解决时限重置窗口（沿用本单已定的计时制），清空完成时间
 
         from app.services.business_time import add_business_minutes
 
-        _, res_m = get_sla_minutes(db, ticket.priority)
+        from app.services.sla_service import pick_template
 
-        ticket.sla_resolve_deadline = add_business_minutes(now, res_m)
+        tpl, blocking = pick_template(db, ticket)
+        mode = "natural" if blocking else (ticket.sla_calendar_mode or "business")
+        res_m = tpl.resolve_minutes if tpl else get_sla_minutes(db, ticket.priority)[1]
+
+        ticket.sla_resolve_deadline = add_business_minutes(now, res_m, mode)
 
         ticket.sla_resolve_warned = False
 
