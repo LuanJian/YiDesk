@@ -20,6 +20,9 @@
 
         <el-radio-button v-if="auth.isStaff" value="pool" class="status-tab-item">接单广场</el-radio-button>
 
+        <!-- 我关注的：关注过的工单单独一栏，不必回到详情页逐个翻 -->
+        <el-radio-button v-if="auth.isStaff" value="followed" class="status-tab-item">我关注的</el-radio-button>
+
         <el-radio-button v-if="auth.isAdmin" value="manage" class="status-tab-item status-tab-manage">工单管理</el-radio-button>
 
       </el-radio-group>
@@ -132,7 +135,7 @@
 
     <!-- 导出弹窗（仅管理员）：日/月/年/全部 -->
 
-    <el-dialog v-model="exportVisible" title="导出工单" width="440px">
+    <el-dialog v-model="exportVisible" title="导出工单" width="480px">
 
       <el-form label-width="60px">
 
@@ -206,7 +209,7 @@
 
         <el-form-item label="条件">
 
-          <div class="muted" style="font-size: 12px">将带上当前列表的状态/分类/优先级筛选条件</div>
+          <div class="muted" style="font-size: 12px">将带上当前列表的分类与发起人/处理人筛选条件</div>
 
         </el-form-item>
 
@@ -224,7 +227,7 @@
 
     <!-- 批量指派弹窗 -->
 
-    <el-dialog v-model="batchAssignVisible" title="批量指派" width="440px">
+    <el-dialog v-model="batchAssignVisible" title="批量指派" width="480px">
 
       <el-form label-width="80px">
 
@@ -278,7 +281,7 @@
 
             <el-tag v-if="row.resolve_breached || row.response_breached" type="danger" size="small" class="sla-tag">已超时</el-tag>
 
-            <el-tag v-else type="success" size="small" effect="plain" class="sla-tag">正常</el-tag>
+            <el-tag v-else type="success" size="small" class="sla-tag">正常</el-tag>
 
           </template>
 
@@ -366,7 +369,7 @@
 
     <!-- 建单弹窗 -->
 
-    <el-dialog v-model="createVisible" title="提交工单" width="560px">
+    <el-dialog v-model="createVisible" title="提交工单" width="720px">
 
       <el-form label-width="80px">
 
@@ -560,7 +563,8 @@
 
           <el-select v-model="form.asset_id" clearable filterable placeholder="选择你的设备（可选）" style="width: 100%">
 
-            <el-option v-for="a in assets" :key="a.id" :label="`${a.asset_tag} ${a.name}`" :value="a.id" />
+            <!-- label 由后端统一拼为「资产编号 + 品牌 + 型号」（名称字段已从设备管理移除） -->
+            <el-option v-for="a in assets" :key="a.id" :label="a.label || a.asset_tag" :value="a.id" />
 
           </el-select>
 
@@ -684,7 +688,7 @@ const query = reactive<any>({ q: '', status: '', category: '', priority: '', pag
 //  页签：工单管理(仅管理员，默认) / 等待处理 / 自建工单 / 转交工单 / 完结工单 / 接单广场
 // 移动端管理员不显示「工单管理」页签，默认进入「等待处理」；桌面端保持默认 manage
 
-const tab = ref<'manage' | 'open' | 'transferred' | 'done' | 'mine' | 'pool'>(
+const tab = ref<'manage' | 'open' | 'transferred' | 'done' | 'mine' | 'pool' | 'followed'>(
 
   auth.isAdmin && !isMobile ? 'manage' : 'open'
 
@@ -1245,6 +1249,9 @@ async function load(opts?: { silent?: boolean }) {
     if (tab.value === 'done') params.set('period', 'done')
 
     if (tab.value === 'mine') params.set('mine', 'true')
+
+    // 我关注的：只看当前用户关注过的工单（后端按 follower 过滤）
+    if (tab.value === 'followed') params.set('followed', 'true')
 
     if (tab.value === 'pool') {
 
