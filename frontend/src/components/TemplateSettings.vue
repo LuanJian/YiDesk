@@ -50,9 +50,13 @@
 
           <template #default="{ row }">
 
-            <el-button size="small" @click="openEditor(row)">编辑</el-button>
+            <div class="row-actions">
 
-            <el-button v-if="!isMobile" size="small" type="danger" plain @click="remove(row)">删除</el-button>
+              <el-button size="small" @click="openEditor(row)">编辑</el-button>
+
+              <el-button v-if="!isMobile" size="small" type="danger" plain @click="remove(row)">删除</el-button>
+
+            </div>
 
           </template>
 
@@ -110,13 +114,6 @@
 
         </el-form-item>
 
-        <el-form-item v-if="form.require_approval" label="AD 脚本">
-
-          <el-input v-model="form.ad_script" placeholder="审批通过后触发的脚本名（可选，如 Unlock-AdAccount.ps1）" />
-
-          <span class="casc-hint">脚本须位于 ad_integration 配置的授权目录内，由域内代理机（AdJobRunner.ps1）执行</span>
-
-        </el-form-item>
 
       </el-form>
 
@@ -198,7 +195,11 @@
 
           <template #default="{ $index }">
 
-            <el-button size="small" type="danger" plain @click="form.fields.splice($index, 1)">删除</el-button>
+            <div class="row-actions">
+
+              <el-button size="small" type="danger" plain @click="form.fields.splice($index, 1)">删除</el-button>
+
+            </div>
 
           </template>
 
@@ -270,7 +271,7 @@ function openEditor(row: any) {
 
       id: row.id, name: row.name, category: row.category, priority: row.priority,
 
-      require_approval: !!row.require_approval, ad_script: row.ad_script || '',
+      require_approval: !!row.require_approval,
 
       estimated_minutes: row.estimated_minutes || 0,
 
@@ -290,7 +291,7 @@ function openEditor(row: any) {
 
   } else {
 
-    Object.assign(form, { id: null, name: '', category: categories.value[0] || '', priority: 'medium', require_approval: false, ad_script: '', estimated_minutes: 0, fields: [] })
+    Object.assign(form, { id: null, name: '', category: categories.value[0] || '', priority: 'medium', require_approval: false, estimated_minutes: 0, fields: [] })
 
   }
 
@@ -316,7 +317,7 @@ async function save() {
 
   if (fields.some((f: any) => !f.key || !f.label)) return ElMessage.warning('字段 key 与显示名不能为空')
 
-  const body = { name: form.name, category: form.category, priority: form.priority, fields, enabled: true, require_approval: !!form.require_approval, ad_script: (form.ad_script || '').trim(), estimated_minutes: form.estimated_minutes || 0 }
+  const body = { name: form.name, category: form.category, priority: form.priority, fields, enabled: true, require_approval: !!form.require_approval, estimated_minutes: form.estimated_minutes || 0 }
 
   try {
 

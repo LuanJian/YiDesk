@@ -1,44 +1,17 @@
-"""工单 API 子模块（由 tickets.py 按职责拆出）。"""
+"""工单 API 子模块（由 tickets.py 按职责拆出）：关注 / 取消关注。"""
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, Query
-
-from sqlalchemy import or_, select
+from fastapi import APIRouter, Depends, HTTPException
 
 from sqlalchemy.orm import Session
 
-from app.core.deps import get_current_user, require_admin
-
-from app.core.config import get_config
+from app.core.deps import get_current_user
 
 from app.models.database import get_db
 
-from app.models.ticket import (
-    STATUS_APPROVAL,
-    STATUS_CLOSED,
-    STATUS_CONFIRM,
-    STATUS_LABELS,
-    STATUS_PENDING,
-    STATUS_PROCESSING,
-    STATUS_RESOLVED,
-    Ticket,
-    TicketEvent,
-)
-
 from app.models.user import User
 
-from app.schemas.common import (
-    AssignIn,
-    MergeIn,
-    RatingIn,
-    SlaSuspendIn,
-    TicketCommentIn,
-    TicketTransitionIn,
-)
-
-from app.services import classify_service, notify_service, ticket_service
-
-from app.api.tickets import _available_actions
+from app.services import ticket_service
 
 router = APIRouter()
 

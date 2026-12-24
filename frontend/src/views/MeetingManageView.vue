@@ -284,7 +284,7 @@ v-if="inspectionOverdue(r)" type="danger" size="small" effect="plain"
 
     <!-- 编辑会议室 -->
 
-    <el-dialog v-model="editorVisible" :title="form.id ? '编辑会议室' : '新增会议室'" width="600px">
+    <el-dialog v-model="editorVisible" :title="form.id ? '编辑会议室' : '新增会议室'" width="560px">
 
       <el-form label-width="90px">
 
@@ -1151,8 +1151,6 @@ async function openInspections(room: any) {
 
 <style scoped>
 
-.room-actions { margin-bottom: 16px; }
-
 .sub-title { font-size: 13px; color: #5a6478; margin-bottom: 8px; font-weight: 600; }
 
 .peak-line { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
@@ -1187,10 +1185,6 @@ async function openInspections(room: any) {
 
 /* 使用明细：数字列弱化零值、会议室名加粗、高峰/部门浅色面板 */
 
-.room-cell-name { font-weight: 600; color: #1d2535; }
-
-.num-muted { color: #c0c4cc; }
-
 .peak-panel { background: #fafbfc; border: 1px solid #f0f2f5; border-radius: 8px; padding: 14px 16px; min-height: 120px; }
 
 /* 左列（高峰/部门）与右侧热力图等高；两侧面板等高、行紧凑单行（num 不换行） */
@@ -1200,10 +1194,6 @@ async function openInspections(room: any) {
 .left-col .peak-panel { flex: 1; min-height: 0; }
 
 .right-col-panel { height: 100%; }
-
-.util-line { display: flex; align-items: center; gap: 8px; }
-
-.util-num { font-size: 12px; width: 46px; text-align: right; }
 
 /* 无论是否有异常记录，卡片高度统一（内容少时按钮区贴底） */
 
@@ -1238,8 +1228,6 @@ async function openInspections(room: any) {
 }
 
 /* 质量指标行 */
-
-.quality-row { display: flex; gap: 14px; }
 
 .quality-item {
 
@@ -1352,12 +1340,6 @@ async function openInspections(room: any) {
   .ins-m-note { margin-top: 6px; font-size: 12px; color: #5a6478; word-break: break-all; }
 
 }
-
-.stat-card { text-align: center; }
-
-.stat-value { font-size: 26px; font-weight: 700; }
-
-.stat-label { font-size: 12px; color: #909399; margin-top: 4px; }
 
 .bk-list { display: flex; flex-direction: column; gap: 8px; }
 

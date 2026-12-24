@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import io
 
-from datetime import date as date_type, datetime, timedelta
+from datetime import date as date_type, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 
@@ -24,7 +24,7 @@ from sqlalchemy import select
 
 from sqlalchemy.orm import Session
 
-from app.core.deps import get_current_user, get_optional_user
+from app.core.deps import get_optional_user
 
 from app.core.config import get_config
 

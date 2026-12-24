@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_config
 
-from app.core.deps import get_current_user, require_admin
+from app.core.deps import require_admin
 
 from app.core.permissions import require_perm
 

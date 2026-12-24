@@ -144,8 +144,6 @@ def public_knowledge_image(name: str):
 
         raise HTTPException(status_code=404, detail="Not Found")
 
-    from pathlib import Path
-
     from fastapi.responses import FileResponse
 
     from app.services.knowledge_service import knowledge_images_dir

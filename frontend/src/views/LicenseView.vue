@@ -60,7 +60,8 @@
 
             <div style="flex: 1" />
 
-            <el-button v-if="auth.isAdmin" type="primary" plain size="small" @click="openSwEditor(null)">
+            <!-- 主操作与筛选栏同排控件保持默认尺寸（输入框/下拉/查询按钮均 32px），不加 size="small" -->
+            <el-button v-if="auth.isAdmin" type="primary" plain @click="openSwEditor(null)">
 
               <el-icon style="margin-right: 4px"><Plus /></el-icon>登记软件
 
@@ -157,7 +158,7 @@
 
       </el-card>
 
-        <el-dialog v-model="swVisible" :title="swForm.id ? '编辑软件' : '登记软件'" width="620px">
+        <el-dialog v-model="swVisible" :title="swForm.id ? '编辑软件' : '登记软件'" width="560px">
 
           <el-form label-width="90px">
 
@@ -362,7 +363,7 @@
 
       </el-card>
 
-        <el-dialog v-model="visible" :title="form.id ? '编辑许可' : '登记许可'" width="600px">
+        <el-dialog v-model="visible" :title="form.id ? '编辑许可' : '登记许可'" width="720px">
 
           <el-form label-width="90px">
 
@@ -679,9 +680,10 @@ async function saveSw() {
 
   try {
 
-    if (swForm.id) await patch(`/api/softwares/${swForm.id}`, { ...swForm, positions: undefined })
+    // positions 原样回传：后端 _apply 无条件写回，剥离会导致编辑软件时清空岗位适用范围
+    if (swForm.id) await patch(`/api/softwares/${swForm.id}`, { ...swForm })
 
-    else await post('/api/softwares', { ...swForm, positions: undefined })
+    else await post('/api/softwares', { ...swForm })
 
     // 新增的部门/岗位标签自动沉淀进组织字典（系统设置可管理）
 
@@ -748,15 +750,6 @@ async function removeSw(row: any) {
 
 .filters { display: flex; gap: 10px; align-items: center; }
 
-.mono { font-family: Menlo, Consolas, monospace; font-size: 12px; color: #606266; }
-
 .danger { color: #f56c6c; font-weight: 600; }
-
-/* 移动端：许可表不强制 720px 最小宽，跟随容器收缩 */
-@media (max-width: 768px) {
-
-.sw-table :deep(.el-scrollbar__wrap) { overflow-x: hidden !important; }
-
-}
 
 </style>

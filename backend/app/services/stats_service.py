@@ -10,9 +10,9 @@ from sqlalchemy import select
 
 from sqlalchemy.orm import Session
 
-from app.models.ticket import PRIORITY_LABELS, STATUS_LABELS, Rating, Ticket
+from app.models.ticket import STATUS_LABELS, Rating, Ticket
 
-from app.models.user import User, utcnow
+from app.models.user import utcnow
 
 def _minutes(a, b) -> float | None:
 
@@ -174,70 +174,3 @@ def trend(db: Session, days: int = 30) -> list[dict]:
 
     return out
 
-def by_category(db: Session) -> list[dict]:
-
-    counter: dict[str, int] = defaultdict(int)
-
-    for t in db.scalars(select(Ticket)):
-
-        counter[t.category] += 1
-
-    return [{"name": k, "value": v} for k, v in sorted(counter.items(), key=lambda x: -x[1])]
-
-def by_priority(db: Session) -> list[dict]:
-
-    counter: dict[str, int] = defaultdict(int)
-
-    for t in db.scalars(select(Ticket)):
-
-        counter[t.priority] += 1
-
-    return [{"name": PRIORITY_LABELS.get(p, p), "value": counter.get(p, 0)} for p in PRIORITY_LABELS]
-
-def by_engineer(db: Session) -> list[dict]:
-
-    engineers = list(db.scalars(select(User).where(User.role.in_(("admin", "engineer")))))
-
-    tickets = list(db.scalars(select(Ticket)))
-
-    ratings = {r.ticket_id: r.stars for r in db.scalars(select(Rating))}
-
-    out = []
-
-    for e in engineers:
-
-        mine = [t for t in tickets if t.assignee_id == e.id]
-
-        resolved = [t for t in mine if t.resolved_at]
-
-        resp = [_minutes(t.created_at, t.first_responded_at) for t in mine if t.first_responded_at]
-
-        res = [_minutes(t.created_at, t.resolved_at) for t in resolved]
-
-        star_list = [ratings[t.id] for t in resolved if t.id in ratings]
-
-        out.append(
-
-            {
-
-                "id": e.id,
-
-                "name": e.name or e.username,
-
-                "assigned": len(mine),
-
-                "open": sum(1 for t in mine if t.status in ("pending", "processing", "pending_confirm")),
-
-                "resolved": len(resolved),
-
-                "avg_response_minutes": round(sum(resp) / len(resp), 1) if resp else None,
-
-                "avg_resolution_minutes": round(sum(res) / len(res), 1) if res else None,
-
-                "avg_stars": round(sum(star_list) / len(star_list), 2) if star_list else None,
-
-            }
-
-        )
-
-    return sorted(out, key=lambda x: -x["resolved"])

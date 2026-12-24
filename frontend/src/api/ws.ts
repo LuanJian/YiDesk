@@ -100,16 +100,3 @@ export function connect(): void {
   }
 }
 
-export function disconnect(): void {
-  closedByUser = true
-  if (reconnectTimer) {
-    window.clearTimeout(reconnectTimer)
-    reconnectTimer = null
-  }
-  if (socket) {
-    socket.onclose = null
-    socket.close()
-    socket = null
-  }
-  connected = false
-}

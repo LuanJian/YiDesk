@@ -27,21 +27,3 @@ def overview(db: Session = Depends(get_db), _: User = Depends(require_staff)):
 def trend(days: int = Query(default=30, ge=7, le=90), db: Session = Depends(get_db), _: User = Depends(require_staff)):
 
     return stats_service.trend(db, days)
-
-@router.get("/category")
-
-def by_category(db: Session = Depends(get_db), _: User = Depends(require_staff)):
-
-    return stats_service.by_category(db)
-
-@router.get("/priority")
-
-def by_priority(db: Session = Depends(get_db), _: User = Depends(require_staff)):
-
-    return stats_service.by_priority(db)
-
-@router.get("/engineers")
-
-def by_engineer(db: Session = Depends(get_db), _: User = Depends(require_staff)):
-
-    return stats_service.by_engineer(db)

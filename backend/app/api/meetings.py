@@ -26,7 +26,7 @@ from sqlalchemy import func, or_, select
 
 from sqlalchemy.orm import Session
 
-from app.core.deps import get_current_user, require_admin, require_staff
+from app.core.deps import get_current_user, require_staff
 
 from app.models.database import get_db
 

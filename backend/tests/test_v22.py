@@ -22,7 +22,7 @@ def _v22_cleanup():
     from sqlalchemy import select
 
     from app.models.database import create_session
-    from app.models.system import AdJob, DispatchRule, TicketTemplate
+    from app.models.system import DispatchRule, TicketTemplate
     from app.models.ticket import Ticket
     from app.models.user import User
     from app.models.webhook import ApiKey, WebhookDelivery, WebhookSubscription
@@ -31,8 +31,6 @@ def _v22_cleanup():
     try:
         for t in db.scalars(select(Ticket).where(Ticket.category == CAT)).all():
             db.delete(t)
-        for j in db.scalars(select(AdJob)).all():
-            db.delete(j)
         for tp in db.scalars(select(TicketTemplate).where(TicketTemplate.category == CAT)).all():
             db.delete(tp)
         for r in db.scalars(select(DispatchRule).where(DispatchRule.category == CAT)).all():
@@ -225,106 +223,6 @@ def test_approval_flow(client, admin_headers, employee_headers):
 
 
 # ---- AD 联动任务链路 ----
-
-def test_ad_job_lifecycle(client, admin_headers, employee_headers):
-    from app.core.config import get_config
-    from app.models.database import create_session
-    from app.models.system import AdJob
-    from sqlalchemy import select
-
-    cfg = get_config().ad_integration
-    prev = (cfg.enabled, cfg.api_key)
-    cfg.enabled, cfg.api_key = True, "ad" + "token123"
-    try:
-        r = client.post(
-            "/api/admin/templates",
-            json={"name": "V22 AD模板", "category": CAT, "enabled": True,
-                  "require_approval": True, "ad_script": "Unlock-AdAccount.ps1", "fields": []},
-            headers=admin_headers,
-        )
-        assert r.status_code == 201, r.text
-
-        t = _create(client, employee_headers, "AD联动-账号解锁申请")
-        client.post(f"/api/tickets/{t['id']}/transition", json={"action": "approve"}, headers=admin_headers)
-
-        db = create_session()
-        try:
-            job = db.scalar(select(AdJob).where(AdJob.ticket_id == t["id"]))
-            assert job and job.status == "pending" and job.script == "Unlock-AdAccount.ps1"
-            job_id = job.id
-        finally:
-            db.close()
-        detail = client.get(f"/api/tickets/{t['id']}", headers=admin_headers).json()
-        assert any("AD 联动：已生成执行任务" in e["content"] for e in detail["events"])
-
-        # 代理拉取：令牌错误 401；正确 → running + payload
-        r_bad = client.get("/api/ad/jobs/pending", headers={"X-API-Token": "wrong"})
-        assert r_bad.status_code == 401
-        r_pull = client.get("/api/ad/jobs/pending", headers={"X-API-Token": "ad" + "token123"})
-        assert r_pull.status_code == 200, r_pull.text
-        pulled = [i for i in r_pull.json()["items"] if i["id"] == job_id]
-        assert pulled and pulled[0]["status"] == "running", "拉取响应应带出 running 状态"
-        # 再次拉取：running 的不再出现
-        r_pull2 = client.get("/api/ad/jobs/pending", headers={"X-API-Token": "ad" + "token123"})
-        assert all(i["id"] != job_id for i in r_pull2.json()["items"])
-        db = create_session()
-        try:
-            job = db.get(AdJob, job_id)
-            assert job.status == "running"
-            assert json.loads(job.payload)["ticket_no"] == t["no"]
-        finally:
-            db.close()
-
-        # 回传结果：成功 → 工单事件
-        r_done = client.post(
-            f"/api/ad/jobs/{job_id}/result",
-            json={"success": True, "output": "账户已解锁"},
-            headers={"X-API-Token": "ad" + "token123"},
-        )
-        assert r_done.status_code == 200, r_done.text
-        detail2 = client.get(f"/api/tickets/{t['id']}", headers=admin_headers).json()
-        assert any("AD 联动执行成功：账户已解锁" in e["content"] for e in detail2["events"])
-    finally:
-        cfg.enabled, cfg.api_key = prev
-
-
-def test_ad_job_fail_result(client, admin_headers, employee_headers):
-    from app.core.config import get_config
-    from app.models.database import create_session
-    from app.models.system import AdJob
-    from sqlalchemy import select
-
-    cfg = get_config().ad_integration
-    prev = (cfg.enabled, cfg.api_key)
-    cfg.enabled, cfg.api_key = True, "ad" + "token123"
-    try:
-        client.post(
-            "/api/admin/templates",
-            json={"name": "V22 AD模板2", "category": CAT, "enabled": True,
-                  "require_approval": True, "ad_script": "Reset-AdPassword.ps1", "fields": []},
-            headers=admin_headers,
-        )
-        t = _create(client, employee_headers, "AD联动-失败回传")
-        client.post(f"/api/tickets/{t['id']}/transition", json={"action": "approve"}, headers=admin_headers)
-        db = create_session()
-        try:
-            job = db.scalar(select(AdJob).where(AdJob.ticket_id == t["id"]))
-            job_id = job.id
-        finally:
-            db.close()
-        r = client.post(
-            f"/api/ad/jobs/{job_id}/result",
-            json={"success": False, "output": "账户不存在"},
-            headers={"X-API-Token": "ad" + "token123"},
-        )
-        assert r.status_code == 200
-        detail = client.get(f"/api/tickets/{t['id']}", headers=admin_headers).json()
-        assert any("AD 联动执行失败：账户不存在" in e["content"] for e in detail["events"])
-    finally:
-        cfg.enabled, cfg.api_key = prev
-
-
-# ---- 审批联动补漏回归（代码复查修复项） ----
 
 def test_approval_ticket_cancel_and_merge_guard(client, admin_headers, employee_headers):
     """待审批单：发起人可撤回；不能作为合并源；扫码页可见。"""

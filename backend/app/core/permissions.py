@@ -14,8 +14,6 @@ from __future__ import annotations
 
 from fastapi import Depends, HTTPException
 
-from sqlalchemy.orm import Session
-
 from app.core.deps import get_current_user
 
 from app.models.user import User

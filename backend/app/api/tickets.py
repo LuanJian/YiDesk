@@ -2,9 +2,7 @@
 
 from __future__ import annotations
 
-from fastapi import Request, APIRouter, Body, Depends, HTTPException, Query
-
-from fastapi.concurrency import run_in_threadpool
+from fastapi import Request, APIRouter, Depends, HTTPException, Query
 
 from sqlalchemy import and_, func, or_, select
 
@@ -12,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.core.deps import get_current_user, get_optional_user, require_admin
 
-from app.models.database import create_session, get_db
+from app.models.database import get_db
 
 from app.models.ticket import (
 
@@ -42,8 +40,6 @@ from app.models.user import User
 
 from app.schemas.common import (
 
-    AssignIn,
-
     BatchAssignIn,
 
     BatchIdsIn,
@@ -52,39 +48,15 @@ from app.schemas.common import (
 
     RatingIn,
 
-    SlaSuspendIn,
-
-    TicketCommentIn,
-
     TicketCreate,
 
     TicketEditIn,
-
-    TicketTransitionIn,
 
 )
 
 from app.services import classify_service, notify_service, ticket_service
 
 router = APIRouter()
-
-def _page(items: list, page: int, page_size: int) -> dict:
-
-    total = len(items)
-
-    start = (page - 1) * page_size
-
-    return {
-
-        "items": [i.to_dict() for i in items[start : start + page_size]],
-
-        "total": total,
-
-        "page": page,
-
-        "page_size": page_size,
-
-    }
 
 def _page(items: list, page: int, page_size: int) -> dict:
 
@@ -532,6 +504,12 @@ async def create_ticket(
 
             urgency=body.urgency,
 
+            complexity_impact=body.complexity_impact,
+
+            complexity_depth=body.complexity_depth,
+
+            complexity_deps=body.complexity_deps,
+
         )
 
     except ticket_service.TransitionError as exc:
@@ -617,22 +595,6 @@ async def create_ticket(
                 ))
 
                 db.commit()
-
-        elif kw_rule and kw_rule.target_category and ticket.category != kw_rule.target_category:
-
-            db.add(TicketEvent(
-
-                ticket_id=ticket.id, actor_id=None, type=TicketEvent.TYPE_SYSTEM,
-
-                content=f"关键词命中改判分类：{ticket.category} → {kw_rule.target_category}（规则「{kw_rule.name}」）",
-
-            ))
-
-            ticket.category = kw_rule.target_category
-
-            db.commit()
-
-            db.refresh(ticket)
 
         # 扫码建单（位置码/设备码）默认派给现场运维（qr_ops_type，管理员/远程工程师可自行转入）；
 
@@ -1029,6 +991,12 @@ def edit_ticket(
             db, ticket=ticket, actor=user,
 
             title=body.title, description=body.description, priority=body.priority,
+
+            complexity_impact=body.complexity_impact,
+
+            complexity_depth=body.complexity_depth,
+
+            complexity_deps=body.complexity_deps,
 
         )
 

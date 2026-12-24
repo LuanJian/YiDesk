@@ -32,7 +32,7 @@ import shutil
 
 import zipfile
 
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timedelta
 
 from pathlib import Path
 
@@ -299,37 +299,41 @@ def _backup_json(db: Session, target: Path) -> Path:
     return target
 
 def _backup_csv(db: Session, target: Path) -> Path:
+    """工单 CSV 备份：列序与 export.HEADERS（16 列）严格一致。
 
-    from app.api.export import HEADERS
+    此前只写 10 列，导致「提出者」之后全部右移错位、满意度等列永远为空。
+    """
+
+    from app.api.export import CHANNEL_LABELS, HEADERS
+    from app.models.ticket import PRIORITY_LABELS, STATUS_LABELS, Rating
 
     tickets = list(db.scalars(select(Ticket)).all())
-
-    from app.models.ticket import Rating
 
     ratings = {r.ticket_id: r.stars for r in db.scalars(select(Rating)).all()}
 
     buf = io.StringIO()
-
     writer = csv.writer(buf)
-
     writer.writerow(HEADERS)
 
     for t in tickets:
-
+        resolve_minutes = ""
+        if t.resolved_at and t.created_at:
+            resolve_minutes = round((t.resolved_at - t.created_at).total_seconds() / 60)
+        resp_breach = "是" if t.sla_response_deadline and t.first_responded_at and t.first_responded_at > t.sla_response_deadline else "否"
+        res_breach = "是" if t.sla_resolve_deadline and t.resolved_at and t.resolved_at > t.sla_resolve_deadline else "否"
         writer.writerow([
-
-            t.no, t.title, t.category, t.priority, t.status,
-
+            t.no, t.title, t.category, PRIORITY_LABELS.get(t.priority, t.priority),
+            STATUS_LABELS.get(t.status, t.status),
             (t.creator.name or t.creator.username) if t.creator else "",
-
+            (t.requester.name or t.requester.username) if t.requester else "",
             (t.assignee.name or t.assignee.username) if t.assignee else "",
-
-            t.channel, _fmt_dt(t.created_at), _fmt_dt(t.first_responded_at), _fmt_dt(t.resolved_at),
-
+            CHANNEL_LABELS.get(t.channel, t.channel),
+            _fmt_dt(t.created_at), _fmt_dt(t.first_responded_at), _fmt_dt(t.resolved_at),
+            resolve_minutes, resp_breach, res_breach,
+            f"{ratings[t.id]}星" if t.id in ratings else "",
         ])
 
     target.write_bytes(b"\xef\xbb\xbf" + buf.getvalue().encode("utf-8"))
-
     return target
 
 def _fmt_dt(dt) -> str:

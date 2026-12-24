@@ -6,8 +6,6 @@ import logging
 
 import socket
 
-from datetime import timedelta
-
 from sqlalchemy import select
 
 from sqlalchemy.orm import Session
@@ -69,8 +67,6 @@ def scan_license_alerts(db: Session) -> list[str]:
     if not staff:
 
         return logs
-
-    today = utcnow().date()
 
     licenses = list(db.scalars(select(SoftwareLicense).where(SoftwareLicense.enabled.is_(True))))
 
@@ -354,7 +350,8 @@ def compliance_summary(db: Session) -> dict:
 
                     "asset_tag": a.asset_tag if a else "",
 
-                    "asset_name": a.name if a else "",
+                    # 名称字段已从设备管理移除，这里给「品牌 型号」供合规表展示
+                    "asset_name": " ".join(p for p in ((a.vendor or ""), (a.model or "")) if p) if a else "",
 
                     "item_name": item.name,
 

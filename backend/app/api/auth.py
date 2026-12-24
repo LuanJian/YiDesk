@@ -16,8 +16,6 @@ from app.core.config import get_config
 
 from app.core.security import create_access_token, hash_password, verify_password
 
-from app.services import notify_service
-
 from app.models.database import get_db
 
 from app.models.user import User

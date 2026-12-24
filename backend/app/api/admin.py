@@ -4,8 +4,6 @@ from __future__ import annotations
 
 import json
 
-import yaml
-
 from fastapi import APIRouter, Depends, HTTPException
 
 from pydantic import BaseModel
@@ -22,13 +20,27 @@ from app.core.deps import require_admin, require_staff
 
 from app.models.database import get_db
 
-from app.models.system import DispatchRule, DutyRule, OutboxMessage, SlaRule, TicketTemplate, WEEKDAY_LABELS
+from app.models.system import (
+    DispatchRule,
+    DutyRule,
+    OutboxMessage,
+    SlaRule,
+    SlaTemplate,
+    TicketTemplate,
+    WEEKDAY_LABELS,
+)
 
-from app.models.ticket import PRIORITIES, Ticket
+from app.models.ticket import (
+    COMPLEXITY_BAND_LABELS,
+    COMPLEXITY_BANDS,
+    COMPLEXITY_DIMENSIONS,
+    PRIORITIES,
+    Ticket,
+)
 
 from app.models.user import User
 
-from app.schemas.common import RuleIdsIn, SlaRuleIn, TemplateIn
+from app.schemas.common import RuleIdsIn, SlaRuleIn, SlaTemplateIn, TemplateIn
 
 router = APIRouter()
 
@@ -39,12 +51,6 @@ def system_info(db: Session = Depends(get_db), _: User = Depends(require_admin))
     cfg = get_config()
 
     ticket_count = db.scalar(select(Ticket.id).order_by(Ticket.id.desc()).limit(1))
-
-    outbox = {
-
-        "pending": db.scalar(select(OutboxMessage.id).where(OutboxMessage.status == "pending").limit(1)) is not None,
-
-    }
 
     pending_count = len(list(db.scalars(select(OutboxMessage.id).where(OutboxMessage.status == OutboxMessage.STATUS_PENDING))))
 
@@ -59,6 +65,16 @@ def system_info(db: Session = Depends(get_db), _: User = Depends(require_admin))
         "database_url": cfg.resolved_database_url().split("///")[-1],
 
         "categories": cfg.categories,
+
+        # 复杂度评估字典：前端渲染下拉、工单详情展示用
+        "complexity_dimensions": COMPLEXITY_DIMENSIONS,
+
+        "complexity_bands": [
+            {"value": b, "label": COMPLEXITY_BAND_LABELS[b]} for b in COMPLEXITY_BANDS
+        ],
+
+        # 强制 7×24 计时的分类白名单（config.yaml: sla.force_natural_categories）
+        "force_natural_categories": cfg.sla.force_natural_categories,
 
         "channels": _channel_cards(),
 
@@ -144,6 +160,103 @@ def update_sla_rules(rules: list[SlaRuleIn], db: Session = Depends(get_db), _: U
 
     return {"ok": True}
 
+# ---- SLA 模板（复杂度矩阵）：复杂度档位 × 优先级 → 时限 + 计时制 + 里程碑 ----
+
+@router.get("/sla-templates")
+
+def list_sla_templates(db: Session = Depends(get_db), _: User = Depends(require_staff)):
+
+    rows = list(db.scalars(select(SlaTemplate).order_by(SlaTemplate.sort, SlaTemplate.id)).all())
+
+    return {"items": [r.to_dict() for r in rows]}
+
+
+@router.put("/sla-templates")
+
+def update_sla_templates(templates: list[SlaTemplateIn], db: Session = Depends(get_db), _: User = Depends(require_admin)):
+
+    """整表覆盖式保存：按 id 更新已有模板，无 id 的新建，请求中缺失的删除。"""
+
+    from app.models.ticket import COMPLEXITY_BANDS
+
+    for t in templates:
+
+        if t.complexity_band and t.complexity_band not in COMPLEXITY_BANDS:
+
+            raise HTTPException(status_code=400, detail=f"无效的复杂度档位: {t.complexity_band}")
+
+        if t.priority and t.priority not in PRIORITIES:
+
+            raise HTTPException(status_code=400, detail=f"无效的优先级: {t.priority}")
+
+        if (t.calendar_mode or "business") not in ("business", "natural"):
+
+            raise HTTPException(status_code=400, detail=f"无效的计时制: {t.calendar_mode}")
+
+    keep: set[int] = set()
+
+    for idx, t in enumerate(templates):
+
+        sort = t.sort if t.sort is not None else (idx + 1) * 10
+
+        if t.id:
+
+            row = db.get(SlaTemplate, t.id)
+
+            if not row:
+
+                raise HTTPException(status_code=404, detail=f"模板不存在: {t.id}")
+
+        else:
+
+            row = SlaTemplate()
+
+            db.add(row)
+
+        # 先赋值再 flush：新建行此时 name/时限都还是 None，直接 flush 会撞 NOT NULL 约束
+        row.name = t.name.strip()
+
+        row.complexity_band = t.complexity_band or ""
+
+        row.priority = t.priority or ""
+
+        row.response_minutes = t.response_minutes
+
+        row.resolve_minutes = t.resolve_minutes
+
+        row.calendar_mode = t.calendar_mode or "business"
+
+        row.milestone_minutes = max(0, t.milestone_minutes or 0)
+
+        row.escalate_to = t.escalate_to or "admin"
+
+        # 标签映射：分类列表存成逗号分隔串（空列表 = 不按分类匹配）
+        row.match_categories = ",".join(c.strip() for c in (t.match_categories or []) if c.strip())
+
+        row.sort = sort
+
+        row.enabled = t.enabled
+
+        # 新建行在这里 flush 才能拿到自增 id；已有行 id 本来就有。
+        # keep 必须收齐所有存活 id —— 收尾会删掉「不在 keep 里」的行，
+        # 新行若因 id=None 漏收，会被当场删掉（此前「新增模板保存后消失」的根因）
+        db.flush()
+
+        keep.add(row.id)
+
+    db.flush()
+
+    for row in db.scalars(select(SlaTemplate)).all():
+
+        if row.id not in keep:
+
+            db.delete(row)
+
+    db.commit()
+
+    return {"ok": True}
+
+
 # ---- 智能分派规则 ----
 
 @router.get("/dispatch-rules")
@@ -177,20 +290,6 @@ def upsert_dispatch_rule(body: RuleIdsIn, db: Session = Depends(get_db), _: User
         db.add(DispatchRule(category=body.category.strip(), engineer_ids=json.dumps(body.engineer_ids), enabled=body.enabled))
 
     db.commit()
-
-    return {"ok": True}
-
-@router.delete("/dispatch-rules/{rule_id}")
-
-def delete_dispatch_rule(rule_id: int, db: Session = Depends(get_db), _: User = Depends(require_admin)):
-
-    rule = db.get(DispatchRule, rule_id)
-
-    if rule:
-
-        db.delete(rule)
-
-        db.commit()
 
     return {"ok": True}
 
@@ -268,9 +367,13 @@ def create_template(body: TemplateIn, db: Session = Depends(get_db), _: User = D
 
         require_approval=body.require_approval,
 
-        ad_script=body.ad_script.strip(),
-
         estimated_minutes=body.estimated_minutes,
+
+        complexity_impact=body.complexity_impact,
+
+        complexity_depth=body.complexity_depth,
+
+        complexity_deps=body.complexity_deps,
 
     )
 
@@ -306,9 +409,13 @@ def update_template(template_id: int, body: TemplateIn, db: Session = Depends(ge
 
     t.require_approval = body.require_approval
 
-    t.ad_script = body.ad_script.strip()
-
     t.estimated_minutes = body.estimated_minutes
+
+    t.complexity_impact = body.complexity_impact
+
+    t.complexity_depth = body.complexity_depth
+
+    t.complexity_deps = body.complexity_deps
 
     db.commit()
 
@@ -365,8 +472,6 @@ def _validate_template(body: TemplateIn) -> None:
         seen.add(f.key)
 
 # ---- 邮件推送配置（仅管理员） ----
-
-import os as _os
 
 import smtplib
 

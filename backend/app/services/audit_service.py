@@ -8,7 +8,7 @@
 
 from __future__ import annotations
 
-from collections import Counter, defaultdict
+from collections import Counter
 
 from datetime import datetime, timezone
 
@@ -20,7 +20,7 @@ from app.models.login_log import LoginLog
 
 from app.models.ticket import TicketEvent
 
-from app.models.user import User, iso_z, utcnow
+from app.models.user import iso_z
 
 AUDIT_TYPES = {
 

@@ -6,8 +6,6 @@
 
 - /api/open/tickets：X-API-Key 鉴权的只读工单拉取（ITSM/CRM 对接）
 
-- /api/ad/jobs：AD 联动任务的域内代理拉取/回传（X-API-Token）
-
 """
 
 from __future__ import annotations
@@ -20,11 +18,9 @@ from sqlalchemy import select
 
 from sqlalchemy.orm import Session
 
-from app.core.deps import get_current_user, require_admin
+from app.core.deps import require_admin
 
 from app.models.database import get_db
-
-from app.models.system import AdJob
 
 from app.models.ticket import STATUS_LABELS, Ticket
 
@@ -32,15 +28,13 @@ from app.models.user import User
 
 from app.models.webhook import ApiKey, WebhookDelivery, WebhookSubscription
 
-from app.schemas.common import AdJobResultIn, ApiKeyIn, WebhookIn, WebhookUpdateIn
+from app.schemas.common import ApiKeyIn, WebhookIn, WebhookUpdateIn
 
-from app.services import ad_service, webhook_service
+from app.services import webhook_service
 
 router = APIRouter()        # 挂载 /api/webhooks
 
 open_router = APIRouter()   # 挂载 /api/open
-
-ad_router = APIRouter()     # 挂载 /api/ad
 
 # ---- Webhook 订阅管理（admin） ----
 
@@ -295,45 +289,3 @@ def open_tickets(
         ]
 
     }
-
-# ---- AD 联动任务（X-API-Token，域内代理机调用） ----
-
-@ad_router.get("/jobs/pending")
-
-def ad_pending_jobs(x_api_token: str = Header(default=""), db: Session = Depends(get_db)):
-
-    if not ad_service.verify_agent_token(x_api_token):
-
-        raise HTTPException(status_code=401, detail="无效的代理令牌")
-
-    jobs = ad_service.pending_jobs(db)
-
-    return {"items": [j.to_dict() for j in jobs]}
-
-@ad_router.post("/jobs/{job_id}/result")
-
-def ad_job_result(
-
-    job_id: int,
-
-    body: AdJobResultIn,
-
-    x_api_token: str = Header(default=""),
-
-    db: Session = Depends(get_db),
-
-):
-
-    if not ad_service.verify_agent_token(x_api_token):
-
-        raise HTTPException(status_code=401, detail="无效的代理令牌")
-
-    job = db.get(AdJob, job_id)
-
-    if not job:
-
-        raise HTTPException(status_code=404, detail="任务不存在")
-
-    ad_service.record_result(db, job=job, success=body.success, output=body.output)
-
-    return {"ok": True}

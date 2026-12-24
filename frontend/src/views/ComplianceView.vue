@@ -74,7 +74,8 @@
 
             <el-table-column prop="asset_tag" label="终端" min-width="110" />
 
-            <el-table-column v-if="!isMobile" prop="asset_name" label="名称" min-width="120" show-overflow-tooltip class-name="col-sm-hide" />
+            <!-- 名称字段已从设备管理移除，此处展示「品牌 型号」 -->
+            <el-table-column v-if="!isMobile" prop="asset_name" label="品牌型号" min-width="130" show-overflow-tooltip class-name="col-sm-hide" />
 
             <el-table-column prop="item_name" label="巡检项" :min-width="isMobile ? 130 : 170" show-overflow-tooltip />
 
@@ -136,6 +137,8 @@
         <div style="display: flex; align-items: center; gap: 10px">
 
           <b>巡检项配置</b>
+
+          <div style="flex: 1" />
 
           <el-button size="small" type="primary" plain @click="openItem(null)"><el-icon><Plus /></el-icon>&nbsp;新增巡检项</el-button>
 
@@ -201,7 +204,19 @@
 
     <el-card shadow="never" class="block">
 
-      <template #header><b>巡检项合规率</b></template>
+      <template #header>
+
+        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
+
+          <b>巡检项合规率</b>
+
+          <div style="flex: 1" />
+
+          <el-button size="small" type="primary" plain @click="openManual()"><el-icon><Plus /></el-icon>&nbsp;手工登记</el-button>
+
+        </div>
+
+      </template>
 
       <div class="compliance-panel">
 
@@ -253,7 +268,7 @@
 
     <!-- 巡检项编辑弹窗（管理员） -->
 
-    <el-dialog v-model="itemVisible" :title="itemForm.id ? '编辑巡检项' : '新增巡检项'" width="520px">
+    <el-dialog v-model="itemVisible" :title="itemForm.id ? '编辑巡检项' : '新增巡检项'" width="560px">
 
       <el-form label-width="80px">
 
@@ -326,6 +341,97 @@ type="warning" :closable="false" show-icon class="agent-tip"
 
     </el-card>
 
+    <!-- 巡检批次历史（此前只有创建入口，看不到历史记录） -->
+
+    <el-card shadow="never" class="block">
+
+      <template #header><b>巡检批次历史</b></template>
+
+      <el-table :data="scans" size="small" stripe empty-text="暂无巡检批次">
+
+        <el-table-column prop="name" label="批次名" min-width="160" show-overflow-tooltip />
+
+        <el-table-column v-if="!isMobile" prop="scope_note" label="范围说明" min-width="180" show-overflow-tooltip />
+
+        <el-table-column label="创建时间" :min-width="isMobile ? 130 : 160">
+
+          <template #default="{ row }">{{ formatDateTime(row.created_at) }}</template>
+
+        </el-table-column>
+
+      </el-table>
+
+    </el-card>
+
+    <!-- 手工登记弹窗：人工项（method=manual）的检查记录入口 -->
+
+    <el-dialog v-model="manualVisible" title="手工登记巡检结果" width="560px">
+
+      <el-form label-width="80px">
+
+        <el-form-item label="终端" required>
+
+          <el-select v-model="manualForm.asset_id" filterable placeholder="按编号 / 品牌 / 型号检索" style="width: 100%">
+
+            <!-- label 由后端统一拼为「资产编号 + 品牌 + 型号」（名称字段已从设备管理移除） -->
+            <el-option v-for="a in assetOptions" :key="a.id" :label="a.label || a.asset_tag" :value="a.id" />
+
+          </el-select>
+
+        </el-form-item>
+
+        <el-form-item label="巡检项" required>
+
+          <el-select v-model="manualForm.item_id" filterable placeholder="选择巡检项" style="width: 100%">
+
+            <el-option v-for="i in items.filter(x => x.enabled !== false)" :key="i.id" :label="`${i.name}（${i.method === 'agent' ? '代理' : '人工'}）`" :value="i.id" />
+
+          </el-select>
+
+        </el-form-item>
+
+        <el-form-item label="结果" required>
+
+          <el-radio-group v-model="manualForm.result">
+
+            <el-radio-button value="合规">合规</el-radio-button>
+
+            <el-radio-button value="不合规">不合规</el-radio-button>
+
+            <el-radio-button value="未检">未检</el-radio-button>
+
+          </el-radio-group>
+
+        </el-form-item>
+
+        <el-form-item label="备注">
+
+          <el-input v-model="manualForm.detail" type="textarea" :rows="2" placeholder="如：现场检查补录" />
+
+        </el-form-item>
+
+        <el-form-item label="所属批次">
+
+          <el-select v-model="manualForm.scan_id" clearable placeholder="可选，归档到已有批次" style="width: 100%">
+
+            <el-option v-for="s in scans" :key="s.id" :label="s.name" :value="s.id" />
+
+          </el-select>
+
+        </el-form-item>
+
+      </el-form>
+
+      <template #footer>
+
+        <el-button @click="manualVisible = false">取消</el-button>
+
+        <el-button type="primary" :loading="manualSaving" @click="saveManual">提交</el-button>
+
+      </template>
+
+    </el-dialog>
+
     <!-- 巡检批次弹窗 -->
 
     <el-dialog v-model="scanVisible" title="发起巡检批次" width="480px">
@@ -370,6 +476,7 @@ import { del, get, patch, post } from '@/api/http'
 
 import { useAuthStore } from '@/stores/auth'
 import { isMobile } from '@/utils/device'
+import { formatDateTime } from '@/utils/format'
 
 const auth = useAuthStore()
 
@@ -395,7 +502,9 @@ const rateColor = computed(() => {
 
 onMounted(() => {
   load()
-  if (auth.isAdmin) loadItems()
+  loadItems()
+  loadScans()
+  loadAssetOptions()
 })
 
 async function load() {
@@ -485,6 +594,60 @@ async function loadItems() {
     ElMessage.error(e.message)
 
   }
+
+}
+
+// ---- 手工登记与批次历史 ----
+
+const manualVisible = ref(false)
+
+const manualSaving = ref(false)
+
+const assetOptions = ref<any[]>([])
+
+const scans = ref<any[]>([])
+
+const manualForm = reactive({ asset_id: null as number | null, item_id: null as number | null, result: '合规', detail: '', scan_id: null as number | null })
+
+async function loadScans() {
+
+  try { scans.value = (await get('/api/compliance/scans')).items } catch { /* 历史加载失败不阻塞主流程 */ }
+
+}
+
+async function loadAssetOptions() {
+
+  try { assetOptions.value = (await get('/api/assets/options')).items } catch { /* 同上 */ }
+
+}
+
+function openManual() {
+
+  Object.assign(manualForm, { asset_id: null, item_id: null, result: '合规', detail: '', scan_id: null })
+
+  manualVisible.value = true
+
+}
+
+async function saveManual() {
+
+  if (!manualForm.asset_id) return ElMessage.warning('请选择终端')
+
+  if (!manualForm.item_id) return ElMessage.warning('请选择巡检项')
+
+  manualSaving.value = true
+
+  try {
+
+    await post('/api/compliance/records/manual', { ...manualForm })
+
+    ElMessage.success('巡检结果已登记')
+
+    manualVisible.value = false
+
+    await load()
+
+  } catch (e: any) { ElMessage.error(e.message) } finally { manualSaving.value = false }
 
 }
 

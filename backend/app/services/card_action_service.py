@@ -20,8 +20,6 @@ from app.core.deps import find_user_by_platform
 
 from app.models.ticket import Ticket
 
-from app.models.user import User
-
 from app.services import ticket_service
 
 logger = logging.getLogger("card_action")

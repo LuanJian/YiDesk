@@ -103,10 +103,18 @@ pushplus:
 # SLA 时限（分钟）：此处为首启默认值，之后在管理台「系统设置-SLA 规则」调整
 # ---------------------------------------------------------------------
 sla:
-  low:    { response_minutes: 480, resolve_minutes: 2880 }
-  medium: { response_minutes: 120, resolve_minutes: 960 }
-  high:   { response_minutes: 30,  resolve_minutes: 240 }
-  urgent: { response_minutes: 10,  resolve_minutes: 60 }
+  # 五档优先级兜底时限（P4→P0）。实际时限由「SLA 模板」（复杂度矩阵）决定，
+  # 这里仅在 sla_templates 表为空时使用；模板可在「系统设置 → 智能分派 → SLA 模板」调整。
+  low:      { response_minutes: 480, resolve_minutes: 2880 }
+  medium:   { response_minutes: 120, resolve_minutes: 960 }
+  high:     { response_minutes: 30,  resolve_minutes: 240 }
+  urgent:   { response_minutes: 10,  resolve_minutes: 60 }
+  critical: { response_minutes: 10,  resolve_minutes: 120 }   # P0 阻断
+
+  # 分类白名单：这些分类的工单一律强制 7×24 连续计时（阻断性故障）。
+  # 留空则只靠「优先级=阻断 或 影响范围=全公司」判定。
+  force_natural_categories: []
+
   # 工作日历（可选）：enabled=true 时 SLA 按工作时间推进；workdays 0=周一…6=周日
   work_hours:
     enabled: false
@@ -185,11 +193,44 @@ alerts:
   auto_close_on_resolve: true
 
 # ---------------------------------------------------------------------
-# AD 域操作联动：审批通过 → 生成任务 → 域内代理机（AdJobRunner.ps1）执行
-#   enabled 开启后模板可配 AD 脚本；api_key 为代理机拉取/回传令牌
-#   （留空复用 compliance.agent_api_key）
+# 邮件推送（SMTP）：工单通知 / 评价邀请等经邮件发出
+#   port 465 为 SSL 直连（use_tls: true）；587 走 STARTTLS
+#   from_addr 留空取 username
 # ---------------------------------------------------------------------
-ad_integration:
+mail:
   enabled: false
-  api_key: ""
-  timeout_seconds: 600
+  smtp_host: ""
+  smtp_port: 465
+  username: ""
+  password: ""
+  use_tls: true
+  from_addr: ""
+
+# ---------------------------------------------------------------------
+# 每日日报：定时把当天的工单概况推送给 IT 团队
+#   time 为每日推送时刻 HH:MM；dingtalk_group_webhook 可选（群机器人，仅放行 oapi.dingtalk.com）
+# ---------------------------------------------------------------------
+report:
+  enabled: false
+  time: "09:00"
+  dingtalk_group_webhook: ""
+
+# ---------------------------------------------------------------------
+# AD 域认证（登录时本地口令失败则回退 LDAP 绑定）
+#   server 如 ldap://dc.company.com 或 ldaps://；base_dn 搜索基；domain 为 NETBIOS 域名
+#   首次 AD 登录成功会按域账号自动建员工号
+# ---------------------------------------------------------------------
+ad_auth:
+  enabled: false
+  server: ""
+  base_dn: ""
+  domain: ""
+
+# ---------------------------------------------------------------------
+# 优先级矩阵：影响范围 × 紧急程度 → 自动计算优先级（覆盖手选值）
+#   取值 low / medium / high / urgent
+# ---------------------------------------------------------------------
+priority_matrix:
+  company: { critical: urgent, high: urgent, normal: high, low: medium }
+  department: { critical: urgent, high: high, normal: medium, low: low }
+  individual: { critical: high, high: medium, normal: medium, low: low }

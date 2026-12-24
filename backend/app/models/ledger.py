@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import json
-
 from datetime import date, datetime
 
 from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, String, Text
@@ -159,6 +157,14 @@ class NetworkDevice(Base):
     expire_date: Mapped[str | None] = mapped_column(String(10), nullable=True)
 
     notes: Mapped[str] = mapped_column(Text, default="")
+
+    def display_label(self) -> str:
+
+        """设备标识：名称字段已移除，统一用「资产编号 + 品牌 + 型号」（通知、审计、下拉共用）。"""
+
+        parts = [self.asset_tag or "", self.vendor or "", self.model or ""]
+
+        return " ".join(p for p in parts if p)
 
     def to_dict(self) -> dict:
 
