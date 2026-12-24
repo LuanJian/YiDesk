@@ -380,15 +380,45 @@
 
             <el-button v-if="auth.isStaff && isOpen" plain @click="openMergeSearch">搜索合并</el-button>
 
+            <!-- 催单：发起人（或管理员）对未结工单催办，后端 30 分钟频控；比「加急」轻，排在前面 -->
+            <el-button v-if="canUrge && !ticket.sla_suspended" type="warning" plain :loading="urging" @click="urge">催单</el-button>
+
             <el-button v-if="canUrge && !ticket.sla_suspended" type="danger" plain @click="escalate">加急</el-button>
 
             <el-button v-if="canEdit" plain @click="openEdit">编辑</el-button>
 
-            <el-button v-if="auth.isStaff && isOpen" plain @click="ticket.sla_suspended ? slaResume() : slaSuspend()">
+            <!-- SLA 暂停：一个下拉覆盖两种语义——「等待外部输入」标记原因并自动挂起，恢复时一并清除标记 -->
+            <el-dropdown v-if="auth.isStaff && isOpen" trigger="click" @command="onSlaCommand">
 
-              {{ ticket.sla_suspended ? '恢复 SLA' : '挂起 SLA' }}
+              <el-button plain :loading="slaBusy">
 
-            </el-button>
+                <el-icon style="margin-right: 4px"><VideoPause /></el-icon>{{ slaPauseLabel }}
+
+              </el-button>
+
+              <template #dropdown>
+
+                <el-dropdown-menu>
+
+                  <template v-if="!ticket.sla_suspended">
+
+                    <el-dropdown-item command="suspend">仅挂起（不标记原因）</el-dropdown-item>
+
+                    <el-dropdown-item v-for="(label, key) in WAITING_REASONS" :key="key" :command="`wait:${key}`">
+
+                      等待外部输入 · {{ label }}
+
+                    </el-dropdown-item>
+
+                  </template>
+
+                  <el-dropdown-item v-else command="resume">恢复 SLA 计时</el-dropdown-item>
+
+                </el-dropdown-menu>
+
+              </template>
+
+            </el-dropdown>
 
             <el-button v-if="ticket.available_actions?.includes('approve')" type="success" @click="doApprove">审批通过</el-button>
 
@@ -486,7 +516,7 @@
 
     <!-- 沉淀知识库弹窗 -->
 
-    <el-dialog v-model="sinkVisible" title="沉淀为知识库文章" width="640px">
+    <el-dialog v-model="sinkVisible" title="沉淀为知识库文章" width="720px">
 
       <el-form label-width="60px">
 
@@ -891,41 +921,106 @@ async function toggleFollow() {
 
 }
 
-async function slaSuspend() {
+// 「等待外部输入」原因（与后端 ticket_service.WAITING_REASONS 同口径）
+const WAITING_REASONS: Record<string, string> = {
+  vendor: '等厂商',
+  customer: '等客户补充',
+  approval: '等审批',
+}
 
-  try {
+const slaBusy = ref(false)
 
-    const { value } = await ElMessageBox.prompt('挂起原因（可选，如：等厂商配件）', '挂起 SLA', {
+// 按钮文案：已标记等待时显示具体原因，否则显示「暂停 SLA」
+const slaPauseLabel = computed(() => {
+  if (!ticket.value?.sla_suspended) return '暂停 SLA'
+  const reason = ticket.value.waiting_reason
+  return reason ? `等待中 · ${WAITING_REASONS[reason] || reason}` : '恢复 SLA'
+})
 
-      inputPlaceholder: '原因（可留空）', inputValue: '',
+async function onSlaCommand(cmd: string) {
 
-      confirmButtonText: '挂起', cancelButtonText: '取消',
+  if (slaBusy.value) return
 
-    })
+  // 恢复：若当前是「等待外部输入」状态，走 waiting-clear 一并清标记
+  if (cmd === 'resume') {
 
-    ticket.value = await post(`/api/tickets/${ticketId}/sla-suspend`, { note: value || '' })
+    slaBusy.value = true
 
-    ElMessage.success('SLA 已挂起，计时暂停')
+    try {
 
-  } catch (e: any) {
+      const url = ticket.value?.waiting_external
+        ? `/api/tickets/${ticketId}/waiting-clear`
+        : `/api/tickets/${ticketId}/sla-resume`
 
-    if (e !== 'cancel' && e?.message) ElMessage.error(e.message)
+      ticket.value = await post(url)
+
+      ElMessage.success('SLA 已恢复计时')
+
+    } catch (e: any) {
+
+      ElMessage.error(e.message)
+
+    } finally {
+
+      slaBusy.value = false
+
+    }
+
+    return
 
   }
 
-}
+  // 普通挂起：可选填原因，但不标记「等待外部输入」
+  if (cmd === 'suspend') {
 
-async function slaResume() {
+    try {
 
-  try {
+      const { value } = await ElMessageBox.prompt('挂起原因（可选，如：等厂商配件）', '挂起 SLA', {
 
-    ticket.value = await post(`/api/tickets/${ticketId}/sla-resume`)
+        inputPlaceholder: '原因（可留空）', inputValue: '',
 
-    ElMessage.success('SLA 已恢复计时')
+        confirmButtonText: '挂起', cancelButtonText: '取消',
 
-  } catch (e: any) {
+      })
 
-    ElMessage.error(e.message)
+      ticket.value = await post(`/api/tickets/${ticketId}/sla-suspend`, { note: value || '' })
+
+      ElMessage.success('SLA 已挂起，计时暂停')
+
+    } catch (e: any) {
+
+      if (e !== 'cancel' && e?.message) ElMessage.error(e.message)
+
+    }
+
+    return
+
+  }
+
+  // 等待外部输入：标记原因并自动挂起
+  if (cmd.startsWith('wait:')) {
+
+    const reason = cmd.slice(5)
+
+    try {
+
+      const { value } = await ElMessageBox.prompt(
+        `${WAITING_REASONS[reason] || '等待外部输入'}——补充说明（可选）`,
+        '标记等待外部输入', {
+          inputPlaceholder: '如：HP 工程师 3 天内上门', inputValue: '',
+          confirmButtonText: '标记并挂起', cancelButtonText: '取消',
+        },
+      )
+
+      ticket.value = await post(`/api/tickets/${ticketId}/waiting`, { reason, note: value || '' })
+
+      ElMessage.success(`已标记「${WAITING_REASONS[reason] || '等待外部输入'}」，SLA 计时暂停`)
+
+    } catch (e: any) {
+
+      if (e !== 'cancel' && e?.message) ElMessage.error(e.message)
+
+    }
 
   }
 
@@ -1036,6 +1131,35 @@ const canUrge = computed(
     (ticket.value.creator?.id === auth.user.id || auth.isAdmin)
 
 )
+
+// 催单：发起人对未结工单催办（后端 30 分钟频控，超频返回 400）；成功后刷新详情让催办事件出现在时间线
+const urging = ref(false)
+
+async function urge() {
+
+  if (!ticket.value || urging.value) return
+
+  urging.value = true
+
+  try {
+
+    await post(`/api/tickets/${ticket.value.id}/urge`)
+
+    ElMessage.success('已催办：已通知处理人（30 分钟内不可重复催单）')
+
+    await load()
+
+  } catch (e: any) {
+
+    ElMessage.error(e.message)
+
+  } finally {
+
+    urging.value = false
+
+  }
+
+}
 
 // 加急：与 QrView 的加急同一接口；成功后重新加载详情，加急事件才会出现在处理记录里
 
@@ -1673,8 +1797,6 @@ function priorityType(p: string) {
 .op-card .actions { margin-top: 0; }
 
 .op-card :deep(.el-button) { margin-left: 0; }
-
-.actions-col .follower-hint { width: 100%; }
 
 .follower-hint { color: #909399; font-size: 12px; margin-left: 4px; }
 

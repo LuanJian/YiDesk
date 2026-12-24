@@ -128,6 +128,16 @@
 
     </el-row>
 
+    <!-- 复发率：本区间新建工单里「7 天内同人同分类再次开单」的比例（与重开率不同，是新开单） -->
+    <div v-if="d.recurrence" class="recurrence-bar">
+      <el-icon><RefreshRight /></el-icon>
+      <span class="rec-label">复发率</span>
+      <b :style="rateStyle(d.recurrence.rate)">{{ d.recurrence.rate != null ? d.recurrence.rate + '%' : '—' }}</b>
+      <span class="muted">
+        {{ d.recurrence.recurred }} / {{ d.recurrence.total }} 单为 7 天内同人同分类重复报修（问题可能没真正解决）
+      </span>
+    </div>
+
     <!-- 高频问题 Top 放左（宽=分类占比 span8）、趋势放右（宽=优先级+满意度 span16） -->
 
     <el-row :gutter="10">
@@ -205,6 +215,32 @@
       <template #header><b>处理人员明细</b></template>
 
       <el-table :data="d.engineers || []" size="small" stripe>
+
+        <!-- 展开行：分层考核。简单档达标率高不代表复杂档也高，展开才看得出「只会处理简单单」 -->
+        <el-table-column type="expand" width="36">
+          <template #default="{ row }">
+            <div class="tier-wrap">
+              <div v-if="!row.tiers?.length" class="muted">该处理人在本区间无已解决工单</div>
+              <el-table v-else :data="row.tiers" size="small" class="tier-table">
+                <el-table-column prop="band_label" label="复杂度档位" width="110" />
+                <el-table-column prop="resolved" label="解决数" width="90" />
+                <el-table-column label="响应达标" width="110">
+                  <template #default="{ row: t }">
+                    <span :style="rateStyle(t.response_sla_rate)">{{ t.response_sla_rate != null ? t.response_sla_rate + '%' : '-' }}</span>
+                  </template>
+                </el-table-column>
+                <el-table-column label="解决达标" width="110">
+                  <template #default="{ row: t }">
+                    <span :style="rateStyle(t.resolution_sla_rate)">{{ t.resolution_sla_rate != null ? t.resolution_sla_rate + '%' : '-' }}</span>
+                  </template>
+                </el-table-column>
+                <el-table-column label="重开率" width="100">
+                  <template #default="{ row: t }">{{ t.reopen_rate != null ? t.reopen_rate + '%' : '-' }}</template>
+                </el-table-column>
+              </el-table>
+            </div>
+          </template>
+        </el-table-column>
 
         <el-table-column prop="name" label="处理人" width="110" fixed />
 
@@ -429,6 +465,9 @@ const CARDS = [
 
   { key: 'rating_avg', label: '平均满意度', unit: ' ★' },
 
+  // 里程碑达成率：仅统计配了里程碑且已判定的工单；无样本时显示 -
+  { key: 'milestone_rate', label: '里程碑达成率', unit: '%' },
+
 ]
 
 //  快照条合并：部分卡片副行展示全量口径信息（累计/状态分布/历史满意度）
@@ -481,6 +520,14 @@ function changeClass(c: any) {
 
   return c > 0 ? 'up' : 'down'
 
+}
+
+/** 达标率着色：<70% 红、<90% 橙、其余默认色（与 SLA 预警语义一致，一眼看出哪个档位拖后腿） */
+function rateStyle(v: any) {
+  if (v === null || v === undefined) return {}
+  if (v < 70) return { color: '#f56c6c', fontWeight: 600 }
+  if (v < 90) return { color: '#e6a23c', fontWeight: 600 }
+  return {}
 }
 
 /** 默认区间：近 30 天（本地日期） */
@@ -899,6 +946,20 @@ onBeforeUnmount(() => {
 
 .metric-unit { font-size: 12px; color: #909399; font-weight: 400; }
 
+/* 处理人明细的展开行：分层考核子表缩进一级，与主表区分 */
+.tier-wrap { padding: 6px 12px 10px 46px; }
+.tier-table { background: #fafbfc; border-radius: 6px; }
+
+/* 复发率提示条：指标卡下方一条，比单独占一张卡更省纵向空间 */
+.recurrence-bar {
+  display: flex; align-items: center; gap: 8px;
+  margin: -4px 0 12px; padding: 9px 14px;
+  background: #fff; border: 1px solid #e6e8ee; border-radius: 8px;
+  font-size: 13px;
+}
+.recurrence-bar .rec-label { color: #5a6478; }
+.recurrence-bar b { font-size: 15px; }
+
 .metric-sub { color: #909399; font-size: 12px; }
 
 .metric-prev { font-size: 12px; color: #909399; }
@@ -914,32 +975,6 @@ onBeforeUnmount(() => {
 .chart-lg { height: 320px; }
 
 .chart-wide { height: 300px; }
-
-.snapshot-card { margin-bottom: 12px; }
-
-.snapshot { display: flex; gap: 28px; align-items: center; flex-wrap: wrap; }
-
-.snap-item { text-align: center; min-width: 90px; }
-
-.snap-num { font-size: 22px; font-weight: 600; }
-
-.snap-num.warn { color: #e6a23c; }
-
-.snap-unit { font-size: 12px; color: #909399; font-weight: 400; }
-
-.snap-label { color: #909399; font-size: 12px; margin-top: 2px; }
-
-.status-tags { max-width: 420px; text-align: left; }
-
-/*  低分单占整行：两列栅格铺开 */
-
-.low-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px 24px; }
-
-.low-row { padding: 8px 0; border-bottom: 1px dashed #ebeef5; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-
-.low-title { font-size: 13px; }
-
-.low-comment { width: 100%; padding-left: 2px; }
 
 /* 后端已硬限 Top10，提单员工/部门表格高度自适应内容（原 min-height 440px 预留已删） */
 

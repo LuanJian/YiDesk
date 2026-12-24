@@ -20,7 +20,10 @@ from sqlalchemy import select
 
 from sqlalchemy.orm import Session
 
-from app.models.ticket import PRIORITY_LABELS, Rating, Ticket, TicketEvent
+from app.models.ticket import COMPLEXITY_BAND_LABELS, PRIORITY_LABELS, Rating, Ticket
+
+# 复杂度档位展示顺序（简单→疑难），分层考核表格按此排列
+_BAND_ORDER = {b: i for i, b in enumerate(COMPLEXITY_BAND_LABELS)}
 
 from app.models.user import User, utcnow
 
@@ -188,6 +191,60 @@ def _avg(values: list[float]) -> float | None:
 
     return round(sum(values) / len(values), 1) if values else None
 
+RECUR_WINDOW_DAYS = 7
+
+def _recurrence_block(db: Session, tickets: list[Ticket]) -> dict:
+    """复发率：本区间新建的工单中，7 天内同一发起人 + 同一分类曾开过单的比例。
+
+    与「重开率」的区别：重开是同一张工单被重新打开；复发是问题没解决、用户又开了一张新单。
+    """
+    if not tickets:
+
+        return {"total": 0, "recurred": 0, "rate": None, "window_days": RECUR_WINDOW_DAYS}
+
+    lo = min(t.created_at for t in tickets if t.created_at)
+
+    hi = max(t.created_at for t in tickets if t.created_at)
+
+    # 只需回看窗口内的历史单，避免全表扫描
+    history = list(db.scalars(select(Ticket).where(
+        Ticket.created_at >= lo - timedelta(days=RECUR_WINDOW_DAYS),
+        Ticket.created_at <= hi,
+    )))
+
+    # (发起人, 分类) → 按时间升序的建单时间列表
+    by_key: dict[tuple, list[datetime]] = defaultdict(list)
+
+    for t in history:
+
+        if t.created_at:
+
+            by_key[(t.creator_id, t.category)].append(t.created_at)
+
+    recurred = 0
+
+    for t in tickets:
+
+        if not t.created_at:
+
+            continue
+
+        times = by_key.get((t.creator_id, t.category)) or []
+
+        # 该工单之前 window 天内是否已有同人同类单
+        if any(0 < (t.created_at - prev).days <= RECUR_WINDOW_DAYS for prev in times if prev < t.created_at):
+
+            recurred += 1
+
+    total = len([t for t in tickets if t.created_at])
+
+    return {
+        "total": total,
+        "recurred": recurred,
+        "rate": round(100 * recurred / total, 1) if total else None,
+        "window_days": RECUR_WINDOW_DAYS,
+    }
+
 def _resolve_minutes(t: Ticket) -> float | None:
 
     """接入工作日历：解决时长剔除非工作时间，再减 SLA 挂起时长。"""
@@ -280,6 +337,26 @@ def dashboard(
 
     # ---- summary（含环比） ----
 
+    def _milestone_n(ts: list[Ticket]) -> int:
+
+        """参与里程碑考核的工单数：配了里程碑且已判定（达标或未达标）。"""
+
+        return sum(1 for t in ts if t.sla_milestone_deadline and (t.sla_milestone_met or t.sla_milestone_missed))
+
+    def _milestone_rate(ts: list[Ticket]) -> float | None:
+
+        """里程碑达成率（%）：达标数 / 已判定数。无样本返回 None。"""
+
+        n = _milestone_n(ts)
+
+        if not n:
+
+            return None
+
+        met = sum(1 for t in ts if t.sla_milestone_met)
+
+        return round(100 * met / n, 1)
+
     def _summary_block(ts_created: list[Ticket], ts_resolved: list[Ticket], s: datetime, e: datetime, ratings_map) -> dict:
 
         resolved = [t for t in ts_resolved if t.resolved_at and s <= t.resolved_at < e]
@@ -321,6 +398,11 @@ def dashboard(
             "rating_avg": round(sum(rs) / len(rs), 2) if rs else None,
 
             "rating_count": len(rs),
+
+            # 里程碑达成率：仅统计配了里程碑（milestone_minutes>0）且已判定结果的工单
+            "milestone_total": _milestone_n(ts_created),
+
+            "milestone_rate": _milestone_rate(ts_created),
 
         }
 
@@ -440,6 +522,10 @@ def dashboard(
 
             "resp": [], "res": [], "stars": [], "reopened": 0, "resp_breach": 0, "res_breach": 0,
 
+            # 分层考核：按复杂度档位累积 {band: {resolved, resp_breach, res_breach, reopened}}
+            # 目的：防止简单工单把复杂工单的超时「稀释」掉，复杂档单独看达标率
+            "tiers": {},
+
         })
 
         row["assigned"] += 1
@@ -461,6 +547,10 @@ def dashboard(
             "assigned": 0, "resolved": 0, "open": 0,
 
             "resp": [], "res": [], "stars": [], "reopened": 0, "resp_breach": 0, "res_breach": 0,
+
+            # 分层考核：按复杂度档位累积 {band: {resolved, resp_breach, res_breach, reopened}}
+            # 目的：防止简单工单把复杂工单的超时「稀释」掉，复杂档单独看达标率
+            "tiers": {},
 
         })
 
@@ -490,6 +580,16 @@ def dashboard(
 
         row["reopened"] += _reopen_count(t)
 
+        # 分层累积：按复杂度档位单独记账，供前端展示「复杂档达标率」
+        band = t.complexity_band or "simple"
+        tier = row["tiers"].setdefault(band, {"resolved": 0, "resp_breach": 0, "res_breach": 0, "reopened": 0})
+        tier["resolved"] += 1
+        if t.sla_response_deadline and t.first_responded_at and t.first_responded_at > t.sla_response_deadline:
+            tier["resp_breach"] += 1
+        if t.sla_resolve_deadline and t.resolved_at > t.sla_resolve_deadline:
+            tier["res_breach"] += 1
+        tier["reopened"] += _reopen_count(t)
+
     engineers = []
 
     for row in engineers_rows.values():
@@ -515,6 +615,19 @@ def dashboard(
             "rating_count": len(row["stars"]),
 
             "reopen_rate": round(100 * row["reopened"] / resolved_n, 1) if resolved_n else None,
+
+            # 分层考核：各复杂度档单独达标率（简单档好不代表复杂档也好）
+            "tiers": [
+                {
+                    "band": band,
+                    "band_label": COMPLEXITY_BAND_LABELS.get(band, band),
+                    "resolved": v["resolved"],
+                    "response_sla_rate": round(100 * (1 - v["resp_breach"] / v["resolved"]), 1) if v["resolved"] else None,
+                    "resolution_sla_rate": round(100 * (1 - v["res_breach"] / v["resolved"]), 1) if v["resolved"] else None,
+                    "reopen_rate": round(100 * v["reopened"] / v["resolved"], 1) if v["resolved"] else None,
+                }
+                for band, v in sorted(row["tiers"].items(), key=lambda kv: _BAND_ORDER.get(kv[0], 9))
+            ],
 
         })
 
@@ -685,5 +798,9 @@ def dashboard(
             for p in PRIORITY_LABELS
 
         ],
+
+        # 复发率：本区间新建的工单里，有多少是「7 天内同一发起人 + 同一分类」再次开单
+        # 与「重开率」（同一工单被重开）不同——这是新开单，属于问题没真正解决
+        "recurrence": _recurrence_block(db, tickets),
 
     }
