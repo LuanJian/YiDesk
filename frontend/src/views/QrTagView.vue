@@ -24,7 +24,8 @@
 
         <div style="flex: 1" />
 
-        <el-button type="primary" plain size="small" @click="openEditor(null)">
+        <!-- 主操作与筛选栏同排控件保持默认尺寸（输入框/下拉/查询按钮均 32px），不加 size="small" -->
+        <el-button type="primary" plain @click="openEditor(null)">
 
           <el-icon style="margin-right: 4px"><Plus /></el-icon>生成二维码
 
@@ -74,7 +75,8 @@
 
               <el-icon style="vertical-align: -2px"><Monitor /></el-icon>
 
-              {{ row.asset ? `${row.asset.asset_tag} ${row.asset.name}` : '资产已删除' }}
+              <!-- asset.name 由后端拼为「资产编号 品牌 型号」，此处不再重复拼接编号 -->
+              {{ row.asset ? row.asset.name || row.asset.asset_tag : '资产已删除' }}
 
               <template v-if="row.asset?.ip_address">（IP {{ row.asset.ip_address }}）</template>
 
@@ -133,7 +135,7 @@
 
     <!-- 新建/编辑 -->
 
-    <el-dialog v-model="editorVisible" :title="editorForm.id ? '编辑二维码标签' : '生成二维码标签'" width="520px">
+    <el-dialog v-model="editorVisible" :title="editorForm.id ? '编辑二维码标签' : '生成二维码标签'" width="560px">
 
       <el-form label-width="110px">
 
@@ -163,7 +165,8 @@
 
           <el-select v-model="editorForm.asset_id" filterable style="width: 100%" placeholder="选择资产（含型号 / IP）">
 
-            <el-option v-for="a in assets" :key="a.id" :label="`${a.asset_tag} ${a.name}${a.model ? ' · ' + a.model : ''}`" :value="a.id" />
+            <!-- label 由后端拼为「资产编号 + 品牌 + 型号」（名称字段已从设备管理移除） -->
+            <el-option v-for="a in assets" :key="a.id" :label="a.label || a.asset_tag" :value="a.id" />
 
           </el-select>
 

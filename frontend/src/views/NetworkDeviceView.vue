@@ -42,13 +42,14 @@
 
         <div style="flex: 1" />
 
+        <!-- 筛选栏主操作与同排控件统一为默认尺寸（输入框/下拉/查询按钮均 32px），不加 size="small" -->
         <el-button v-if="auth.can('devices.write')" plain :loading="probingAll" @click="probeAll">
 
           <el-icon style="margin-right: 4px"><Connection /></el-icon>全部探活
 
         </el-button>
 
-        <el-button v-if="auth.can('devices.write')" type="primary" plain size="small" @click="openEditor(null)">
+        <el-button v-if="auth.can('devices.write')" type="primary" plain @click="openEditor(null)">
 
           <el-icon style="margin-right: 4px"><Plus /></el-icon>登记设备
 
@@ -62,7 +63,8 @@
 
       <el-table :data="pagedItems" v-loading="loading" stripe class="net-table">
 
-        <!-- 状态列第一列，列序与资产台账一致 -->
+        <!-- 状态列第一列，列序与资产台账一致；名称字段已移除，设备标识为「资产编号 + 品牌 + 型号」
+             最近检测 / 保修到期日 / IP 均移入「查看」弹窗 -->
 
         <el-table-column label="状态" :min-width="isMobile ? 70 : 85">
 
@@ -76,63 +78,37 @@
 
         <el-table-column v-if="!isMobile" prop="asset_tag" label="资产编号" min-width="130" show-overflow-tooltip />
 
-        <el-table-column prop="name" label="名称" :min-width="isMobile ? 110 : 140" show-overflow-tooltip />
-
         <el-table-column v-if="!isMobile" prop="device_type" label="类型" min-width="100" />
 
-        <el-table-column v-if="!isMobile" label="品牌" min-width="90">
+        <el-table-column v-if="!isMobile" label="品牌" min-width="110">
 
           <template #default="{ row }">{{ row.vendor || '-' }}</template>
 
         </el-table-column>
 
-        <el-table-column v-if="!isMobile" prop="model" label="型号" min-width="110" show-overflow-tooltip />
+        <el-table-column v-if="!isMobile" prop="model" label="型号" min-width="140" show-overflow-tooltip />
 
-        <el-table-column v-if="!isMobile" label="最近检测" min-width="170">
+        <el-table-column v-if="!isMobile" prop="location" label="位置" min-width="130" show-overflow-tooltip />
 
-          <template #default="{ row }"><span class="nowrap">{{ formatDateTime(row.last_checked_at, '未检测') }}</span></template>
+        <el-table-column v-if="!isMobile" prop="notes" label="备注" min-width="160" show-overflow-tooltip />
 
-        </el-table-column>
-
-        <el-table-column v-if="!isMobile" prop="location" label="位置" min-width="110" show-overflow-tooltip />
-
-        <el-table-column prop="ip" label="IP 地址" :min-width="isMobile ? 100 : 130">
-
-          <template #default="{ row }"><span class="mono">{{ row.ip }}</span></template>
-
-        </el-table-column>
-
-        <el-table-column v-if="!isMobile" label="保修到期日" width="115">
+        <el-table-column :width="isMobile ? 130 : 180" fixed="right">
 
           <template #default="{ row }">
 
-            <!-- 日期单元格 nowrap 避免折行 -->
+            <div class="row-actions">
 
-            <span v-if="row.expire_date" :style="{ whiteSpace: 'nowrap', ...expireStyle(row.expire_date) }">{{ row.expire_date }}</span>
+              <el-button size="small" type="primary" plain @click="showDetail(row)">查看</el-button>
 
-            <span v-else class="muted">-</span>
-
-          </template>
-
-        </el-table-column>
-
-        <el-table-column v-if="!isMobile" prop="notes" label="备注" min-width="140" show-overflow-tooltip />
-
-        <el-table-column :width="isMobile ? 70 : 160" fixed="right">
-
-          <template #default="{ row }">
-
-            <template v-if="auth.can('devices.write')">
-
-              <div class="row-actions">
+              <template v-if="auth.can('devices.write')">
 
                 <el-button size="small" @click="openEditor(row)">编辑</el-button>
 
                 <el-button v-if="!isMobile" size="small" type="danger" plain @click="remove(row)">删除</el-button>
 
-              </div>
+              </template>
 
-            </template>
+            </div>
 
           </template>
 
@@ -155,19 +131,108 @@
 
     </el-card>
 
-    <el-dialog v-model="visible" :title="form.id ? '编辑设备' : '登记设备'" width="600px">
+    <!-- 查看（只读详情）：承接表格移出的 IP 地址，以及表格未展示的序列号/固件/端口等台账字段 -->
+
+    <el-dialog v-model="detailVisible" :title="detailTitle" width="720px">
+
+      <el-descriptions v-if="detailRow" :column="2" border label-width="96px">
+
+        <el-descriptions-item label="资产编号">{{ detailRow.asset_tag || '-' }}</el-descriptions-item>
+
+        <el-descriptions-item label="类型">{{ detailRow.device_type || '-' }}</el-descriptions-item>
+
+        <el-descriptions-item label="状态">
+
+          <el-tag :type="({ 在线: 'success', 失联: 'danger', 停用: 'info', 备用: '' } as any)[detailRow.status]" size="small">{{ detailRow.status }}</el-tag>
+
+        </el-descriptions-item>
+
+        <el-descriptions-item label="管理 IP">
+
+          <span class="mono">{{ detailRow.ip || '-' }}</span>
+
+        </el-descriptions-item>
+
+        <el-descriptions-item label="探测端口">{{ detailRow.mgmt_port || '-' }}</el-descriptions-item>
+
+        <el-descriptions-item label="品牌">{{ detailRow.vendor || '-' }}</el-descriptions-item>
+
+        <el-descriptions-item label="型号">{{ detailRow.model || '-' }}</el-descriptions-item>
+
+        <el-descriptions-item label="位置">{{ detailRow.location || '-' }}</el-descriptions-item>
+
+        <el-descriptions-item label="序列号">{{ detailRow.serial_no || '-' }}</el-descriptions-item>
+
+        <el-descriptions-item label="固件版本">{{ detailRow.firmware || '-' }}</el-descriptions-item>
+
+        <el-descriptions-item label="自动探活">{{ detailRow.probe_enabled ? '开启' : '关闭' }}</el-descriptions-item>
+
+        <!-- 最近检测格右侧带「立即探活」：只探这一台，结果直接回写状态/在线时间 -->
+        <el-descriptions-item label="最近检测">
+
+          <div class="probe-cell">
+
+            <span class="nowrap">{{ formatDateTime(detailRow.last_checked_at, '未检测') }}</span>
+
+            <el-button
+
+              v-if="auth.can('devices.write')"
+
+              size="small" plain type="primary"
+
+              :loading="probingOne === detailRow.id"
+
+              @click="probeDevice(detailRow)"
+
+            ><el-icon style="margin-right: 4px"><Connection /></el-icon>立即探活</el-button>
+
+          </div>
+
+        </el-descriptions-item>
+
+        <el-descriptions-item label="最后在线">
+
+          <span class="nowrap">{{ formatDateTime(detailRow.last_seen_at, '未知') }}</span>
+
+        </el-descriptions-item>
+
+        <el-descriptions-item label="保修到期日">
+
+          <span v-if="detailRow.expire_date" :style="{ whiteSpace: 'nowrap', ...expireStyle(detailRow.expire_date) }">{{ detailRow.expire_date }}</span>
+
+          <span v-else class="muted">-</span>
+
+        </el-descriptions-item>
+
+        <el-descriptions-item label="备注" :span="2">
+
+          <span v-if="detailRow.notes">{{ detailRow.notes }}</span>
+
+          <span v-else class="muted">-</span>
+
+        </el-descriptions-item>
+
+      </el-descriptions>
+
+      <template #footer>
+
+        <el-button @click="detailVisible = false">关闭</el-button>
+
+      </template>
+
+    </el-dialog>
+
+    <el-dialog v-model="visible" :title="form.id ? '编辑设备' : '登记设备'" width="720px">
 
       <el-form label-width="90px">
 
-        <!-- 资产编号与品牌/型号分列（与资产台账口径一致） -->
+        <!-- 资产编号与品牌/型号分列（与资产台账口径一致）；名称字段已移除，品牌与型号为必填 -->
 
         <el-form-item label="资产编号">
 
           <el-input v-model="form.asset_tag" placeholder="留空自动生成（如 NET-0001）" />
 
         </el-form-item>
-
-        <el-form-item label="名称" required><el-input v-model="form.name" /></el-form-item>
 
         <el-form-item label="类型">
 
@@ -179,9 +244,9 @@
 
         </el-form-item>
 
-        <el-form-item label="品牌"><el-input v-model="form.vendor" /></el-form-item>
+        <el-form-item label="品牌" required><el-input v-model="form.vendor" placeholder="如 华为 / H3C / 思科" /></el-form-item>
 
-        <el-form-item label="型号"><el-input v-model="form.model" /></el-form-item>
+        <el-form-item label="型号" required><el-input v-model="form.model" placeholder="如 S5731（不含品牌名）" /></el-form-item>
 
         <el-form-item label="管理 IP" required><el-input v-model="form.ip" placeholder="如 192.168.10.2" /></el-form-item>
 
@@ -284,6 +349,30 @@ const status = ref('')
 
 const visible = ref(false)
 
+// 查看弹窗（只读详情）：承接表格移出的 IP 地址与未上表的台账字段
+
+const detailVisible = ref(false)
+
+const detailRow = ref<any>(null)
+
+// 设备标识：名称字段已从设备管理移除，统一显示「资产编号 品牌 型号」（与后端 display_label 同口径）
+
+function deviceLabel(row: any): string {
+
+  return [row?.asset_tag, row?.vendor, row?.model].filter(Boolean).join(' ')
+
+}
+
+const detailTitle = computed(() => (detailRow.value ? `设备详情 · ${deviceLabel(detailRow.value)}` : '设备详情'))
+
+function showDetail(row: any) {
+
+  detailRow.value = row
+
+  detailVisible.value = true
+
+}
+
 const form = reactive<any>({})
 
 const cards = computed(() => [
@@ -360,13 +449,48 @@ async function probeAll() {
 
 }
 
+/** 查看弹窗里的单台探活：只探当前这一台，状态与在线时间由后端写回 */
+const probingOne = ref<number | null>(null)
+
+async function probeDevice(row: any) {
+
+  if (!row || probingOne.value) return
+
+  probingOne.value = row.id
+
+  try {
+
+    const r = await post(`/api/network-devices/${row.id}/probe`)
+
+    ElMessage.success(`探活完成：${r.status}`)
+
+    await load()
+
+    // 列表重载后 detailRow 指向旧对象，按 id 换成新行，弹窗里的状态/在线时间才会刷新
+
+    const fresh = items.value.find((x: any) => x.id === row.id)
+
+    if (fresh) detailRow.value = fresh
+
+  } catch (e: any) {
+
+    ElMessage.error(e.message)
+
+  } finally {
+
+    probingOne.value = null
+
+  }
+
+}
+
 function openEditor(row: any) {
 
   Object.assign(form, row
 
     ? { ...row, asset_tag: row.asset_tag || '', expire_date: row.expire_date || null }
 
-    : { id: null, name: '', device_type: '交换机', vendor: '', model: '', ip: '', mgmt_port: null, location: '', serial_no: '', firmware: '', status: '备用', probe_enabled: true, asset_tag: '', expire_date: null, notes: '' })
+    : { id: null, device_type: '交换机', vendor: '', model: '', ip: '', mgmt_port: null, location: '', serial_no: '', firmware: '', status: '备用', probe_enabled: true, asset_tag: '', expire_date: null, notes: '' })
 
   visible.value = true
 
@@ -388,9 +512,12 @@ function expireStyle(d: string) {
 
 async function save() {
 
-  if (!form.name.trim() || !form.ip.trim()) return ElMessage.warning('请填写设备名和管理 IP')
+  // 品牌与型号为必填（名称字段已移除）；资产编号留空由后端自动生成（NET- 前缀取现存最大序号 +1，避免前端按总数猜测撞号）
+  if (!form.vendor.trim()) return ElMessage.warning('请填写品牌')
 
-  // 资产编号留空由后端自动生成（NET- 前缀取现存最大序号 +1，避免前端按总数猜测撞号）
+  if (!form.model.trim()) return ElMessage.warning('请填写型号')
+
+  if (!form.ip.trim()) return ElMessage.warning('请填写管理 IP')
 
   try {
 
@@ -414,7 +541,7 @@ async function save() {
 
 async function remove(row: any) {
 
-  await ElMessageBox.confirm(`确认删除设备「${row.name}」？`, '删除确认', { type: 'warning' })
+  await ElMessageBox.confirm(`确认删除设备「${deviceLabel(row)}」？`, '删除确认', { type: 'warning' })
 
   try { await del(`/api/network-devices/${row.id}`); await load() } catch (e: any) { ElMessage.error(e.message) }
 
@@ -437,6 +564,9 @@ async function remove(row: any) {
 .mono { font-family: Menlo, Consolas, monospace; font-size: 12px; }
 
 .nowrap { white-space: nowrap; }
+
+/* 查看弹窗的最近检测格：检测时间 + 立即探活按钮同一行 */
+.probe-cell { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
 /* 移动端：设备表不强制 720px 最小宽，跟随容器收缩；筛选行折行 */
 @media (max-width: 768px) {

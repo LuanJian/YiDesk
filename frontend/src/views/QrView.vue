@@ -94,9 +94,15 @@
 
           <template #header>
 
-            <span>预约情况（未来 14 天）</span>
+            <div style="display: flex; align-items: center; gap: 10px">
 
-            <el-button size="small" plain @click="load">刷新</el-button>
+              <span>预约情况（未来 14 天）</span>
+
+              <div style="flex: 1" />
+
+              <el-button size="small" plain @click="load">刷新</el-button>
+
+            </div>
 
           </template>
 
@@ -318,9 +324,15 @@
 
         <template #header>
 
-          <span>{{ ticketListTitle }}</span>
+          <div style="display: flex; align-items: center; gap: 10px">
 
-          <el-button size="small" plain @click="load">刷新</el-button>
+            <span>{{ ticketListTitle }}</span>
+
+            <div style="flex: 1" />
+
+            <el-button size="small" plain @click="load">刷新</el-button>
+
+          </div>
 
         </template>
 

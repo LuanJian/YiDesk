@@ -44,13 +44,14 @@
 
         <div style="flex: 1" />
 
+        <!-- 筛选栏主操作与同排控件统一为默认尺寸（输入框/下拉/查询按钮均 32px），不加 size="small" -->
         <el-button v-if="auth.can('assets.write')" plain :loading="probingAll" @click="detectAll">
 
           <el-icon style="margin-right: 4px"><Connection /></el-icon>全部探活
 
         </el-button>
 
-        <el-button v-if="auth.can('assets.write')" type="primary" plain size="small" @click="openEditor(null)">
+        <el-button v-if="auth.can('assets.write')" type="primary" plain @click="openEditor(null)">
 
           <el-icon style="margin-right: 4px"><Plus /></el-icon>登记资产
 
@@ -62,7 +63,8 @@
 
     <el-card shadow="never">
 
-      <!-- 状态列第一列；共同列前置（编号/名称/类型/品牌/型号/最近检测/位置/IP/保修到期日/备注），特有列（在线/使用人）置后 -->
+      <!-- 状态列第一列；设备标识统一为「资产编号 + 品牌 + 型号」（名称字段已移除）；
+           最近检测 / 保修到期日 / 使用人 / IP / 在线 全部移入「查看」弹窗 -->
 
       <el-table :data="pagedItems" v-loading="loading" stripe class="asset-table">
 
@@ -78,99 +80,63 @@
 
         <el-table-column prop="asset_tag" label="资产编号" :min-width="isMobile ? 100 : 150" show-overflow-tooltip />
 
-        <el-table-column prop="name" label="名称" :min-width="isMobile ? 90 : 190" show-overflow-tooltip />
-
         <el-table-column v-if="!isMobile" prop="category" label="类型" min-width="90" show-overflow-tooltip />
 
-        <el-table-column v-if="!isMobile" label="品牌" min-width="100">
+        <el-table-column v-if="!isMobile" label="品牌" min-width="110">
 
           <template #default="{ row }">{{ row.vendor || '-' }}</template>
 
         </el-table-column>
 
-        <el-table-column v-if="!isMobile" prop="model" label="型号" min-width="130" show-overflow-tooltip class-name="col-sm-hide" />
+        <el-table-column v-if="!isMobile" prop="model" label="型号" min-width="150" show-overflow-tooltip />
 
-        <el-table-column v-if="!isMobile" label="最近检测" min-width="170">
+        <el-table-column v-if="!isMobile" prop="location" label="位置" min-width="130" show-overflow-tooltip />
 
-          <template #default="{ row }">
+        <el-table-column v-if="!isMobile" prop="note" label="备注" min-width="160" show-overflow-tooltip />
 
-            <span v-if="row.last_checked_at" class="nowrap">{{ formatDateTime(row.last_checked_at) }}</span>
-
-            <span v-else class="muted">-</span>
-
-          </template>
-
-        </el-table-column>
-
-        <el-table-column v-if="!isMobile" prop="location" label="位置" min-width="120" show-overflow-tooltip />
-
-        <el-table-column v-if="!isMobile" prop="ip_address" label="IP 地址" min-width="130" show-overflow-tooltip class-name="col-sm-hide" />
-
-        <!-- 保修到期日（30 天内临期/已过期红标）；标签改「保修到期日」并前置备注列 -->
-
-        <el-table-column v-if="!isMobile" label="保修到期日" width="115">
-
-          <template #default="{ row }">
-
-            <span v-if="row.expire_date" :style="{ whiteSpace: 'nowrap', ...expireStyle(row.expire_date) }">{{ row.expire_date }}</span>
-
-            <span v-else class="muted">-</span>
-
-          </template>
-
-        </el-table-column>
-
-        <el-table-column v-if="!isMobile" prop="note" label="备注" min-width="140" show-overflow-tooltip />
-
-        <!-- 特有列置后：在线检测 / 使用人（移动端隐藏）。在线状态由后端持久化（探活定时任务/顶部全部探活更新） -->
-
-        <el-table-column v-if="!isMobile" label="在线" width="100">
-
-          <template #default="{ row }">
-
-            <el-tag v-if="row.online === true" type="success" size="small">在线</el-tag>
-
-            <el-tag v-else-if="row.online === false" type="danger" size="small">离线</el-tag>
-
-            <span v-else class="muted">未检测</span>
-
-          </template>
-
-        </el-table-column>
-
-        <el-table-column v-if="!isMobile" label="使用人" min-width="100">
-
-          <template #default="{ row }"><span style="white-space: nowrap">{{ row.owner?.name || '-' }}</span></template>
-
-        </el-table-column>
-
-        <el-table-column v-if="auth.can('assets.write')" :width="isMobile ? 130 : 280" fixed="right">
+        <!-- 操作列定宽：桌面 4 按钮实测 4×48 + 3×6 = 210px，加 el-table 单元格左右内边距共 24px → 需 234px，
+             取 240px 留余量；移动端 3 按钮（查看/编辑/回收）= 3×48 + 2×6 + 24 ≈ 168px -->
+        <!-- 「查看」对只读角色也开放：IP/在线已从表格移入弹窗，否则 assets.read 角色无法看到这些字段 -->
+        <el-table-column v-if="auth.can('assets.read')" :width="isMobile ? 172 : 240" fixed="right">
 
             <template #default="{ row }">
 
               <div class="row-actions">
 
-                <el-button size="small" @click="openEditor(row)">编辑</el-button>
+                <el-button size="small" type="primary" plain @click="showDetail(row)">查看</el-button>
 
-                <el-button
+                <template v-if="auth.can('assets.write')">
 
-                  v-if="row.status !== '报废' && row.status !== '闲置'"
+                  <el-button size="small" @click="openEditor(row)">编辑</el-button>
 
-                  size="small"
+                  <!-- 不可回收的状态（闲置/报废）保留按钮但置灰：按钮位置固定，操作列不会因状态跳变而重新排版 -->
+                  <el-tooltip :disabled="canRecover(row)" :content="recoverDisabledReason(row)" placement="top">
 
-                  type="warning"
+                    <span>
 
-                  plain
+                      <el-button
 
-                  @click="recoverAsset(row)"
+                        size="small"
 
-                >回收</el-button>
+                        type="warning"
 
-                <el-button v-if="!isMobile" size="small" type="info" plain @click="showHistory(row)">历史</el-button>
+                        plain
+
+                        :disabled="!canRecover(row)"
+
+                        @click="recoverAsset(row)"
+
+                      >回收</el-button>
+
+                    </span>
+
+                  </el-tooltip>
+
+                  <el-button v-if="!isMobile" size="small" type="danger" plain @click="remove(row)">删除</el-button>
+
+                </template>
 
               </div>
-
-            <el-button v-if="!isMobile" size="small" type="danger" plain @click="remove(row)">删除</el-button>
 
           </template>
 
@@ -193,19 +159,13 @@
 
     </el-card>
 
-    <el-dialog v-model="editorVisible" :title="editorForm.id ? '编辑资产' : '登记资产'" width="560px">
+    <el-dialog v-model="editorVisible" :title="editorForm.id ? '编辑资产' : '登记资产'" width="720px">
 
       <el-form label-width="80px">
 
         <el-form-item label="资产编号" required>
 
           <el-input v-model="editorForm.asset_tag" placeholder="如 PC-0001" />
-
-        </el-form-item>
-
-        <el-form-item label="名称" required>
-
-          <el-input v-model="editorForm.name" />
 
         </el-form-item>
 
@@ -237,21 +197,30 @@
 
         </el-form-item>
 
+        <!-- 品牌与型号为必填：设备标识统一为「资产编号 + 品牌 + 型号」，名称字段已移除 -->
+
+        <el-form-item label="品牌" required>
+
+          <el-input v-model="editorForm.vendor" placeholder="如 惠普 / 联想 / 华为（与型号分列填写）" />
+
+        </el-form-item>
+
+        <el-form-item label="型号" required>
+
+          <el-input v-model="editorForm.model" placeholder="如 LaserJet P1108（不含品牌名）" />
+
+        </el-form-item>
+
         <el-form-item label="IP 地址">
 
           <el-input v-model="editorForm.ip_address" placeholder="如 192.168.1.66（打印/网络设备填）" />
 
         </el-form-item>
 
-        <el-form-item label="品牌">
+        <!-- 驱动地址：查看弹窗会展示此字段，编辑侧必须可填 -->
+        <el-form-item label="驱动地址">
 
-          <el-input v-model="editorForm.vendor" placeholder="如 惠普 / 联想 / 华为（品牌与型号分列填写）" />
-
-        </el-form-item>
-
-        <el-form-item label="型号">
-
-          <el-input v-model="editorForm.model" placeholder="如 LaserJet P1108（不含品牌名）" />
+          <el-input v-model="editorForm.driver_url" placeholder="驱动下载页链接，如 https://...（选填，仅 http/https）" />
 
         </el-form-item>
 
@@ -303,79 +272,188 @@
 
     </el-dialog>
 
-    <!-- 生命周期历史 -->
+    <!-- 查看（只读详情）：基本信息 + 生命周期（原「历史」按钮功能已并入此弹窗） -->
 
-    <el-drawer v-model="histVisible" :title="`生命周期 · ${histAsset?.asset_tag || ''} ${histAsset?.name || ''}`" size="420px">
+    <el-dialog v-model="detailVisible" :title="detailTitle" width="720px">
 
-      <div class="hist-actions">
+      <el-tabs v-model="detailTab">
 
-        <el-button v-if="auth.can('assets.write')" type="primary" plain size="small" @click="openBom(histAsset)">部件台账</el-button>
+        <el-tab-pane label="基本信息" name="info">
 
-        <el-dropdown trigger="click" @command="doAction">
+          <el-descriptions v-if="detailRow" :column="2" border label-width="96px">
 
-          <el-button type="primary" plain size="small">执行操作</el-button>
+            <el-descriptions-item label="资产编号">{{ detailRow.asset_tag || '-' }}</el-descriptions-item>
 
-          <template #dropdown>
+            <el-descriptions-item label="类型">{{ detailRow.category || '-' }}</el-descriptions-item>
 
-            <el-dropdown-menu>
+            <el-descriptions-item label="状态">
 
-              <el-dropdown-item command="assign">领用</el-dropdown-item>
+              <el-tag :type="({ 在用: 'success', 维修中: 'warning', 闲置: 'info', 报废: 'danger' } as any)[detailRow.status]" size="small">{{ detailRow.status }}</el-tag>
 
-              <el-dropdown-item command="return">归还</el-dropdown-item>
+            </el-descriptions-item>
 
-              <el-dropdown-item command="repair">送修</el-dropdown-item>
+            <el-descriptions-item label="品牌">{{ detailRow.vendor || '-' }}</el-descriptions-item>
 
-              <el-dropdown-item command="repair_done">修复完成</el-dropdown-item>
+            <el-descriptions-item label="型号">{{ detailRow.model || '-' }}</el-descriptions-item>
 
-              <el-dropdown-item command="scrap">报废</el-dropdown-item>
+            <el-descriptions-item label="位置">{{ detailRow.location || '-' }}</el-descriptions-item>
 
-              <el-dropdown-item command="note">备注</el-dropdown-item>
+            <el-descriptions-item label="使用人">{{ detailRow.owner?.name || '-' }}</el-descriptions-item>
 
-            </el-dropdown-menu>
+            <el-descriptions-item label="IP 地址">
 
-          </template>
+              <span :class="{ mono: detailRow.ip_address }">{{ detailRow.ip_address || '-' }}</span>
 
-        </el-dropdown>
+            </el-descriptions-item>
 
-      </div>
+            <!-- 在线状态 + 最近检测合并一格，右侧带「立即探活」：只需探这一台，不必回顶部点全部探活 -->
+            <el-descriptions-item label="在线状态">
 
-      <el-timeline>
+              <div class="probe-cell">
 
-        <el-timeline-item v-for="e in histEvents" :key="e.id" :timestamp="formatDateTime(e.created_at)">
+                <el-tag v-if="detailRow.online === true" type="success" size="small">在线</el-tag>
 
-          <b>{{ e.action_label }}</b>
+                <el-tag v-else-if="detailRow.online === false" type="danger" size="small">离线</el-tag>
 
-          <span v-if="e.note" class="muted">（{{ e.note }}）</span>
+                <span v-else class="muted">未检测</span>
 
-          <!--  维修拆装部件明细（溯源：加装的硬盘/内存等） -->
+                <span v-if="detailRow.last_checked_at" class="muted nowrap">{{ formatDateTime(detailRow.last_checked_at) }}</span>
 
-          <div v-if="e.parts?.length" class="part-list">
+                <el-button
 
-            <el-tag
+                  v-if="auth.can('assets.write')"
 
-              v-for="(p, pi) in e.parts" :key="pi"
+                  size="small" plain type="primary"
 
-              :type="p.direction === 'add' ? 'success' : 'danger'" size="small" effect="plain"
+                  :disabled="!detailRow.ip_address"
 
-              style="margin-right: 6px; margin-top: 4px"
+                  :loading="probingOne === detailRow.id"
 
-            >{{ p.direction === 'add' ? '＋加装' : '－拆卸' }} {{ p.name }}{{ p.sn ? '（SN ' + p.sn + '）' : '' }}</el-tag>
+                  @click="detectOne(detailRow)"
+
+                ><el-icon style="margin-right: 4px"><Connection /></el-icon>立即探活</el-button>
+
+              </div>
+
+              <div v-if="!detailRow.ip_address" class="muted" style="font-size: 12px; margin-top: 2px">未登记 IP，无法探活</div>
+
+            </el-descriptions-item>
+
+            <el-descriptions-item label="保修到期日">
+
+              <span v-if="detailRow.expire_date" :style="{ whiteSpace: 'nowrap', ...expireStyle(detailRow.expire_date) }">{{ detailRow.expire_date }}</span>
+
+              <span v-else class="muted">-</span>
+
+            </el-descriptions-item>
+
+            <el-descriptions-item label="驱动地址" :span="2">
+
+              <a v-if="detailRow.driver_url" :href="detailRow.driver_url" target="_blank" rel="noopener noreferrer" class="detail-link">{{ detailRow.driver_url }}</a>
+
+              <span v-else class="muted">-</span>
+
+            </el-descriptions-item>
+
+            <el-descriptions-item label="备注" :span="2">
+
+              <span v-if="detailRow.note">{{ detailRow.note }}</span>
+
+              <span v-else class="muted">-</span>
+
+            </el-descriptions-item>
+
+          </el-descriptions>
+
+        </el-tab-pane>
+
+        <!-- 生命周期：时间线 + 执行操作 + 部件台账（原「历史」抽屉内容整体搬入） -->
+
+        <el-tab-pane :label="`生命周期${histEvents.length ? `（${histEvents.length}）` : ''}`" name="history">
+
+          <div v-if="auth.can('assets.write')" class="hist-actions">
+
+            <el-button type="primary" plain size="small" @click="openBom(detailRow)">部件台账</el-button>
+
+            <el-dropdown trigger="click" @command="doAction">
+
+              <el-button type="primary" plain size="small">执行操作</el-button>
+
+              <template #dropdown>
+
+                <el-dropdown-menu>
+
+                  <el-dropdown-item command="assign">领用</el-dropdown-item>
+
+                  <el-dropdown-item command="return">归还</el-dropdown-item>
+
+                  <el-dropdown-item command="repair">送修</el-dropdown-item>
+
+                  <el-dropdown-item command="repair_done">修复完成</el-dropdown-item>
+
+                  <el-dropdown-item command="scrap">报废</el-dropdown-item>
+
+                  <el-dropdown-item command="note">备注</el-dropdown-item>
+
+                </el-dropdown-menu>
+
+              </template>
+
+            </el-dropdown>
 
           </div>
 
-          <div class="muted">{{ e.operator }}</div>
+          <div class="hist-body">
 
-        </el-timeline-item>
+            <el-timeline v-if="histEvents.length">
 
-      </el-timeline>
+              <el-timeline-item v-for="e in histEvents" :key="e.id" :timestamp="formatDateTime(e.created_at)">
 
-      <el-empty v-if="!histEvents.length" description="暂无操作记录" :image-size="60" />
+                <b>{{ e.action_label }}</b>
 
-    </el-drawer>
+                <span v-if="e.note" class="muted">（{{ e.note }}）</span>
+
+                <!--  维修拆装部件明细（溯源：加装的硬盘/内存等） -->
+
+                <div v-if="e.parts?.length" class="part-list">
+
+                  <el-tag
+
+                    v-for="(p, pi) in e.parts" :key="pi"
+
+                    :type="p.direction === 'add' ? 'success' : 'danger'" size="small" effect="plain"
+
+                    style="margin-right: 6px; margin-top: 4px"
+
+                  >{{ p.direction === 'add' ? '＋加装' : '－拆卸' }} {{ p.name }}{{ p.sn ? '（SN ' + p.sn + '）' : '' }}</el-tag>
+
+                </div>
+
+                <div class="muted">{{ e.operator }}</div>
+
+              </el-timeline-item>
+
+            </el-timeline>
+
+            <el-empty v-else description="暂无操作记录" :image-size="60" />
+
+          </div>
+
+        </el-tab-pane>
+
+      </el-tabs>
+
+      <template #footer>
+
+        <el-button @click="detailVisible = false">关闭</el-button>
+
+      </template>
+
+    </el-dialog>
 
     <!-- 部件级配置台账（硬件 BOM）：逐部件登记型号与序列号 -->
 
-    <el-drawer v-model="bomVisible" :title="`部件台账 · ${bomAsset?.asset_tag || ''} ${bomAsset?.name || ''}`" size="560px" append-to-body>
+    <el-drawer v-model="bomVisible" :title="`部件台账 · ${assetLabel(bomAsset)}`" size="560px" append-to-body>
 
       <div class="hist-actions">
 
@@ -417,7 +495,7 @@
 
     <!-- 维修拆装部件登记弹窗（送修/修复完成时） -->
 
-    <el-dialog v-model="partDialogVisible" :title="pendingAction === 'repair' ? '送修登记（含拆装部件溯源）' : '修复完成登记（含更换部件）'" width="680px" append-to-body>
+    <el-dialog v-model="partDialogVisible" :title="pendingAction === 'repair' ? '送修登记（含拆装部件溯源）' : '修复完成登记（含更换部件）'" width="720px" append-to-body>
 
       <el-form label-width="70px">
 
@@ -449,7 +527,7 @@
 
         </div>
 
-        <el-button size="small" text type="primary" @click="addPartRow"><el-icon><Plus /></el-icon>&nbsp;添加部件</el-button>
+        <el-button size="small" type="primary" plain @click="addPartRow"><el-icon><Plus /></el-icon>&nbsp;添加部件</el-button>
 
         <div class="muted" style="font-size: 12px; margin-top: 6px">部件记录将永久留在该设备的生命周期时间线中，可随时溯源查询。</div>
 
@@ -581,11 +659,47 @@ const editorVisible = ref(false)
 
 const editorForm = reactive<any>({})
 
-const histVisible = ref(false)
+// 查看弹窗：基本信息 + 生命周期两个页签（原「历史」按钮已并入，打开时并行拉取事件）
 
-const histAsset = ref<any>(null)
+const detailVisible = ref(false)
+
+const detailRow = ref<any>(null)
+
+const detailTab = ref<'info' | 'history'>('info')
+
+// 生命周期事件（查看弹窗的「生命周期」页签、执行操作后刷新都读这一份）
 
 const histEvents = ref<any[]>([])
+
+const detailTitle = computed(() => {
+
+  if (!detailRow.value) return '设备详情'
+
+  return `设备详情 · ${assetLabel(detailRow.value)}`
+
+})
+
+// 设备标识：名称字段已从设备管理移除，统一显示「资产编号 品牌 型号」（与后端 display_label 同口径）
+
+function assetLabel(row: any): string {
+
+  return [row?.asset_tag, row?.vendor, row?.model].filter(Boolean).join(' ')
+
+}
+
+async function showDetail(row: any) {
+
+  detailRow.value = row
+
+  detailTab.value = 'info'
+
+  histEvents.value = []
+
+  detailVisible.value = true
+
+  await loadHistory(row.id)
+
+}
 
 // 部件级配置台账（BOM）
 
@@ -626,6 +740,40 @@ async function detectAll() {
   } finally {
 
     probingAll.value = false
+
+  }
+}
+
+/** 查看弹窗里的单台探活：只探当前这一台，结果写回 detailRow 让弹窗与表格同步 */
+const probingOne = ref<number | null>(null)
+
+async function detectOne(row: any) {
+
+  if (!row || probingOne.value) return
+
+  probingOne.value = row.id
+
+  try {
+
+    const r = await post(`/api/assets/${row.id}/detect`)
+
+    ElMessage.success(r.online ? `「${assetLabel(row)}」在线` : `「${assetLabel(row)}」离线`)
+
+    await load()
+
+    // 列表重载后 detailRow 指向旧对象，按 id 换成新行，弹窗里的在线状态才会刷新
+
+    const fresh = items.value.find((x: any) => x.id === row.id)
+
+    if (fresh) detailRow.value = fresh
+
+  } catch (e: any) {
+
+    ElMessage.error(e.message)
+
+  } finally {
+
+    probingOne.value = null
 
   }
 
@@ -695,7 +843,7 @@ function openEditor(row: any) {
 
     ? { ...row, owner_id: row.owner?.id ?? null, ip_address: row.ip_address || '', model: row.model || '', vendor: row.vendor || '', driver_url: row.driver_url || '', expire_date: row.expire_date || null }
 
-    : { id: null, asset_tag: '', name: '', category: props.defaultCategory || '电脑', location: '', status: '在用', owner_id: null, note: '', ip_address: '', model: '', vendor: '', driver_url: '', expire_date: null })
+    : { id: null, asset_tag: '', category: props.defaultCategory || '电脑', location: '', status: '在用', owner_id: null, note: '', ip_address: '', model: '', vendor: '', driver_url: '', expire_date: null })
 
   editorVisible.value = true
 
@@ -717,7 +865,11 @@ function expireStyle(d: string) {
 
 async function save() {
 
-  if (!editorForm.asset_tag.trim() || !editorForm.name.trim()) return ElMessage.warning('请填写资产编号和名称')
+  if (!editorForm.asset_tag.trim()) return ElMessage.warning('请填写资产编号')
+
+  if (!editorForm.vendor.trim()) return ElMessage.warning('请填写品牌')
+
+  if (!editorForm.model.trim()) return ElMessage.warning('请填写型号')
 
   try {
 
@@ -754,6 +906,19 @@ async function remove(row: any) {
     ElMessage.error(e.message)
 
   }
+
+}
+
+// 可回收判定：闲置（已是闲置，无需回收）与报废（后端会 400 拒绝）都不可回收
+function canRecover(row: any): boolean {
+
+  return row.status !== '报废' && row.status !== '闲置'
+
+}
+
+function recoverDisabledReason(row: any): string {
+
+  return row.status === '报废' ? '已报废资产无需回收' : '资产已闲置，无需回收'
 
 }
 
@@ -798,16 +963,6 @@ async function recoverAsset(row: any) {
 
 }
 
-
-async function showHistory(row: any) {
-
-  histAsset.value = row
-
-  histVisible.value = true
-
-  await loadHistory(row.id)
-
-}
 
 async function loadHistory(id: number) {
 
@@ -1035,11 +1190,19 @@ async function submitAction(action: string, note: string, parts: any[]) {
 
   try {
 
-    await post(`/api/assets/${histAsset.value.id}/action`, { action, note, parts })
+    await post(`/api/assets/${detailRow.value.id}/action`, { action, note, parts })
 
     ElMessage.success('操作完成，已留痕' + (parts.length ? `（${parts.length} 条部件记录）` : ''))
 
-    await loadHistory(histAsset.value.id)
+    // 生命周期动作会改状态/使用人：刷新历史页签，并重载列表让表格与弹窗基本信息同步
+    await loadHistory(detailRow.value.id)
+
+    await load()
+
+    // 列表重载后 detailRow 指向旧对象，按 id 换成新行，弹窗基本信息才不会停在旧状态
+    const fresh = items.value.find((x: any) => x.id === detailRow.value.id)
+
+    if (fresh) detailRow.value = fresh
 
   } catch (e: any) {
 
@@ -1063,9 +1226,21 @@ async function submitAction(action: string, note: string, parts: any[]) {
 
 .filters { display: flex; gap: 10px; align-items: center; }
 
-.hist-actions { margin-bottom: 12px; }
+.hist-actions { margin-bottom: 12px; display: flex; gap: 8px; }
+
+/* 生命周期页签：时间线区域限高内滚，弹窗高度不随事件条数无限增长 */
+.hist-body { max-height: 420px; overflow-y: auto; padding-right: 4px; }
 
 .nowrap { white-space: nowrap; }
+
+/* 查看弹窗的在线状态格：状态 tag + 检测时间 + 立即探活按钮同一行 */
+.probe-cell { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+.mono { font-family: Menlo, Consolas, monospace; font-size: 12px; }
+
+.detail-link { color: #2f6fed; text-decoration: none; word-break: break-all; }
+
+.detail-link:hover { text-decoration: underline; }
 
 .part-list { margin-top: 4px; }
 
