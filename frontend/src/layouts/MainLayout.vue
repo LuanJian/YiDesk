@@ -252,7 +252,7 @@ type="warning" :closable="false" show-icon style="margin-bottom: 14px"
 
     </el-dialog>
 
-    <el-dialog v-model="pwdVisible" title="修改密码" width="420px">
+    <el-dialog v-model="pwdVisible" title="修改密码" width="480px">
 
       <el-form label-width="80px">
 
@@ -606,7 +606,16 @@ async function changePwd() {
 
 <style scoped>
 
-.layout { height: 100vh; }
+.layout {
+
+  height: 100vh;
+
+  /* 管理台内滚动全部收敛在 .main 内：锁死外层高度并裁掉溢出，
+     否则鼠标在侧栏上滚轮会把整个 .layout 推出视口（body 因 overflow-x:hidden
+     被浏览器提升为滚动容器），导致右侧白区底部露出侧栏深色背景 */
+  overflow: hidden;
+
+}
 
 .sidebar {
 
@@ -615,6 +624,10 @@ async function changePwd() {
   /*  修复：下拉 popper/loading 残留遮罩会覆盖侧边栏导致无法点击，置顶保证可交互 */
 
   position: relative; z-index: 3001;
+
+  /* 侧栏自身成为滚动容器：菜单项超出视口时在这里滚，滚到头也不传给外层
+     （overscroll-behavior: contain 阻止滚动链），鼠标停在侧栏上滚轮不会再带动整页 */
+  overflow-y: auto; overscroll-behavior: contain;
 
 }
 
@@ -679,7 +692,7 @@ async function changePwd() {
 
 .user-name { cursor: pointer; display: flex; align-items: center; gap: 4px; color: #303133; }
 
-.main { padding: 16px; overflow: auto; background: #f5f7fa; }
+.main { padding: 16px; overflow: auto; background: #f5f7fa; overscroll-behavior: contain; }
 
 </style>
 

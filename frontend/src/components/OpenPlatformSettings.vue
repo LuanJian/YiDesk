@@ -42,13 +42,17 @@
 
           <template #default="{ row }">
 
-            <el-button size="small" type="primary" plain @click="testHook(row)">测试</el-button>
+            <div class="row-actions">
 
-            <el-button v-if="!isMobile" size="small" @click="showDeliveries(row)">投递记录</el-button>
+              <el-button size="small" type="primary" plain @click="testHook(row)">测试</el-button>
 
-            <el-button size="small" @click="openEditor(row)">编辑</el-button>
+              <el-button v-if="!isMobile" size="small" @click="showDeliveries(row)">投递记录</el-button>
 
-            <el-button v-if="!isMobile" size="small" type="danger" plain @click="remove(row)">删除</el-button>
+              <el-button size="small" @click="openEditor(row)">编辑</el-button>
+
+              <el-button v-if="!isMobile" size="small" type="danger" plain @click="remove(row)">删除</el-button>
+
+            </div>
 
           </template>
 
@@ -158,7 +162,7 @@
 
     <!-- 新建/编辑订阅 -->
 
-    <el-dialog v-model="editorVisible" :title="form.id ? '编辑订阅' : '新建订阅'" width="560px">
+    <el-dialog v-model="editorVisible" :title="form.id ? '编辑订阅' : '新建订阅'" width="480px">
 
       <el-form label-width="90px">
 

@@ -30,7 +30,8 @@
 
         <div style="flex: 1" />
 
-        <el-button v-if="auth.isStaff" type="primary" plain size="small" @click="openEditor(null)">
+        <!-- 主操作与筛选栏同排控件保持默认尺寸（输入框/下拉/搜索按钮均 32px），不加 size="small" -->
+        <el-button v-if="auth.isStaff" type="primary" plain @click="openEditor(null)">
 
           <el-icon style="margin-right: 4px"><Plus /></el-icon>新建文章
 
@@ -185,7 +186,7 @@
 
     </el-row>
 
-    <el-dialog v-model="editorVisible" :title="editorForm.id ? '编辑文章' : '新建文章'" width="760px">
+    <el-dialog v-model="editorVisible" :title="editorForm.id ? '编辑文章' : '新建文章'" width="720px">
 
       <el-form label-width="86px">
 
