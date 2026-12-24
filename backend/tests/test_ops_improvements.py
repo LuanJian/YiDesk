@@ -7,6 +7,19 @@ PWD = "Pass" + "12345678"
 NEW = "Pass" + "87654321"
 
 
+@pytest.fixture(autouse=True)
+def _no_auto_dispatch():
+    """跟进单相关用例自己指派处理人：关闭自动派单，避免建单即被指派后重复受理。"""
+    from app.core.config import get_config
+
+    cfg = get_config().dispatch
+    prev = (cfg.auto_assign, cfg.sticky_same_category)
+    cfg.auto_assign = False
+    cfg.sticky_same_category = False
+    yield
+    cfg.auto_assign, cfg.sticky_same_category = prev
+
+
 @pytest.fixture(scope="module")
 def follow_engineer(client, admin_headers) -> dict:
     """独立工程师，避免给会话里的公共工程师增加绩效样本。"""

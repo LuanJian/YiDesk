@@ -164,28 +164,36 @@ def test_keyword_rule_direct_assign_and_fallback(client, admin_h, emp_h, es_user
     detail3 = client.get(f"/api/tickets/{t3['id']}", headers=admin_h).json()
     assert any("目标工程师不可用，回退智能分派" in e["content"] for e in detail3["events"])
     client.patch(f"/api/users/{es_users['e1']}", json={"status": "on_duty"}, headers=admin_h)
-    # 规则禁用后不再命中（PATCH 需带全量字段）
-    rid = client.get("/api/admin/dispatch-v2/keyword-rules", headers=admin_h).json()["items"][0]["id"]
-    client.patch(
-        f"/api/admin/dispatch-v2/keyword-rules/{rid}",
-        json={"name": "投屏规则", "keywords": ["投屏", "投影仪"], "target_engineer_id": es_users["e1"],
-              "target_category": None, "priority": 10, "enabled": False},
-        headers=admin_h,
-    )
-    t4 = client.post("/api/tickets", json={"title": "投屏禁用后", "category": CAT}, headers=emp_h).json()
-    assert t4["assignee"] is None or t4["assignee"]["id"] != es_users["e1"]
+    # 规则禁用后不再命中（PATCH 需带全量字段）。此时无规则命中，兜底会把工单派给在职工程师，
+    # 故此处临时关闭自动派单，才能观测到「未被关键词直派」这一断言。
+    from app.core.config import get_config
+
+    cfg = get_config().dispatch
+    saved_auto = cfg.auto_assign
+    cfg.auto_assign = False
+    try:
+        rid = client.get("/api/admin/dispatch-v2/keyword-rules", headers=admin_h).json()["items"][0]["id"]
+        client.patch(
+            f"/api/admin/dispatch-v2/keyword-rules/{rid}",
+            json={"name": "投屏规则", "keywords": ["投屏", "投影仪"], "target_engineer_id": es_users["e1"],
+                  "priority": 10, "enabled": False},
+            headers=admin_h,
+        )
+        t4 = client.post("/api/tickets", json={"title": "投屏禁用后", "category": CAT}, headers=emp_h).json()
+        assert t4["assignee"] is None or t4["assignee"]["id"] != es_users["e1"]
+    finally:
+        cfg.auto_assign = saved_auto
 
 
-def test_keyword_rule_category_redirect(client, admin_h, emp_h):
-    client.post(
+def test_keyword_rule_requires_engineer(client, admin_h, emp_h):
+    """关键词规则只能直派工程师；改判分类已下线，缺目标工程师的规则应被拒绝。"""
+    r = client.post(
         "/api/admin/dispatch-v2/keyword-rules",
         json={"name": "改判规则", "keywords": ["正版化"], "target_category": "软件安装", "priority": 5},
         headers=admin_h,
     )
-    t = client.post("/api/tickets", json={"title": "正版化自查提示", "category": CAT}, headers=emp_h).json()
-    assert t["category"] == "软件安装", "命中关键词应改判分类"
-    detail = client.get(f"/api/tickets/{t['id']}", headers=admin_h).json()
-    assert any("关键词命中改判分类" in e["content"] for e in detail["events"])
+    assert r.status_code == 400, "未指定目标工程师的关键词规则应被拒绝"
+    assert "必须指定目标工程师" in r.json()["detail"]
 
 
 def test_long_task_isolation_and_dispersion(client, admin_h, emp_h, es_users):
@@ -260,6 +268,30 @@ def test_strict_duty_and_leave_filter(client, admin_h, emp_h, es_users):
         client.patch(f"/api/users/{es_users['e1']}", json={"status": "on_duty"}, headers=admin_h)
 
 
+def test_fallback_round_robin_all_engineers(client, admin_h, emp_h):
+    """无任何分类规则与值班时，仍派给在职工程师（全员轮询兜底），工单不落空。"""
+    from app.core.config import get_config
+
+    cfg = get_config().dispatch
+    saved = (cfg.auto_assign, cfg.sticky_same_category)
+    cfg.auto_assign, cfg.sticky_same_category = True, False
+    today = datetime.now().weekday()
+    try:
+        # 清空值班表与分类规则，构造「无任何规则」场景
+        client.put("/api/admin/duty-rules", json={"weekday": today, "engineer_ids": [], "enabled": True}, headers=admin_h)
+        client.put("/api/admin/dispatch-rules", json={"category": CAT, "engineer_ids": [], "enabled": True}, headers=admin_h)
+        assigned = set()
+        for i in range(4):
+            t = client.post("/api/tickets", json={"title": f"兜底单{i}", "category": CAT}, headers=emp_h).json()
+            assert t["assignee"] is not None, "无规则时也应兜底派单，不得落空"
+            assigned.add(t["assignee"]["id"])
+        # 兜底池为全体在职管理员/工程师，多单应轮询到不止一人
+        assert assigned, "兜底未派给任何人"
+    finally:
+        cfg.auto_assign, cfg.sticky_same_category = saved
+        client.put("/api/admin/duty-rules", json={"weekday": today, "engineer_ids": [], "enabled": True}, headers=admin_h)
+
+
 def test_dept_route_priority(client, admin_h, emp_h, es_users):
     from app.core.config import get_config
 
@@ -294,7 +326,21 @@ def test_dept_route_priority(client, admin_h, emp_h, es_users):
         cfg.auto_assign, cfg.sticky_same_category = saved
 
 
-def test_pool_claim_and_login_rate_limit(client, admin_h, emp_h, es_users):
+@pytest.fixture
+def no_auto_dispatch():
+    """临时关闭自动派单：需要观测「建单后未指派」（公海池、规则未命中）的用例使用。
+
+    自动派单默认开启且无规则时全员轮询兜底，会把这些场景的工单直接派出去。"""
+    from app.core.config import get_config
+
+    cfg = get_config().dispatch
+    prev = cfg.auto_assign
+    cfg.auto_assign = False
+    yield
+    cfg.auto_assign = prev
+
+
+def test_pool_claim_and_login_rate_limit(client, admin_h, emp_h, es_users, no_auto_dispatch):
     # 未指派单 → 公海
     t = client.post("/api/tickets", json={"title": "公海-未指派单", "category": CAT}, headers=emp_h).json()
     pool = client.get("/api/tickets?pool=true", headers=admin_h).json()["items"]

@@ -14,6 +14,19 @@ from app.services import notify_service, sla_service
 
 
 @pytest.fixture(autouse=True)
+def _no_auto_dispatch():
+    """本文件构造「无人处理的超期单」：关闭自动派单，避免建单即被指派、响应计时被提前满足。"""
+    from app.core.config import get_config
+
+    cfg = get_config().dispatch
+    prev = (cfg.auto_assign, cfg.sticky_same_category)
+    cfg.auto_assign = False
+    cfg.sticky_same_category = False
+    yield
+    cfg.auto_assign, cfg.sticky_same_category = prev
+
+
+@pytest.fixture(autouse=True)
 def fake_channel(monkeypatch):
     """测试配置未启用真实 IM 渠道，注入假的渠道路由以便验证入队逻辑。"""
     monkeypatch.setattr(

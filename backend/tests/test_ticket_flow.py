@@ -3,6 +3,21 @@ from __future__ import annotations
 
 import re
 
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def _no_auto_dispatch():
+    """本文件测流转逻辑：关闭自动派单，保证建单后工单未被指派、可被任意工程师受理。"""
+    from app.core.config import get_config
+
+    cfg = get_config().dispatch
+    prev = (cfg.auto_assign, cfg.sticky_same_category)
+    cfg.auto_assign = False
+    cfg.sticky_same_category = False
+    yield
+    cfg.auto_assign, cfg.sticky_same_category = prev
+
 
 def _create_ticket(client, headers, **overrides) -> dict:
     payload = {"title": "打印机坏了", "description": "3楼打印机无法打印", "category": "打印设备", "priority": "medium", **overrides}

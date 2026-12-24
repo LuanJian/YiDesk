@@ -4,8 +4,6 @@ from __future__ import annotations
 
 import difflib
 
-import json
-
 import logging
 
 import re
@@ -76,11 +74,21 @@ def _rule_engineer_ids(db: Session, ticket: Ticket) -> list[int]:
 
 def match_keyword_rule(db: Session, ticket: Ticket):
 
-    """关键词规则匹配：标题/描述命中启用规则关键词 → 按 priority 取最优先一条。"""
+    """关键词规则匹配：标题/描述命中启用规则关键词 → 按 priority 取最优先一条。
+
+    仅直派工程师的规则参与匹配（无目标工程师的规则不派单，避免命中后静默跳过）。"""
 
     rules = list(
 
-        db.scalars(select(KeywordRule).where(KeywordRule.enabled.is_(True)).order_by(KeywordRule.priority, KeywordRule.id))
+        db.scalars(
+
+            select(KeywordRule)
+
+            .where(KeywordRule.enabled.is_(True), KeywordRule.target_engineer_id.isnot(None))
+
+            .order_by(KeywordRule.priority, KeywordRule.id)
+
+        )
 
     )
 
@@ -144,7 +152,7 @@ def _long_task_ok(db: Session, engineer_id: int, ticket: Ticket) -> bool:
 
     long_today = db.scalar(
 
-        select(Ticket.id).where(
+        select(func.count(Ticket.id)).where(
 
             Ticket.assignee_id == engineer_id,
 
@@ -156,7 +164,8 @@ def _long_task_ok(db: Session, engineer_id: int, ticket: Ticket) -> bool:
 
     )
 
-    if long_today:
+    # 与上限比较（此前只判「有没有」一个布尔值，配置改成 >1 会静默失效）
+    if (long_today or 0) >= cfg.max_long_tasks_per_day:
 
         return False
 
@@ -386,8 +395,6 @@ def _pick_weighted(db: Session, pool: set[int], open_counts: dict[int, int]) -> 
 
     # SLA 紧迫度：处理人名下未结单的最小剩余解决时间（分钟，越少越紧急）
 
-    now = datetime.now(ZoneInfo("Asia/Shanghai")).replace(tzinfo=None)
-
     sla_urgent_min: dict[int, float] = {}
 
     for i in eligible:
@@ -464,7 +471,7 @@ def pick_assignee(db: Session, ticket: Ticket, ops_override: str | None = None) 
 
     选人顺序：同类粘性（池内）→ 算法加权（weighted 模式）→ 轮询（当班优先）。
 
-    各级过滤后池空则自动回退上一级，绝不因过滤导致无单可派。
+    无任何规则与值班时，回退全体在职工程师按顺序轮询兜底，保证每单都有归属。
 
     """
 
@@ -479,6 +486,11 @@ def pick_assignee(db: Session, ticket: Ticket, ops_override: str | None = None) 
     duty = set(_duty_engineer_ids(db))
 
     pool = set(ids) | duty
+
+    # 兜底：分类/部门规则与值班表都没有可用工程师 → 全体在职工程师参与轮询
+    if not pool:
+
+        pool = set(db.scalars(select(User.id).where(User.role.in_(("admin", "engineer")), User.is_active.is_(True))))
 
     # 类目数据权限 +  请假过滤
 

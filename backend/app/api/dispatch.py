@@ -30,8 +30,6 @@ class KeywordRuleIn(BaseModel):
 
     target_engineer_id: int | None = None
 
-    target_category: str | None = None
-
     priority: int = 100
 
     enabled: bool = True
@@ -64,23 +62,15 @@ def _validate_kr(db: Session, body: KeywordRuleIn) -> None:
 
         raise HTTPException(status_code=400, detail="关键词不能为空")
 
-    if not body.target_engineer_id and not body.target_category:
+    if not body.target_engineer_id:
 
-        raise HTTPException(status_code=400, detail="必须指定目标工程师或目标分类（二选一）")
+        raise HTTPException(status_code=400, detail="必须指定目标工程师")
 
-    if body.target_engineer_id:
+    u = db.get(User, body.target_engineer_id)
 
-        u = db.get(User, body.target_engineer_id)
+    if not u or u.role not in ("admin", "engineer"):
 
-        if not u or u.role not in ("admin", "engineer"):
-
-            raise HTTPException(status_code=400, detail="目标工程师不存在或非 IT 侧人员")
-
-    from app.core.config import get_config
-
-    if body.target_category and body.target_category not in get_config().categories:
-
-        raise HTTPException(status_code=400, detail="目标分类不在系统分类列表中")
+        raise HTTPException(status_code=400, detail="目标工程师不存在或非 IT 侧人员")
 
 @router.get("/keyword-rules")
 
@@ -103,8 +93,6 @@ def create_keyword_rule(body: KeywordRuleIn, db: Session = Depends(get_db), _: U
         keywords=",".join(k.strip() for k in body.keywords if k.strip()),
 
         target_engineer_id=body.target_engineer_id,
-
-        target_category=body.target_category or "",
 
         priority=body.priority,
 
@@ -139,8 +127,6 @@ def update_keyword_rule(rule_id: int, body: KeywordRuleIn, db: Session = Depends
     rule.keywords = ",".join(k.strip() for k in body.keywords if k.strip())
 
     rule.target_engineer_id = body.target_engineer_id
-
-    rule.target_category = body.target_category or ""
 
     rule.priority = body.priority
 

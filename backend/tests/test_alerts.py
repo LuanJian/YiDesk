@@ -13,6 +13,19 @@ def _reset_alerts():
     get_config().alerts.enabled = False
 
 
+@pytest.fixture(autouse=True)
+def _no_auto_dispatch():
+    """告警恢复自动关单只针对待受理单：关闭自动派单，避免建单即被指派。"""
+    from app.core.config import get_config
+
+    cfg = get_config().dispatch
+    prev = (cfg.auto_assign, cfg.sticky_same_category)
+    cfg.auto_assign = False
+    cfg.sticky_same_category = False
+    yield
+    cfg.auto_assign, cfg.sticky_same_category = prev
+
+
 def _enable():
     from app.core.config import get_config
     cfg = get_config().alerts
@@ -125,7 +138,7 @@ def test_zabbix_and_asset_match(client, admin_headers):
     tag = "ALT-PC-001"
     created = client.post(
         "/api/assets",
-        json={"asset_tag": tag, "name": "告警关联电脑", "category": "电脑", "status": "在用", "ip_address": "10.8.8.8"},
+        json={"asset_tag": tag, "vendor": "联想", "model": "M720", "category": "电脑", "status": "在用", "ip_address": "10.8.8.8"},
         headers=admin_headers,
     )
     assert created.status_code == 201, created.text
